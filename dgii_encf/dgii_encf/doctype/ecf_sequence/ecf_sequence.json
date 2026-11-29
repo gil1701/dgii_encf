@@ -1,0 +1,97 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-11-25 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "ecf_type",
+  "section_break_range",
+  "first_number",
+  "last_number",
+  "next_number",
+  "expiry_date",
+  "disabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ecf_type",
+   "fieldtype": "Select",
+   "label": "Tipo de e-CF",
+   "options": "31\n32\n33\n34\n41\n43\n44\n45\n46\n47",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_range",
+   "fieldtype": "Section Break",
+   "label": "Rango autorizado por DGII"
+  },
+  {
+   "fieldname": "first_number",
+   "fieldtype": "Data",
+   "length": 10,
+   "label": "Secuencia inicial autorizada",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_number",
+   "fieldtype": "Data",
+   "length": 10,
+   "label": "Secuencia final autorizada",
+   "reqd": 1
+  },
+  {
+   "fieldname": "next_number",
+   "fieldtype": "Data",
+   "length": 10,
+   "label": "Siguiente número disponible",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "label": "Vencimiento de la autorización"
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Deshabilitada"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-25 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Sequence",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

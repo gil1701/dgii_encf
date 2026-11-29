@@ -1,0 +1,237 @@
+import frappe
+from frappe import _
+
+from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
+    validate_ecf41_supplier_registration,
+    validate_purchase_ecf_details,
+    validate_received_document_for_purchase_invoice,
+    validate_supplier_encf_requirement,
+)
+from dgii_encf.dgii_encf.inbound_services import match_supplier_by_rnc, normalize_tax_id
+
+
+def validate_purchase_invoice_ecf(invoice, method=None):
+    """Validate and normalize e-CF details received from a supplier."""
+    _associate_received_ecf(invoice)
+    try:
+        ecf_type, encf = validate_purchase_ecf_details(
+            invoice.get("dgii_ecf_type"), invoice.get("dgii_encf")
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    if ecf_type:
+        invoice.dgii_ecf_type = ecf_type
+    if encf:
+        invoice.dgii_encf = encf
+        filters = {"supplier": invoice.supplier, "dgii_encf": encf}
+        if invoice.name:
+            filters["name"] = ["!=", invoice.name]
+        if frappe.db.exists("Purchase Invoice", filters):
+            frappe.throw(
+                _("Este e-NCF ya está registrado para el mismo proveedor en otra factura de compra."),
+                frappe.ValidationError,
+            )
+
+
+def _associate_received_ecf(invoice):
+    received_name = invoice.get("dgii_received_document")
+    supplier_tax_id = frappe.db.get_value("Supplier", invoice.supplier, "tax_id") if invoice.supplier else None
+    supplier_rnc = normalize_tax_id(supplier_tax_id)
+
+    if not received_name and invoice.get("dgii_encf") and supplier_rnc:
+        source_key = f"ECF-{supplier_rnc}-{invoice.dgii_encf.strip()}"
+        received_name = frappe.db.get_value(
+            "ECF Received Document",
+            {"source_key": source_key, "company": invoice.company},
+            "name",
+        )
+    if not received_name:
+        return
+
+    frappe.db.sql(
+        "SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE",
+        (received_name,),
+    )
+    received = frappe.db.get_value(
+        "ECF Received Document",
+        received_name,
+        [
+            "name",
+            "document_kind",
+            "acknowledgement_status",
+            "company",
+            "supplier",
+            "rnc_emisor",
+            "ecf_type",
+            "encf",
+            "purchase_invoice",
+        ],
+        as_dict=True,
+    )
+    if not received:
+        frappe.throw(_("No se encontró el e-CF recibido seleccionado."), frappe.ValidationError)
+
+    invoice.dgii_ecf_type = invoice.get("dgii_ecf_type") or received.ecf_type
+    invoice.dgii_encf = invoice.get("dgii_encf") or received.encf
+    try:
+        validate_received_document_for_purchase_invoice(
+            received,
+            invoice.company,
+            invoice.supplier,
+            supplier_tax_id,
+            invoice.dgii_ecf_type,
+            invoice.dgii_encf,
+            invoice.name,
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+    invoice.dgii_received_document = received.name
+
+
+def link_received_purchase_invoice(invoice, method=None):
+    """Keep the received e-CF's reverse link to its manually reviewed purchase invoice."""
+    if invoice.get("dgii_received_document") and invoice.name:
+        frappe.db.set_value(
+            "ECF Received Document",
+            invoice.dgii_received_document,
+            "purchase_invoice",
+            invoice.name,
+            update_modified=False,
+        )
+
+
+@frappe.whitelist()
+def prepare_purchase_invoice_from_received_ecf(name):
+    """Find or create the supplier, then return defaults for a review-only draft."""
+    if not frappe.has_permission("Purchase Invoice", "create"):
+        frappe.throw(_("No tienes permiso para crear facturas de compra."), frappe.PermissionError)
+
+    frappe.db.sql(
+        "SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE",
+        (name,),
+    )
+    received = frappe.get_doc("ECF Received Document", name)
+    received.check_permission("read")
+    if received.document_kind != "e-CF recibido" or received.acknowledgement_status != "Recibido":
+        frappe.throw(_("Solo se pueden preparar compras desde e-CF recibidos técnicamente."), frappe.ValidationError)
+    if received.purchase_invoice:
+        frappe.throw(_("Este e-CF recibido ya está asociado a una factura de compra."), frappe.ValidationError)
+    if str(received.ecf_type) in {"33", "34", "41", "43", "47"}:
+        frappe.throw(_("Este tipo de e-CF no se puede preparar como factura de compra estándar."), frappe.ValidationError)
+
+    rnc = normalize_tax_id(received.rnc_emisor)
+    if len(rnc) not in (9, 11):
+        frappe.throw(_("El XML recibido no contiene un RNC o cédula válido para identificar al proveedor."), frappe.ValidationError)
+
+    suppliers = frappe.db.sql(
+        """SELECT name, tax_id, IFNULL(disabled, 0) AS disabled FROM `tabSupplier`
+        WHERE REGEXP_REPLACE(IFNULL(tax_id, ''), '[^0-9]', '') = %s
+        LIMIT 2""",
+        (rnc,),
+        as_dict=True,
+    )
+    if len(suppliers) > 1:
+        frappe.throw(
+            _("Hay más de un proveedor con el RNC/cédula {0}. Corrige los registros duplicados antes de preparar la compra.").format(rnc),
+            frappe.ValidationError,
+        )
+
+    supplier = match_supplier_by_rnc(rnc, suppliers)
+    supplier_created = False
+    if supplier:
+        supplier_record = suppliers[0]
+        if supplier_record.disabled:
+            frappe.throw(
+                _("El proveedor {0} existe, pero está deshabilitado. Actívalo o revisa el registro antes de continuar.").format(supplier),
+                frappe.ValidationError,
+            )
+    else:
+        supplier_name = str(received.supplier_name or "").strip()
+        if not supplier_name:
+            frappe.throw(
+                _("El XML no incluye la razón social del emisor. Registra el proveedor manualmente con el RNC/cédula {0}.").format(rnc),
+                frappe.ValidationError,
+            )
+        if not frappe.has_permission("Supplier", "create"):
+            frappe.throw(_("No tienes permiso para crear el proveedor que envió este e-CF."), frappe.PermissionError)
+
+        supplier_group = _default_supplier_group()
+        supplier_doc = frappe.get_doc(
+            {
+                "doctype": "Supplier",
+                "supplier_name": supplier_name[:140],
+                "supplier_type": "Company" if len(rnc) == 9 else "Individual",
+                "supplier_group": supplier_group,
+                "tax_id": rnc,
+            }
+        )
+        supplier_doc.insert()
+        supplier = supplier_doc.name
+        supplier_created = True
+
+    received.db_set("supplier", supplier, update_modified=False)
+    if supplier_created:
+        received.db_set("supplier_created_from_ecf", 1, update_modified=False)
+
+    return {
+        "company": received.company,
+        "supplier": supplier,
+        "bill_no": received.encf,
+        "bill_date": _purchase_bill_date(received.issue_date),
+        "dgii_ecf_type": received.ecf_type,
+        "dgii_encf": received.encf,
+        "dgii_received_document": received.name,
+        "dgii_supplier_created_from_ecf": int(supplier_created),
+        "supplier_created": supplier_created,
+    }
+
+
+def _default_supplier_group():
+    buying_settings = frappe.get_meta("Buying Settings")
+    supplier_group = None
+    if buying_settings.has_field("supplier_group"):
+        supplier_group = frappe.db.get_single_value("Buying Settings", "supplier_group")
+    if not supplier_group:
+        supplier_group = frappe.defaults.get_global_default("default_supplier_group")
+
+    if supplier_group:
+        is_group = frappe.db.get_value("Supplier Group", supplier_group, "is_group")
+        if is_group is not None and not is_group:
+            return supplier_group
+
+    groups = frappe.get_all(
+        "Supplier Group",
+        filters={"is_group": 0},
+        fields=["name"],
+        order_by="lft asc",
+        limit_page_length=1,
+    )
+    if not groups:
+        frappe.throw(
+            _("Crea un grupo de proveedores antes de preparar compras desde e-CF recibidos."),
+            frappe.ValidationError,
+        )
+    return groups[0].name
+
+
+def _purchase_bill_date(issue_date):
+    from datetime import datetime
+
+    try:
+        return datetime.strptime(str(issue_date or ""), "%d-%m-%Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
+    validate_purchase_invoice_ecf(invoice, method)
+    supplier_not_registered = frappe.db.get_value("Supplier", invoice.supplier, "dgii_not_registered")
+    try:
+        validate_supplier_encf_requirement(
+            invoice.get("dgii_ecf_type"), invoice.get("dgii_encf"), supplier_not_registered
+        )
+        if str(invoice.get("dgii_generate_ecf_type") or "") == "41":
+            validate_ecf41_supplier_registration(supplier_not_registered)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)

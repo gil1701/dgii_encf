@@ -1,0 +1,713 @@
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from lxml import etree
+
+from dgii_encf.dgii_encf.doctype.ecf_document.validation import validate_encf
+
+
+ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
+SOURCE_DOCTYPE_BY_ECF_TYPE = {
+    "31": "Sales Invoice",
+    "32": "Sales Invoice",
+    "33": "Sales Invoice",
+    "34": "Sales Invoice",
+    "41": "Purchase Invoice",
+    "43": "ECF Minor Expense",
+    "44": "Sales Invoice",
+    "45": "Sales Invoice",
+    "46": "Sales Invoice",
+    "47": "Purchase Invoice",
+}
+TAX_RATES = {"1": Decimal("18"), "2": Decimal("16"), "3": Decimal("0"), "4": Decimal("0")}
+RFCE_THRESHOLD_DOP = Decimal("250000.00")
+RFCE_TOTAL_FIELDS = (
+    "MontoGravadoTotal",
+    "MontoGravadoI1",
+    "MontoGravadoI2",
+    "MontoGravadoI3",
+    "MontoExento",
+    "TotalITBIS",
+    "TotalITBIS1",
+    "TotalITBIS2",
+    "TotalITBIS3",
+    "MontoImpuestoAdicional",
+    "ImpuestosAdicionales",
+    "MontoTotal",
+    "MontoNoFacturable",
+    "MontoPeriodo",
+)
+
+
+def build_ecf_xml(invoice, settings):
+    """Build DGII e-CF XML from the normalized ERPNext source-document mapping."""
+    ecf_type = str(_value(invoice, "ecf_type", ""))
+    if ecf_type not in ECF_TYPES:
+        raise ValueError("El tipo de e-CF no está soportado por el generador DGII.")
+
+    source_doctype = str(_value(invoice, "source_doctype", "Sales Invoice") or "Sales Invoice")
+    if source_doctype != SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]:
+        raise ValueError(
+            f"El e-CF {ecf_type} debe generarse desde {SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]}, "
+            f"no desde {source_doctype}."
+        )
+
+    encf = validate_encf(_value(invoice, "encf"), ecf_type)
+    currency = str(_value(invoice, "currency", "") or "").strip()
+    if currency != "DOP":
+        raise ValueError("La generación local actual solo admite DOP; no convierte moneda extranjera a DOP.")
+    company = _value(invoice, "company", {}) or {}
+    buyer = _value(invoice, "buyer", {}) or {}
+    lines = _value(invoice, "items", []) or []
+    if not lines:
+        raise ValueError("La factura debe tener al menos una línea para generar el e-CF.")
+
+    issuer_rnc = _normalize_tax_id(_value(company, "tax_id"))
+    issuer_name = _required_text(_value(company, "company_name"), "Razón social del emisor")
+    issuer_address = _required_text(_value(company, "address"), "Dirección del emisor")
+    buyer_tax_id = _value(buyer, "tax_id")
+    buyer_foreign_id = str(_value(buyer, "foreign_id", "") or "").strip()
+    buyer_rnc = ""
+    if buyer_tax_id:
+        tax_digits = "".join(character for character in str(buyer_tax_id) if "0" <= character <= "9")
+        if len(tax_digits) in {9, 11}:
+            buyer_rnc = tax_digits
+        elif not buyer_foreign_id and ecf_type in {"32", "46", "47"}:
+            buyer_foreign_id = str(buyer_tax_id).strip()
+        elif not buyer_foreign_id:
+            raise ValueError("El RNC/Cédula del comprador debe contener 9 u 11 dígitos.")
+    if ecf_type in {"46", "47"} and buyer_foreign_id:
+        buyer_rnc = ""
+    buyer_name = str(_value(buyer, "name", "") or "").strip()
+    if ecf_type in {"31", "33", "34", "41", "45"} and (not buyer_rnc or not buyer_name):
+        raise ValueError(f"El e-CF {ecf_type} requiere RNC/Cédula y razón social del comprador.")
+    if ecf_type == "44" and not buyer_name:
+        raise ValueError("El e-CF 44 requiere la razón social del beneficiario del régimen especial.")
+    if ecf_type == "46" and (not buyer_name or not buyer_foreign_id):
+        raise ValueError("El e-CF 46 requiere razón social e identificación extranjera del comprador.")
+    if ecf_type == "47" and (not buyer_name or not buyer_foreign_id):
+        raise ValueError("El e-CF 47 requiere nombre e identificación del beneficiario no residente.")
+
+    income_type = str(_value(settings, "income_type", "") or "").strip()
+    income_required = ecf_type in {"31", "32", "33", "44", "45", "46"}
+    if income_required and income_type not in {"01", "02", "03", "04", "05", "06"}:
+        raise ValueError("Configura un Tipo de Ingresos DGII válido en ECF Settings.")
+
+    sequence_expiry = _value(invoice, "sequence_expiry_date")
+    expiry_required = ecf_type in {"31", "33", "41", "43", "44", "45", "46", "47"}
+    if expiry_required and not sequence_expiry:
+        raise ValueError(f"El e-CF {ecf_type} requiere la fecha de vencimiento de la secuencia autorizada.")
+
+    line_data, totals = _build_lines_and_totals(lines, invoice, ecf_type)
+    grand_total = _money(_value(invoice, "grand_total"), "Total de la factura")
+    if ecf_type == "34":
+        grand_total = abs(grand_total)
+    if ecf_type == "32" and grand_total >= Decimal("250000") and (
+        not (buyer_rnc or buyer_foreign_id) or not buyer_name
+    ):
+        raise ValueError("El e-CF 32 de RD$250,000 o más requiere identificación y nombre del comprador.")
+    if abs(grand_total - totals["calculated_total"]) > Decimal("0.02"):
+        raise ValueError(
+            "El total DGII calculado no coincide con el documento ERPNext. Revisa descuentos, impuestos adicionales y redondeos."
+        )
+
+    reference = _value(invoice, "reference", {}) or {}
+    modification_reason = ""
+    modification_code = ""
+    if ecf_type in {"33", "34"}:
+        reference_encf = _required_text(_value(reference, "encf"), "e-NCF modificado")
+        reference_date = _required_text(_value(reference, "date"), "Fecha del e-NCF modificado")
+        modification_reason = _required_text(_value(reference, "reason"), "Razón de modificación")
+        modification_code = str(_value(reference, "modification_code", "") or "").partition(" - ")[0].strip()
+        if not 11 <= len(reference_encf) <= 19:
+            raise ValueError("El número del comprobante modificado debe contener entre 11 y 19 caracteres.")
+        if ecf_type == "33" and modification_code != "3":
+            raise ValueError("La Nota de Débito e-CF 33 solo admite el código de modificación 3.")
+        if ecf_type == "34":
+            if modification_code not in {"1", "2", "3"}:
+                raise ValueError("La Nota de Crédito e-CF 34 requiere un código de modificación 1, 2 o 3.")
+            credit_note_indicator = _credit_note_indicator(
+                _value(invoice, "posting_date"), reference_date
+            )
+            supplied_indicator = _value(invoice, "credit_note_indicator")
+            if supplied_indicator not in (None, "") and str(supplied_indicator) != credit_note_indicator:
+                raise ValueError("El indicador de Nota de Crédito no coincide con la diferencia de fechas (30 días).")
+            reference_total = _value(reference, "total")
+            if reference_total is None:
+                raise ValueError("La Nota de Crédito e-CF 34 requiere el total del e-CF modificado.")
+            validate_credit_note_total(
+                grand_total,
+                reference_total,
+                _value(reference, "previous_credit_note_totals", []) or [],
+            )
+
+    export_data = _value(invoice, "export", {}) or {}
+    if ecf_type == "46" and not _value(export_data, "destination_country"):
+        raise ValueError("El e-CF 46 requiere el país de destino de la exportación.")
+
+    root = etree.Element("ECF")
+    header = etree.SubElement(root, "Encabezado")
+    _append(header, "Version", "1.0")
+
+    id_doc = etree.SubElement(header, "IdDoc")
+    _append(id_doc, "TipoeCF", ecf_type)
+    _append(id_doc, "eNCF", encf)
+    if expiry_required:
+        _append(id_doc, "FechaVencimientoSecuencia", _dgii_date(sequence_expiry))
+    if ecf_type == "34":
+        _append(id_doc, "IndicadorNotaCredito", credit_note_indicator)
+    if ecf_type not in {"43", "44", "46", "47"}:
+        _append(id_doc, "IndicadorMontoGravado", "0")
+    if income_type and ecf_type not in {"41", "43", "47"}:
+        _append(id_doc, "TipoIngresos", income_type)
+
+    outstanding = _money(_value(invoice, "outstanding_amount", grand_total), "Balance pendiente")
+    payment_type = "2" if outstanding > Decimal("0.01") else "1"
+    if ecf_type != "46" or payment_type:
+        _append(id_doc, "TipoPago", payment_type)
+    due_date = _value(invoice, "due_date")
+    if ecf_type != "43" and payment_type == "2" and due_date:
+        _append(id_doc, "FechaLimitePago", _dgii_date(due_date))
+    payment_forms = []
+    if ecf_type not in {"34", "43", "47"}:
+        payment_forms = _payment_forms(invoice, settings, grand_total, payment_type)
+    if payment_forms:
+        table = etree.SubElement(id_doc, "TablaFormasPago")
+        for payment_form, amount in payment_forms:
+            form = etree.SubElement(table, "FormaDePago")
+            _append(form, "FormaPago", payment_form)
+            _append(form, "MontoPago", _format_money(amount))
+
+    issuer = etree.SubElement(header, "Emisor")
+    _append(issuer, "RNCEmisor", issuer_rnc)
+    _append(issuer, "RazonSocialEmisor", issuer_name[:150])
+    _append(issuer, "DireccionEmisor", issuer_address[:100])
+    _append(issuer, "FechaEmision", _dgii_date(_value(invoice, "posting_date")))
+
+    if ecf_type != "43":
+        buyer_element = etree.SubElement(header, "Comprador")
+        if buyer_rnc:
+            _append(buyer_element, "RNCComprador", buyer_rnc)
+        elif buyer_foreign_id:
+            _append(buyer_element, "IdentificadorExtranjero", buyer_foreign_id[:20])
+        if buyer_name:
+            _append(buyer_element, "RazonSocialComprador", buyer_name[:150])
+        if ecf_type == "46" and _value(buyer, "country"):
+            _append(buyer_element, "PaisComprador", str(_value(buyer, "country")).strip()[:60])
+        buyer_address = str(_value(buyer, "address", "") or "").strip()
+        if buyer_address and ecf_type not in {"47"}:
+            _append(buyer_element, "DireccionComprador", buyer_address[:100])
+
+    if ecf_type == "46":
+        export_fields = (
+            ("shipment_date", "FechaEmbarque", _dgii_date),
+            ("shipment_number", "NumeroEmbarque", str),
+            ("container_number", "NumeroContenedor", str),
+            ("port_of_loading", "NombrePuertoEmbarque", str),
+            ("delivery_terms", "CondicionesEntrega", str),
+            ("fob_total", "TotalFob", _format_money),
+            ("insurance", "Seguro", _format_money),
+            ("freight", "Flete", _format_money),
+            ("other_charges", "OtrosGastos", _format_money),
+            ("customs_regime", "RegimenAduanero", str),
+            ("port_of_exit", "NombrePuertoSalida", str),
+            ("port_of_discharge", "NombrePuertoDesembarque", str),
+        )
+        additional = [(source, target, formatter) for source, target, formatter in export_fields if _value(export_data, source)]
+        if additional:
+            information = etree.SubElement(header, "InformacionesAdicionales")
+            for source, target, formatter in additional:
+                _append(information, target, formatter(_value(export_data, source)))
+        transport = etree.SubElement(header, "Transporte")
+        _append(transport, "PaisDestino", str(_value(export_data, "destination_country")).strip()[:60])
+    elif ecf_type == "47" and _value(buyer, "country"):
+        transport = etree.SubElement(header, "Transporte")
+        _append(transport, "PaisDestino", str(_value(buyer, "country")).strip()[:60])
+
+    totals_element = etree.SubElement(header, "Totales")
+    if ecf_type in {"43", "44", "47"}:
+        if totals["exempt_total"]:
+            _append(totals_element, "MontoExento", _format_money(totals["exempt_total"]))
+    else:
+        _append(totals_element, "MontoGravadoTotal", _format_money(totals["taxable_total"]))
+        for indicator in ("1", "2", "3"):
+            base = totals[f"taxable_{indicator}"]
+            if base:
+                _append(totals_element, f"MontoGravadoI{indicator}", _format_money(base))
+    if totals["exempt_total"] and ecf_type not in {"43", "44", "47"}:
+        _append(totals_element, "MontoExento", _format_money(totals["exempt_total"]))
+    if ecf_type not in {"43", "44", "47"}:
+        for indicator, rate in (("1", "18"), ("2", "16"), ("3", "0")):
+            if totals[f"taxable_{indicator}"]:
+                _append(totals_element, f"ITBIS{indicator}", rate)
+        if totals["total_itbis"]:
+            _append(totals_element, "TotalITBIS", _format_money(totals["total_itbis"]))
+        for indicator in ("1", "2", "3"):
+            if totals[f"taxable_{indicator}"]:
+                _append(totals_element, f"TotalITBIS{indicator}", _format_money(totals[f"itbis_{indicator}"]))
+    _append(totals_element, "MontoTotal", _format_money(grand_total))
+    if ecf_type in {"41", "47"}:
+        has_withholding = totals["itbis_withheld"] or totals["isr_withheld"]
+        if ecf_type == "47" or has_withholding:
+            _append(
+                totals_element,
+                "ValorPagar",
+                _format_money(grand_total - totals["itbis_withheld"] - totals["isr_withheld"]),
+            )
+        if ecf_type == "41":
+            _append(totals_element, "TotalITBISRetenido", _format_money(totals["itbis_withheld"]))
+        if ecf_type == "47" or totals["isr_withheld"]:
+            _append(totals_element, "TotalISRRetencion", _format_money(totals["isr_withheld"]))
+
+    details = etree.SubElement(root, "DetallesItems")
+    for index, line in enumerate(line_data, start=1):
+        item = etree.SubElement(details, "Item")
+        _append(item, "NumeroLinea", index)
+        _append(item, "IndicadorFacturacion", line["tax_indicator"])
+        if ecf_type in {"41", "47"}:
+            retention = etree.SubElement(item, "Retencion")
+            _append(retention, "IndicadorAgenteRetencionoPercepcion", line["withholding_indicator"])
+            if ecf_type == "47" or line["isr_withheld"]:
+                _append(retention, "MontoISRRetenido", _format_money(line["isr_withheld"]))
+            if ecf_type == "41":
+                _append(retention, "MontoITBISRetenido", _format_money(line["itbis_withheld"]))
+        _append(item, "NombreItem", line["name"][:80])
+        _append(item, "IndicadorBienoServicio", "1" if line["is_stock_item"] else "2")
+        description = line["description"]
+        if description:
+            _append(item, "DescripcionItem", description[:1000])
+        _append(item, "CantidadItem", _format_quantity(line["qty"]))
+        _append(item, "PrecioUnitarioItem", _format_unit_price(line["rate"]))
+        if line["discount"]:
+            _append(item, "DescuentoMonto", _format_money(line["discount"]))
+            discount_table = etree.SubElement(item, "TablaSubDescuento")
+            for discount_amount in line["discounts"]:
+                sub_discount = etree.SubElement(discount_table, "SubDescuento")
+                _append(sub_discount, "TipoSubDescuento", "$")
+                _append(sub_discount, "MontoSubDescuento", _format_money(discount_amount))
+        _append(item, "MontoItem", _format_money(line["amount"]))
+
+    if ecf_type in {"33", "34"}:
+        reference_element = etree.SubElement(root, "InformacionReferencia")
+        _append(reference_element, "NCFModificado", str(_value(reference, "encf")).strip())
+        _append(reference_element, "FechaNCFModificado", _dgii_date(_value(reference, "date")))
+        _append(reference_element, "CodigoModificacion", modification_code)
+        _append(reference_element, "RazonModificacion", modification_reason[:90])
+
+    _append(root, "FechaHoraFirma", _signature_datetime())
+    return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True)
+
+
+def update_signature_datetime(xml_content):
+    """Refresh FechaHoraFirma immediately before signing in Dominican local time."""
+    if isinstance(xml_content, str):
+        xml_content = xml_content.encode("utf-8")
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+    try:
+        root = etree.fromstring(xml_content, parser)
+    except (TypeError, etree.XMLSyntaxError) as error:
+        raise ValueError("El XML e-CF generado no es válido para actualizar la hora de firma.") from error
+    if root.getroottree().docinfo.doctype:
+        raise ValueError("El XML no puede incluir una declaración DOCTYPE.")
+    signature_time = root.find("FechaHoraFirma")
+    if signature_time is None:
+        raise ValueError("El XML e-CF debe incluir FechaHoraFirma antes de firmarse.")
+    signature_time.text = _signature_datetime()
+    return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True)
+
+
+def build_rfce_xml(signed_ecf_xml):
+    """Convert a signed E32 into a DGII RFCE summary XML, before signing the summary."""
+    if isinstance(signed_ecf_xml, str):
+        signed_ecf_xml = signed_ecf_xml.encode("utf-8")
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+    try:
+        ecf_root = etree.fromstring(signed_ecf_xml, parser)
+    except (TypeError, etree.XMLSyntaxError) as error:
+        raise ValueError("El XML e-CF firmado no es válido para crear el RFCE.") from error
+
+    ecf_type = ecf_root.findtext("./Encabezado/IdDoc/TipoeCF")
+    encf = ecf_root.findtext("./Encabezado/IdDoc/eNCF")
+    if ecf_type != "32" or not encf:
+        raise ValueError("El resumen RFCE solo se genera a partir de un e-CF tipo 32 firmado.")
+    total = ecf_root.findtext("./Encabezado/Totales/MontoTotal")
+    if total is None or _money(total, "Total del e-CF") >= RFCE_THRESHOLD_DOP:
+        raise ValueError("El RFCE solo se utiliza para e-CF 32 con total menor a RD$250,000.")
+    from dgii_encf.dgii_encf.doctype.ecf_document.signing import get_security_code, verify_xml_signature
+
+    verify_xml_signature(signed_ecf_xml)
+
+    security_code = get_security_code(signed_ecf_xml)
+
+    root = etree.Element("RFCE")
+    header = etree.SubElement(root, "Encabezado")
+    source_header = ecf_root.find("./Encabezado")
+    for name in ("Version",):
+        _copy_element(source_header, header, name)
+
+    source_id_doc = source_header.find("./IdDoc")
+    id_doc = etree.SubElement(header, "IdDoc")
+    for name in ("TipoeCF", "eNCF", "TipoIngresos", "TipoPago", "TablaFormasPago"):
+        _copy_element(source_id_doc, id_doc, name)
+
+    source_issuer = source_header.find("./Emisor")
+    issuer = etree.SubElement(header, "Emisor")
+    for name in ("RNCEmisor", "RazonSocialEmisor", "FechaEmision"):
+        _copy_element(source_issuer, issuer, name)
+
+    source_buyer = source_header.find("./Comprador")
+    buyer = etree.SubElement(header, "Comprador")
+    for name in ("RNCComprador", "IdentificadorExtranjero", "RazonSocialComprador"):
+        _copy_element(source_buyer, buyer, name)
+
+    source_totals = source_header.find("./Totales")
+    totals = etree.SubElement(header, "Totales")
+    for name in RFCE_TOTAL_FIELDS:
+        _copy_element(source_totals, totals, name)
+    _append(header, "CodigoSeguridadeCF", security_code)
+    return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True)
+
+
+def is_rfce_required(ecf_type, currency, total):
+    """Whether DGII requires the summary service for a type-32 invoice."""
+    return (
+        str(ecf_type) == "32"
+        and str(currency or "").strip().upper() == "DOP"
+        and _money(total, "Total del e-CF") < RFCE_THRESHOLD_DOP
+    )
+
+
+def _build_lines_and_totals(lines, invoice, ecf_type):
+    line_data = []
+    taxable = {"1": Decimal("0"), "2": Decimal("0"), "3": Decimal("0")}
+    itbis = {"1": Decimal("0"), "2": Decimal("0"), "3": Decimal("0")}
+    exempt_total = Decimal("0")
+    itbis_withheld = Decimal("0")
+    isr_withheld = Decimal("0")
+    required_indicators = {"43": "4", "44": "4", "46": "3", "47": "4"}
+
+    for line in lines:
+        tax_indicator = required_indicators.get(
+            ecf_type, str(_value(line, "dgii_tax_indicator", "") or "").strip()
+        )
+        if tax_indicator not in TAX_RATES:
+            raise ValueError(
+                "Cada artículo debe tener configurado su indicador de facturación DGII (1, 2, 3 o 4)."
+            )
+        qty = _decimal(_value(line, "qty"), "Cantidad de artículo")
+        if ecf_type == "34":
+            qty = abs(qty)
+        if qty <= 0:
+            raise ValueError("La cantidad de cada línea debe ser mayor que cero.")
+        rate = _decimal(_value(line, "rate"), "Precio unitario")
+        if ecf_type == "34":
+            rate = abs(rate)
+        unit_discount = _money(_value(line, "discount_amount", 0) or 0, "Descuento unitario")
+        distributed_discount = _money(
+            _value(line, "distributed_discount_amount", 0) or 0, "Descuento distribuido"
+        )
+        if ecf_type == "34":
+            unit_discount = abs(unit_discount)
+            distributed_discount = abs(distributed_discount)
+        elif unit_discount < 0 or distributed_discount < 0:
+            raise ValueError("Los descuentos de línea no pueden ser negativos.")
+        discount_parts = []
+        if unit_discount:
+            discount_parts.append(_money(unit_discount * qty, "Descuento de línea"))
+            rate += unit_discount
+        if distributed_discount:
+            discount_parts.append(distributed_discount)
+        discount = sum(discount_parts, Decimal("0.00"))
+        amount_value = _value(line, "net_amount")
+        if amount_value is None:
+            row_amount = _value(line, "amount")
+            if row_amount is None:
+                row_amount = (rate - unit_discount) * qty
+            amount_value = _decimal(row_amount, "Monto de línea") - distributed_discount
+        amount = _money(amount_value, "Monto neto de línea")
+        if ecf_type == "34":
+            amount = abs(amount)
+        if amount < 0:
+            raise ValueError("El monto neto de una línea no puede ser negativo.")
+        if discount and abs(rate * qty - discount - amount) > Decimal("0.02"):
+            raise ValueError("El descuento de la línea no coincide con su monto neto en ERPNext.")
+
+        if ecf_type in {"43", "44", "47"} and tax_indicator != "4":
+            raise ValueError(f"El e-CF {ecf_type} requiere indicador de facturación DGII 4 (exento).")
+        if ecf_type == "46" and tax_indicator != "3":
+            raise ValueError("El e-CF 46 de exportación requiere indicador de facturación DGII 3 (0%).")
+
+        if tax_indicator in taxable:
+            taxable[tax_indicator] += amount
+            itbis[tax_indicator] += _money(amount * TAX_RATES[tax_indicator] / Decimal("100"), "ITBIS")
+        else:
+            exempt_total += amount
+
+        withholding_indicator = ""
+        line_itbis_withheld = Decimal("0")
+        line_isr_withheld = Decimal("0")
+        if ecf_type in {"41", "47"}:
+            withholding_indicator = str(_value(line, "withholding_indicator", "") or "").strip()
+            if ecf_type == "41":
+                withholding_indicator = withholding_indicator or "1"
+                if withholding_indicator != "1":
+                    raise ValueError("El e-CF 41 requiere el indicador de retención 1 según su XSD.")
+            elif withholding_indicator not in {"1", "2"}:
+                raise ValueError("Cada línea del e-CF 47 requiere el indicador de retención 1 o 2.")
+            raw_itbis_withheld = _value(line, "itbis_withheld")
+            raw_isr_withheld = _value(line, "isr_withheld")
+            if ecf_type == "47" and raw_isr_withheld in (None, ""):
+                raise ValueError("Cada línea del e-CF 47 requiere el monto de ISR retenido, aunque sea 0.00.")
+            line_itbis_withheld = _money(raw_itbis_withheld or 0, "ITBIS retenido")
+            line_isr_withheld = _money(raw_isr_withheld or 0, "ISR retenido")
+            if line_itbis_withheld < 0 or line_isr_withheld < 0:
+                raise ValueError("Los montos retenidos no pueden ser negativos.")
+            line_itbis_amount = _money(amount * TAX_RATES[tax_indicator] / Decimal("100"), "ITBIS de línea")
+            if line_itbis_withheld > line_itbis_amount + Decimal("0.02"):
+                raise ValueError("El ITBIS retenido no puede superar el ITBIS calculado para la línea.")
+            if line_isr_withheld > amount + line_itbis_amount + Decimal("0.02"):
+                raise ValueError("El ISR retenido no puede superar el monto bruto de la línea.")
+            itbis_withheld += line_itbis_withheld
+            isr_withheld += line_isr_withheld
+
+        line_data.append(
+            {
+                "tax_indicator": tax_indicator,
+                "name": str(_value(line, "item_name", "") or _value(line, "item_code", "") or "").strip(),
+                "description": str(_value(line, "description", "") or "").strip(),
+                "qty": qty,
+                "rate": rate,
+                "discount": discount,
+                "discounts": discount_parts,
+                "amount": amount,
+                "is_stock_item": bool(_value(line, "is_stock_item", False)),
+                "withholding_indicator": withholding_indicator,
+                "itbis_withheld": line_itbis_withheld,
+                "isr_withheld": line_isr_withheld,
+            }
+        )
+        if not line_data[-1]["name"]:
+            raise ValueError("Cada línea debe tener nombre o código de artículo.")
+
+    total_itbis = sum(itbis.values(), Decimal("0"))
+    actual_tax = _value(invoice, "total_taxes_and_charges")
+    normalized_actual_tax = _money(actual_tax, "Impuestos de la factura") if actual_tax is not None else None
+    if ecf_type == "34" and normalized_actual_tax is not None:
+        normalized_actual_tax = abs(normalized_actual_tax)
+    if normalized_actual_tax is not None and abs(normalized_actual_tax - total_itbis) > Decimal("0.02"):
+        raise ValueError(
+            "El ITBIS calculado desde los indicadores DGII no coincide con los impuestos de la factura. "
+            "Revisa la configuración fiscal antes de emitir."
+        )
+    if ecf_type in {"43", "44", "47"} and total_itbis:
+        raise ValueError(f"El e-CF {ecf_type} no debe desglosar ITBIS en las líneas.")
+    taxable_total = sum(taxable.values(), Decimal("0"))
+    if itbis_withheld + isr_withheld > taxable_total + exempt_total + total_itbis:
+        raise ValueError("El total de las retenciones no puede superar el monto bruto del comprobante.")
+    return line_data, {
+        "taxable_total": taxable_total,
+        "taxable_1": taxable["1"],
+        "taxable_2": taxable["2"],
+        "taxable_3": taxable["3"],
+        "exempt_total": exempt_total,
+        "itbis_1": itbis["1"],
+        "itbis_2": itbis["2"],
+        "itbis_3": itbis["3"],
+        "total_itbis": total_itbis,
+        "itbis_withheld": itbis_withheld,
+        "isr_withheld": isr_withheld,
+        "calculated_total": taxable_total + exempt_total + total_itbis,
+    }
+
+
+def _payment_forms(invoice, settings, grand_total, payment_type):
+    configured_form = str(_value(settings, "default_payment_form", "") or "").strip()
+    if configured_form not in {str(value) for value in range(1, 9)}:
+        raise ValueError("Configura la forma de pago DGII por defecto en ECF Settings.")
+    payments = _value(invoice, "payments", []) or []
+    result = []
+    for payment in payments:
+        amount = _value(payment, "amount")
+        if amount is None or _decimal(amount, "Monto pagado") <= 0:
+            continue
+        form = str(_value(payment, "dgii_payment_form", "") or configured_form).strip()
+        if form not in {str(value) for value in range(1, 9)}:
+            raise ValueError("Cada forma de pago de la factura debe usar un código DGII del 1 al 8.")
+        result.append((form, _money(amount, "Monto pagado")))
+    if len(result) > 7:
+        raise ValueError("La tabla DGII permite como máximo siete formas de pago.")
+    if payment_type == "2":
+        amount_paid = sum((amount for _, amount in result), Decimal("0"))
+        outstanding = _money(_value(invoice, "outstanding_amount", grand_total), "Balance pendiente")
+        if not result and outstanding < grand_total - Decimal("0.01"):
+            raise ValueError(
+                "La factura tiene pagos parciales sin desglose de formas de pago; completa los pagos antes de emitir."
+            )
+        if result and abs((amount_paid + outstanding) - grand_total) > Decimal("0.02"):
+            raise ValueError("Los pagos registrados no coinciden con el total y balance pendiente de la factura.")
+        credit_balance = outstanding if result else grand_total
+        if credit_balance > Decimal("0"):
+            result.append(("4", credit_balance))
+        if len(result) > 7:
+            raise ValueError("La tabla DGII permite como máximo siete formas de pago.")
+    if result:
+        if payment_type == "1" and abs(sum((amount for _, amount in result), Decimal("0")) - grand_total) > Decimal("0.02"):
+            raise ValueError("Las formas de pago registradas no coinciden con el total de la factura.")
+        return result
+    return [("4" if payment_type == "2" else configured_form, grand_total)]
+
+
+def _value(value, key, default=None):
+    if isinstance(value, dict):
+        return value.get(key, default)
+    getter = getattr(value, "get", None)
+    if callable(getter):
+        found = getter(key)
+        return default if found is None else found
+    return getattr(value, key, default)
+
+
+def _append(parent, name, value):
+    child = etree.SubElement(parent, name)
+    child.text = str(value)
+    return child
+
+
+def _copy_element(source, target, name):
+    if source is None:
+        return
+    element = source.find(name)
+    if element is not None:
+        target.append(etree.fromstring(etree.tostring(element)))
+
+
+def _normalize_tax_id(value):
+    digits = "".join(character for character in str(value or "") if "0" <= character <= "9")
+    if len(digits) not in {9, 11}:
+        raise ValueError("El RNC/Cédula del emisor debe contener 9 u 11 dígitos.")
+    return digits
+
+
+def _required_text(value, label):
+    result = str(value or "").strip()
+    if not result:
+        raise ValueError(f"{label} es obligatorio para generar el e-CF.")
+    return result
+
+
+def _decimal(value, label):
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"{label} debe ser un valor numérico válido.") from error
+    if not result.is_finite():
+        raise ValueError(f"{label} debe ser un valor numérico finito.")
+    return result
+
+
+def _money(value, label):
+    return _decimal(value, label).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def validate_credit_note_total(current_total, reference_total, previous_credit_note_totals=()):
+    """Ensure this credit note and prior notes do not exceed the modified e-CF total."""
+    original_total = abs(_money(reference_total, "Total del e-CF modificado"))
+    current_amount = abs(_money(current_total, "Total de la Nota de Crédito"))
+    previous_amount = sum(
+        (abs(_money(amount, "Total de una Nota de Crédito anterior")) for amount in previous_credit_note_totals),
+        Decimal("0.00"),
+    )
+    if current_amount + previous_amount > original_total:
+        raise ValueError(
+            "La suma de las Notas de Crédito, incluida esta nota, no puede superar "
+            "el total del e-CF modificado."
+        )
+
+
+def _format_money(value):
+    return f"{_money(value, 'Monto'):.2f}"
+
+
+def _format_quantity(value):
+    return f"{_decimal(value, 'Cantidad').quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):.2f}"
+
+
+def _format_unit_price(value):
+    return f"{_decimal(value, 'Precio unitario').quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP):.4f}"
+
+
+def _dgii_date(value):
+    if isinstance(value, datetime):
+        parsed = value.date()
+    elif isinstance(value, date):
+        parsed = value
+    else:
+        text = str(value or "").strip()
+        parsed = None
+        for date_format in ("%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+            try:
+                parsed = datetime.strptime(text, date_format).date()
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            raise ValueError(f"Fecha DGII no válida: {text}")
+    return parsed.strftime("%d-%m-%Y")
+
+
+def _credit_note_indicator(issue_date, reference_date):
+    issue = _parse_date(issue_date, "Fecha de emisión")
+    reference = _parse_date(reference_date, "Fecha del e-CF modificado")
+    difference = (issue - reference).days
+    if difference < 0:
+        raise ValueError("La fecha del e-CF modificado no puede ser posterior a la fecha de emisión.")
+    return "0" if difference <= 30 else "1"
+
+
+def validate_credit_note_xml_indicator(xml_content, issue_date, reference_date):
+    """Check that a type-34 XML uses the DGII ITBIS indicator for its age."""
+    expected_indicator = _credit_note_indicator(issue_date, reference_date)
+    if isinstance(xml_content, str):
+        xml_content = xml_content.encode("utf-8")
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+    try:
+        root = etree.fromstring(xml_content, parser)
+    except (TypeError, etree.XMLSyntaxError) as error:
+        raise ValueError("El XML de la Nota de Crédito no es válido para verificar el ITBIS.") from error
+    if root.getroottree().docinfo.doctype:
+        raise ValueError("El XML de la Nota de Crédito no puede incluir una declaración DOCTYPE.")
+
+    actual_indicator = root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito")
+    if actual_indicator != expected_indicator:
+        if expected_indicator == "1":
+            raise ValueError(
+                "La Nota de Crédito supera 30 días calendario; debe usar IndicadorNotaCredito=1, "
+                "que informa a DGII que el ITBIS no se rebaja."
+            )
+        raise ValueError(
+            "La Nota de Crédito tiene 30 días calendario o menos; debe usar IndicadorNotaCredito=0."
+        )
+    return expected_indicator
+
+
+def _parse_date(value, label):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value or "").strip()
+    for date_format in ("%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(text, date_format).date()
+        except ValueError:
+            continue
+    raise ValueError(f"{label} no es una fecha válida.")
+
+
+def _signature_datetime():
+    try:
+        dominican_timezone = ZoneInfo("America/Santo_Domingo")
+    except ZoneInfoNotFoundError:
+        dominican_timezone = timezone(timedelta(hours=-4))
+    return datetime.now(dominican_timezone).strftime("%d-%m-%Y %H:%M:%S")

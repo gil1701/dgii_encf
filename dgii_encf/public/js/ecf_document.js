@@ -1,0 +1,100 @@
+frappe.ui.form.on("ECF Document", {
+	refresh(frm) {
+		configure_modification_code_options(frm);
+		if (frm.is_new() || !(frm.doc.sales_invoice || frm.doc.purchase_invoice || frm.doc.minor_expense)) {
+			return;
+		}
+		if (frm.doc.signed_xml && ["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_status)) {
+			frm.add_custom_button(
+				__("Representación impresa"),
+				() => {
+					const params = new URLSearchParams({
+						doctype: frm.doctype,
+						name: frm.doc.name,
+						format: "DGII e-CF RI",
+						no_letterhead: "1",
+						trigger_print: "1",
+					});
+					window.open(`/printview?${params.toString()}`, "_blank", "noopener");
+				},
+				__("Imprimir")
+			);
+		}
+
+		if (!frm.doc.generated_xml) {
+			frm.add_custom_button(__("Generar XML"), () => run_action(frm, "generate_ecf_xml"));
+		}
+		if (frm.doc.generated_xml && !frm.doc.signed_xml) {
+			frm.add_custom_button(__("Firmar XML"), () => run_action(frm, "sign_ecf_xml"));
+		}
+		if (frm.doc.signed_xml && ["No enviado", "Error de transmisión"].includes(frm.doc.dgii_status)) {
+			frm.add_custom_button(__("Enviar a DGII"), () => run_action(frm, "send_ecf_to_dgii"));
+		}
+		if (["No enviado", "Error de transmisión"].includes(frm.doc.dgii_status)) {
+			frm.add_custom_button(__("Validar, firmar y enviar"), () => {
+				frappe.confirm(
+					__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
+					() => run_action(frm, "validate_sign_and_send_ecf")
+				);
+			});
+		}
+		const is_rfce_without_track =
+			String(frm.doc.ecf_type) === "32" &&
+			frm.doc.currency === "DOP" &&
+			Number(frm.doc.grand_total) < 250000 &&
+			frm.doc.signed_xml &&
+			[
+				"Envío incierto",
+				"En proceso",
+				"Aceptado",
+				"Aceptado condicional",
+				"Rechazado",
+				"No encontrado",
+			].includes(frm.doc.dgii_status);
+		if (frm.doc.track_id || is_rfce_without_track) {
+			frm.add_custom_button(__("Consultar estado DGII"), () => run_action(frm, "query_dgii_status"));
+		}
+	},
+	ecf_type(frm) {
+		configure_modification_code_options(frm);
+	},
+});
+
+function configure_modification_code_options(frm) {
+	const choices = {
+		"33": ["3 - Corrige los montos del NCF modificado"],
+		"34": [
+			"1 - Anula el NCF modificado (anulación total)",
+			"2 - Corrige el texto del comprobante fiscal modificado",
+			"3 - Corrige los montos del NCF modificado",
+		],
+	}[String(frm.doc.ecf_type || "")];
+
+	if (!choices) {
+		return;
+	}
+
+	frm.set_df_property("modification_code", "options", choices.join("\n"));
+	const current_code = String(frm.doc.modification_code || "").match(/^\s*(\d+)/)?.[1];
+	const selected_choice = choices.find((choice) => choice.startsWith(`${current_code} - `));
+	if (selected_choice && frm.doc.modification_code !== selected_choice) {
+		frm.set_value("modification_code", selected_choice);
+	} else if (current_code && !selected_choice) {
+		frm.set_value("modification_code", "");
+	} else if (!current_code && frm.doc.ecf_type === "33") {
+		frm.set_value("modification_code", choices[0]);
+	}
+}
+
+function run_action(frm, method) {
+	frappe.call({
+		method: `dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.${method}`,
+		args: { name: frm.doc.name },
+		freeze: true,
+		callback(response) {
+			const result = response.message || {};
+			frappe.msgprint(result.message || __("Operación completada."));
+			frm.reload_doc();
+		},
+	});
+}

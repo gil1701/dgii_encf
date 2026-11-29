@@ -1,0 +1,117 @@
+import unittest
+
+from dgii_encf.dgii_encf.doctype.ecf_document.debit_note_utils import (
+    prepare_debit_note_document,
+    validate_debit_note_source,
+)
+
+
+class DebitNoteSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.source = {
+            "name": "SINV-0001",
+            "docstatus": 1,
+            "company": "Empresa",
+            "is_return": 0,
+            "is_debit_note": 0,
+            "dgii_encf": "E310000000001",
+        }
+        self.original_ecf = {
+            "name": "E310000000001",
+            "sales_invoice": "SINV-0001",
+            "company": "Empresa",
+            "ecf_type": "31",
+            "encf": "E310000000001",
+        }
+
+    def test_accepts_submitted_invoice_with_linked_ecf(self):
+        validate_debit_note_source(self.source, self.original_ecf)
+
+    def test_rejects_draft_invoice(self):
+        self.source["docstatus"] = 0
+
+        with self.assertRaisesRegex(ValueError, "debe estar enviada"):
+            validate_debit_note_source(self.source, self.original_ecf)
+
+    def test_rejects_credit_or_debit_note_as_source(self):
+        self.source["is_return"] = 1
+
+        with self.assertRaisesRegex(ValueError, "factura original"):
+            validate_debit_note_source(self.source, self.original_ecf)
+
+    def test_rejects_missing_or_mismatched_original_ecf(self):
+        with self.assertRaisesRegex(ValueError, "e-CF emitido"):
+            validate_debit_note_source(self.source, None)
+
+        self.original_ecf["encf"] = "E310000000002"
+        with self.assertRaisesRegex(ValueError, "no coincide"):
+            validate_debit_note_source(self.source, self.original_ecf)
+
+    def test_rejects_ecf_from_another_company_or_invoice(self):
+        self.original_ecf["company"] = "Otra empresa"
+        with self.assertRaisesRegex(ValueError, "misma factura y empresa"):
+            validate_debit_note_source(self.source, self.original_ecf)
+
+
+class DebitNoteDraftTests(unittest.TestCase):
+    def test_prepares_editable_debit_note_without_rebilling_stock_or_payments(self):
+        debit_note = {
+            "name": "SINV-0001",
+            "docstatus": 1,
+            "amended_from": "SINV-0001",
+            "is_return": 1,
+            "is_debit_note": 0,
+            "return_against": None,
+            "dgii_ecf_type": "31",
+            "dgii_encf": "E310000000001",
+            "update_stock": 1,
+            "update_billed_amount_in_sales_order": 1,
+            "update_billed_amount_in_delivery_note": 1,
+            "paid_amount": 5900,
+            "base_paid_amount": 5900,
+            "total_advance": 100,
+            "items": [
+                {
+                    "item_code": "ITEM-1",
+                    "qty": 2,
+                    "rate": 100,
+                    "sales_order": "SO-0001",
+                    "so_detail": "SO-ITEM-1",
+                    "delivery_note": "DN-0001",
+                    "dn_detail": "DN-ITEM-1",
+                    "sales_invoice_item": "SINV-ITEM-1",
+                    "serial_no": "SERIAL-1",
+                }
+            ],
+            "payments": [{"mode_of_payment": "Cash", "amount": 5900}],
+            "advances": [{"reference_name": "PAY-0001", "allocated_amount": 100}],
+        }
+
+        prepare_debit_note_document(debit_note, "SINV-0001")
+
+        self.assertEqual(debit_note["name"], None)
+        self.assertEqual(debit_note["docstatus"], 0)
+        self.assertEqual(debit_note["amended_from"], None)
+        self.assertEqual(debit_note["is_return"], 0)
+        self.assertEqual(debit_note["is_debit_note"], 1)
+        self.assertEqual(debit_note["return_against"], "SINV-0001")
+        self.assertEqual(debit_note["dgii_ecf_type"], "33")
+        self.assertEqual(debit_note["dgii_encf"], None)
+        self.assertEqual(debit_note["update_stock"], 0)
+        self.assertEqual(debit_note["update_billed_amount_in_sales_order"], 0)
+        self.assertEqual(debit_note["update_billed_amount_in_delivery_note"], 0)
+        self.assertEqual(debit_note["paid_amount"], 0)
+        self.assertEqual(debit_note["base_paid_amount"], 0)
+        self.assertEqual(debit_note["total_advance"], 0)
+        self.assertEqual(debit_note["items"][0]["item_code"], "ITEM-1")
+        self.assertEqual(debit_note["items"][0]["rate"], 100)
+        self.assertIsNone(debit_note["items"][0]["sales_order"])
+        self.assertIsNone(debit_note["items"][0]["delivery_note"])
+        self.assertIsNone(debit_note["items"][0]["sales_invoice_item"])
+        self.assertIsNone(debit_note["items"][0]["serial_no"])
+        self.assertEqual(debit_note["payments"], [])
+        self.assertEqual(debit_note["advances"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

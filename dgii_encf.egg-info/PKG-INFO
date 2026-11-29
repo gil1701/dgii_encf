@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: dgii_encf
+Version: 0.1.0
+Summary: Gestión de comprobantes fiscales electrónicos DGII para ERPNext
+Requires-Python: >=3.10
+Requires-Dist: lxml>=5.0
+Requires-Dist: requests>=2.31
+Requires-Dist: signxml<5,>=4.0
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary

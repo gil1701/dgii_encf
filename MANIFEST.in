@@ -1,0 +1,1 @@
+recursive-include dgii_encf *.json *.js *.css *.csv *.txt *.md *.html *.xml *.xsd *.svg

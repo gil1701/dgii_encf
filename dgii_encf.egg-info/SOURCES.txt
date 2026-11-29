@@ -1,0 +1,61 @@
+MANIFEST.in
+README.md
+setup.py
+dgii_encf/__init__.py
+dgii_encf/hooks.py
+dgii_encf/modules.txt
+dgii_encf.egg-info/PKG-INFO
+dgii_encf.egg-info/SOURCES.txt
+dgii_encf.egg-info/dependency_links.txt
+dgii_encf.egg-info/not-zip-safe
+dgii_encf.egg-info/requires.txt
+dgii_encf.egg-info/top_level.txt
+dgii_encf/config/__init__.py
+dgii_encf/config/desktop.py
+dgii_encf/dgii_encf/__init__.py
+dgii_encf/dgii_encf/api_mock.py
+dgii_encf/dgii_encf/doctype/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_document/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_document/company_address.py
+dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py
+dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json
+dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py
+dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py
+dgii_encf/dgii_encf/doctype/ecf_document/schema_validation.py
+dgii_encf/dgii_encf/doctype/ecf_document/signing.py
+dgii_encf/dgii_encf/doctype/ecf_document/validation.py
+dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/ACECF v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/ANECF v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/ARECF v1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/RFCE 32 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/Semilla v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 31 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 32 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 33 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 34 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 41 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 43 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 44 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 45 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 46 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 47 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_sequence/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.json
+dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.py
+dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py
+dgii_encf/dgii_encf/doctype/ecf_settings/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py
+dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json
+dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py
+dgii_encf/fixtures/custom_field.json
+dgii_encf/public/js/ecf_document.js
+dgii_encf/public/js/ecf_settings.js
+tests/test_dgii_client_tokens.py
+tests/test_dgii_endpoints.py
+tests/test_dgii_mock.py
+tests/test_ecf_company_address.py
+tests/test_ecf_generation.py
+tests/test_ecf_xml_validation.py
+tests/test_encf_validation.py
+tests/test_frappe_module_layout.py

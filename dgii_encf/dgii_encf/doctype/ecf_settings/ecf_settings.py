@@ -1,0 +1,142 @@
+import json
+from urllib.parse import urlparse
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+from frappe.utils.password import set_encrypted_password
+import requests
+
+from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
+    apply_official_dgii_endpoints,
+    clear_stale_dgii_endpoints,
+    ENDPOINT_FIELDS,
+    OFFICIAL_ENVIRONMENTS,
+    official_dgii_endpoints,
+)
+from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificates
+
+
+class ECFSettings(Document):
+    def validate(self):
+        previous = self.get_doc_before_save()
+        clear_stale_dgii_endpoints(self, previous)
+
+        try:
+            parse_trusted_sender_certificates(self.trusted_sender_certificates)
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
+
+        if self.environment in OFFICIAL_ENVIRONMENTS:
+            apply_official_dgii_endpoints(self, self.environment)
+
+        if self.environment == "eCF" and not self.allow_production:
+            frappe.throw(
+                _("Confirma explícitamente el uso del ambiente de producción antes de guardar estas URLs."),
+                frappe.ValidationError,
+            )
+
+        for fieldname in ENDPOINT_FIELDS:
+            endpoint = (self.get(fieldname) or "").strip()
+            if not endpoint:
+                continue
+            parsed = urlparse(endpoint)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                frappe.throw(_("{0} debe ser una URL HTTP o HTTPS completa.").format(fieldname), frappe.ValidationError)
+            if self.environment == "eCF" and parsed.scheme != "https":
+                frappe.throw(_("Las conexiones a producción DGII deben usar HTTPS."), frappe.ValidationError)
+            if parsed.scheme == "http" and self.environment != "Local/Personalizado":
+                frappe.throw(
+                    _("Solo se permite HTTP en el ambiente Local/Personalizado para pruebas en localhost."),
+                    frappe.ValidationError,
+                )
+            if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1", "dgii-mock"}:
+                frappe.throw(
+                    _("Las URLs HTTP locales solo pueden apuntar a localhost o al servicio dgii-mock."),
+                    frappe.ValidationError,
+                )
+
+        if self.timeout_seconds and not 1 <= int(self.timeout_seconds) <= 120:
+            frappe.throw(_("El tiempo de espera debe estar entre 1 y 120 segundos."), frappe.ValidationError)
+
+        if self.certificate_file:
+            file_name = frappe.db.get_value("File", {"file_url": self.certificate_file}, "name")
+            if not file_name:
+                frappe.throw(_("No se encontró el archivo PKCS#12 adjunto."))
+            certificate_file = frappe.get_doc("File", file_name)
+            if not certificate_file.is_private:
+                certificate_file.is_private = 1
+                certificate_file.save(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def get_official_service_urls(environment):
+    try:
+        return official_dgii_endpoints(environment)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+
+@frappe.whitelist()
+def test_dgii_connection(name):
+    settings = frappe.get_doc("ECF Settings", name)
+    settings.check_permission("write")
+    if settings.environment == "eCF":
+        frappe.throw(_("La prueba de autenticación no se habilita para producción."), frappe.ValidationError)
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import DGIIAPIError
+    from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _certificate_material, _dgii_client
+
+    try:
+        p12_content, password = _certificate_material(settings)
+        client = _dgii_client(settings, p12_content, password)
+        response = client.authenticate()
+    except DGIIAPIError as error:
+        _save_auth_response(settings, error.response_data)
+        return {"success": False, "message": str(error)}
+    except (ValueError, requests.exceptions.RequestException) as error:
+        _save_auth_response(settings, {"error": str(error)})
+        return {"success": False, "message": str(error)}
+
+    expires = next(
+        (value for key, value in response.items() if str(key).casefold() == "expira"),
+        None,
+    )
+    return {
+        "success": True,
+        "message": _("Autenticación completada. El token se guardó cifrado en ECF Settings."),
+        "expires": expires,
+    }
+
+
+@frappe.whitelist()
+def simulate_test_ecf31(settings_name, buyer_company):
+    from dgii_encf.dgii_encf.test_ecf_simulator import simulate_test_ecf31 as run_simulation
+
+    return run_simulation(settings_name, buyer_company)
+
+
+def _save_auth_response(settings, response):
+    response = response if isinstance(response, dict) else {"response": response}
+    token = _value_case_insensitive(response, "token")
+    if token:
+        set_encrypted_password(settings.doctype, settings.name, str(token), fieldname="dgii_access_token")
+        expires = _value_case_insensitive(response, "expira")
+        settings.db_set("dgii_token_expires_at", str(expires or ""), update_modified=False)
+        settings.db_set("dgii_token_environment", settings.environment, update_modified=False)
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import sanitize_dgii_response
+
+    safe_response = sanitize_dgii_response(response)
+    settings.db_set(
+        "dgii_auth_response",
+        json.dumps(safe_response, ensure_ascii=False, sort_keys=True),
+        update_modified=False,
+    )
+
+
+def _value_case_insensitive(mapping, key):
+    for candidate, value in mapping.items():
+        if str(candidate).casefold() == key.casefold():
+            return value
+    return None

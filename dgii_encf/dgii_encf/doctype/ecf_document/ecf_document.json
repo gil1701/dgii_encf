@@ -1,0 +1,456 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:encf",
+ "creation": "2026-11-25 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "sales_invoice",
+  "purchase_invoice",
+  "minor_expense",
+  "section_break_document",
+  "ecf_type",
+  "encf",
+  "ecf_sequence",
+  "sequence_expiry_date",
+  "issue_date",
+  "column_break_buyer",
+  "buyer_rnc",
+  "buyer_name",
+  "buyer_foreign_id",
+  "buyer_country",
+  "section_break_reference",
+  "modified_ecf_document",
+  "modified_ecf_encf",
+  "modified_ecf_issue_date",
+  "modified_ecf_total",
+  "invoice_balance_after_notes",
+  "modification_code",
+  "modification_reason",
+  "section_break_export",
+  "export_destination_country",
+  "export_shipment_date",
+  "export_shipment_number",
+  "export_container_number",
+  "export_port_of_loading",
+  "export_delivery_terms",
+  "export_fob_total",
+  "export_insurance",
+  "export_freight",
+  "export_other_charges",
+  "export_customs_regime",
+  "export_port_of_exit",
+  "export_port_of_discharge",
+  "section_break_amounts",
+  "currency",
+  "grand_total",
+  "section_break_xml",
+  "generated_xml",
+  "signed_xml",
+  "submission_xml",
+  "security_code",
+  "xml_validation_status",
+  "section_break_dgii",
+  "dgii_status",
+  "dgii_environment",
+  "track_id",
+  "sequence_usage_status",
+  "dgii_response_message",
+  "section_break_commercial_approval",
+  "commercial_status",
+  "commercial_reason",
+  "commercial_approval_file",
+  "commercial_approval_received_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Factura de venta",
+   "options": "Sales Invoice",
+   "reqd": 0
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Factura de compra",
+   "options": "Purchase Invoice"
+  },
+  {
+   "fieldname": "minor_expense",
+   "fieldtype": "Link",
+   "label": "Gasto menor",
+   "options": "ECF Minor Expense"
+  },
+  {
+   "fieldname": "section_break_document",
+   "fieldtype": "Section Break",
+   "label": "Datos del e-CF"
+  },
+  {
+   "fieldname": "ecf_type",
+   "fieldtype": "Select",
+   "label": "Tipo de e-CF",
+   "options": "31\n32\n33\n34\n41\n43\n44\n45\n46\n47",
+   "reqd": 1
+  },
+  {
+   "fieldname": "encf",
+   "fieldtype": "Data",
+   "label": "e-NCF",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "ecf_sequence",
+   "fieldtype": "Link",
+   "label": "Secuencia autorizada",
+   "options": "ECF Sequence",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sequence_expiry_date",
+   "fieldtype": "Date",
+   "label": "Vencimiento de secuencia"
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "label": "Fecha de emisión",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_buyer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "buyer_rnc",
+   "fieldtype": "Data",
+   "label": "RNC/Cédula del comprador"
+  },
+  {
+   "fieldname": "buyer_name",
+   "fieldtype": "Data",
+   "label": "Nombre del comprador"
+  },
+  {
+   "fieldname": "buyer_foreign_id",
+   "fieldtype": "Data",
+   "label": "Identificación extranjera"
+  },
+  {
+   "fieldname": "buyer_country",
+   "fieldtype": "Data",
+   "label": "País del comprador"
+  },
+  {
+   "fieldname": "section_break_reference",
+   "fieldtype": "Section Break",
+   "label": "Referencia de nota de crédito/débito",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "modified_ecf_document",
+   "fieldtype": "Link",
+   "label": "e-CF modificado",
+   "options": "ECF Document",
+   "hidden": 1,
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "modified_ecf_encf",
+   "fieldtype": "Data",
+   "label": "e-NCF modificado",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "modified_ecf_issue_date",
+   "fieldtype": "Date",
+   "label": "Fecha del e-CF modificado",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "modified_ecf_total",
+   "fieldtype": "Currency",
+   "label": "Total del e-CF modificado",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "invoice_balance_after_notes",
+   "fieldtype": "Currency",
+   "label": "Saldo estimado tras notas (uso interno)",
+   "options": "currency",
+   "read_only": 1,
+   "description": "Total original menos notas de crédito más notas de débito. No considera cobros ni sustituye el saldo contable de ERPNext.",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type) && doc.modified_ecf_total"
+  },
+  {
+   "fieldname": "modification_code",
+   "fieldtype": "Select",
+   "label": "Código de modificación",
+   "options": "1 - Anula el NCF modificado (anulación total)\n2 - Corrige el texto del comprobante fiscal modificado\n3 - Corrige los montos del NCF modificado",
+   "description": "Para Nota de Crédito e-CF 34: 1 anula, 2 corrige texto o 3 corrige montos. Para Nota de Débito e-CF 33 solo se admite 3.",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "modification_reason",
+   "fieldtype": "Data",
+   "label": "Detalle de la razón de modificación",
+   "length": 90,
+   "description": "Describe el motivo concreto de la nota; este texto se envía en RazonModificacion (máximo 90 caracteres).",
+   "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
+  },
+  {
+   "fieldname": "section_break_export",
+   "fieldtype": "Section Break",
+   "label": "Datos de exportación e-CF 46",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_destination_country",
+   "fieldtype": "Data",
+   "label": "País de destino",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_shipment_date",
+   "fieldtype": "Date",
+   "label": "Fecha de embarque",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_shipment_number",
+   "fieldtype": "Data",
+   "label": "Número de embarque",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_container_number",
+   "fieldtype": "Data",
+   "label": "Número de contenedor",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_port_of_loading",
+   "fieldtype": "Data",
+   "label": "Puerto de embarque",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_delivery_terms",
+   "fieldtype": "Data",
+   "label": "Condiciones de entrega",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_fob_total",
+   "fieldtype": "Currency",
+   "label": "Total FOB",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_insurance",
+   "fieldtype": "Currency",
+   "label": "Seguro",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_freight",
+   "fieldtype": "Currency",
+   "label": "Flete",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_other_charges",
+   "fieldtype": "Currency",
+   "label": "Otros gastos",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_customs_regime",
+   "fieldtype": "Data",
+   "label": "Régimen aduanero",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_port_of_exit",
+   "fieldtype": "Data",
+   "label": "Puerto de salida",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "export_port_of_discharge",
+   "fieldtype": "Data",
+   "label": "Puerto de desembarque",
+   "depends_on": "eval:doc.ecf_type == '46'"
+  },
+  {
+   "fieldname": "section_break_amounts",
+   "fieldtype": "Section Break",
+   "label": "Montos"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Moneda",
+   "options": "Currency",
+   "reqd": 1
+  },
+  {
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "label": "Total general",
+   "options": "currency",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_xml",
+   "fieldtype": "Section Break",
+   "label": "Validación del XML DGII"
+  },
+  {
+   "fieldname": "generated_xml",
+   "fieldtype": "Attach",
+   "label": "XML e-CF generado (sin firma)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_xml",
+   "fieldtype": "Attach",
+   "label": "XML e-CF firmado"
+  },
+  {
+   "fieldname": "submission_xml",
+   "fieldtype": "Attach",
+   "label": "XML enviado a DGII (e-CF/RFCE)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "security_code",
+   "fieldtype": "Data",
+   "label": "Código de seguridad",
+   "read_only": 1
+  },
+  {
+   "default": "Pendiente",
+   "fieldname": "xml_validation_status",
+   "fieldtype": "Select",
+   "label": "Validación XSD",
+   "options": "Pendiente\nFirmado y válido (XSD 1.0)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_dgii",
+   "fieldtype": "Section Break",
+   "label": "Seguimiento DGII"
+  },
+  {
+   "default": "No enviado",
+   "fieldname": "dgii_status",
+   "fieldtype": "Select",
+   "label": "Estado DGII",
+   "options": "No enviado\nEnviado\nEn proceso\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError de transmisión\nEnvío incierto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_environment",
+   "fieldtype": "Data",
+   "label": "Ambiente de envío DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "track_id",
+   "fieldtype": "Data",
+   "label": "TrackId",
+   "read_only": 1
+  },
+  {
+   "default": "No informado",
+   "fieldname": "sequence_usage_status",
+   "fieldtype": "Select",
+   "label": "Uso de secuencia según DGII",
+   "options": "No informado\nConsumida\nDisponible",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_response_message",
+   "fieldtype": "Long Text",
+   "label": "Respuesta DGII completa (JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_commercial_approval",
+   "fieldtype": "Section Break",
+   "label": "Aprobación comercial recibida"
+  },
+  {
+   "default": "No recibida",
+   "fieldname": "commercial_status",
+   "fieldtype": "Select",
+   "label": "Estado de aprobación comercial",
+   "options": "No recibida\nAceptado\nRechazado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_reason",
+   "fieldtype": "Data",
+   "label": "Motivo de rechazo comercial",
+   "length": 250,
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_approval_file",
+   "fieldtype": "Attach",
+   "label": "XML de aprobación comercial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_approval_received_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha de recepción de aprobación comercial",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-25 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Document",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

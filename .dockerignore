@@ -1,0 +1,8 @@
+**
+!dgii_encf/
+!dgii_encf/**
+!tests/
+!tests/**
+!setup.py
+!MANIFEST.in
+!README.md

@@ -1,0 +1,100 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock, patch
+
+from requests import Request, Response
+
+from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
+    DGIIAPIError,
+    DGIIClient,
+    _raise_for_status,
+    sanitize_dgii_response,
+    token_is_valid,
+)
+
+
+class DGIITokenTests(unittest.TestCase):
+    def test_token_is_reused_only_when_expiry_is_more_than_thirty_seconds_away(self):
+        now = datetime(2026, 11, 26, 21, 0, tzinfo=timezone.utc)
+
+        self.assertTrue(token_is_valid("test-token", now + timedelta(minutes=5), now))
+        self.assertFalse(token_is_valid("test-token", now + timedelta(seconds=30), now))
+        self.assertFalse(token_is_valid("test-token", "not-a-date", now))
+        self.assertFalse(token_is_valid(None, now + timedelta(minutes=5), now))
+
+    def test_client_initializes_with_a_valid_cached_token(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=expiry)
+
+        self.assertEqual(client._get_token(), "cached-token")
+
+    def test_queries_received_ecf_using_dgii_recipient_lookup_parameters(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient(
+            {"ecf_status_url": "https://dgii.test/ConsultaEstado/api/consultas/estado"},
+            b"",
+            "",
+            token="cached-token",
+            token_expires_at=expiry,
+        )
+        response = Mock()
+        response.json.return_value = {"codigo": 1, "estado": "Aceptado"}
+
+        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get", return_value=response) as get:
+            result = client.query_ecf_status("101010101", "E310000000001", "131313131", "AbC+/1")
+
+        self.assertEqual(result["estado"], "Aceptado")
+        self.assertEqual(get.call_args.args[0], "https://dgii.test/ConsultaEstado/api/consultas/estado")
+        self.assertEqual(
+            get.call_args.kwargs["params"],
+            {
+                "rncemisor": "101010101",
+                "ncfelectronico": "E310000000001",
+                "rnccomprador": "131313131",
+                "codigoseguridad": "AbC+/1",
+            },
+        )
+        prepared_request = Request(
+            "GET",
+            get.call_args.args[0],
+            params=get.call_args.kwargs["params"],
+        ).prepare()
+        self.assertIn("codigoseguridad=AbC%2B%2F1", prepared_request.url)
+        self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
+
+    def test_rejects_invalid_receiver_status_lookup_identifiers(self):
+        client = DGIIClient({"ecf_status_url": "https://dgii.test/status"}, b"", "")
+
+        with self.assertRaisesRegex(ValueError, "RNC emisor"):
+            client.query_ecf_status("123", "E310000000001", "131313131", "a1b2c3")
+
+    def test_dgii_response_redacts_secrets_recursively(self):
+        response = {
+            "token": "sensitive-token",
+            "expira": "2026-11-26T22:00:00Z",
+            "mensajes": [{"valor": "XML inválido", "authorization": "Bearer sensitive-token"}],
+        }
+
+        sanitized = sanitize_dgii_response(response)
+
+        self.assertEqual(sanitized["token"], "[REDACTADO]")
+        self.assertEqual(sanitized["mensajes"][0]["authorization"], "[REDACTADO]")
+        self.assertNotIn("sensitive-token", repr(sanitized))
+
+    def test_http_errors_include_the_server_body_when_it_is_not_json_or_xml(self):
+        response = Response()
+        response.status_code = 400
+        response.url = "https://ecf.dgii.gov.do/TesteCF/Autenticacion/api/Autenticacion/ValidarSemilla"
+        response._content = "Semilla firmada inválida".encode("utf-8")
+
+        with self.assertRaises(DGIIAPIError) as raised:
+            _raise_for_status(response)
+
+        self.assertIn("HTTP 400", str(raised.exception))
+        self.assertIn("Semilla firmada inválida", str(raised.exception))
+        self.assertEqual(raised.exception.response_data["response"], "Semilla firmada inválida")
+        self.assertEqual(raised.exception.response_data["http_status"], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

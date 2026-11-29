@@ -4,13 +4,110 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.idea/dgii_encf.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="DGII facturacion electronica">
+      <change afterPath="$PROJECT_DIR$/.dockerignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.env.isolated.example" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/httpRequests/http-requests-log.http" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/Dockerfile" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/MANIFEST.in" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/compose.isolated.yaml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/PKG-INFO" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/dependency_links.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/not-zip-safe" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/requires.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf.egg-info/top_level.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/config/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/config/desktop.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/api_mock.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/company_address.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schema_validation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ACECF v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ANECF v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ARECF v1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/RFCE 32 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/Semilla v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 31 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 32 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 33 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 34 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 41 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 43 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 44 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 45 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 46 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 47 v.1.0.xsd" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/signing.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation_workflow.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense/ecf_minor_expense.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense/ecf_minor_expense.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/ecf_minor_expense_item.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/ecf_minor_expense_item.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/approval.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/fixtures/print_format.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_services.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/modules.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/images/dgii-encf.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document_list.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_received_document.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/setup.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_credit_note_totals.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_dgii_endpoints.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_dgii_mock.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_company_address.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_discount_xml.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_generation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_test_simulator.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_ecf_xml_validation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_encf_validation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_inbound_provider_mock.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_inbound_services.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_invoice_balance.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_sales_debit_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -20,63 +117,69 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "gil1701"
+  }
+}]]></component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0052992358053812" />
-      <entry key="MS500" value="1.3712594286438264" />
-      <entry key="S2" value="2.9085321187261224" />
-      <entry key="S5" value="5.712054496138168" />
-      <entry key="S10" value="9.993634203671775" />
-      <entry key="S30" value="18.944402681051926" />
-      <entry key="S60" value="23.277805173386874" />
-      <entry key="M2" value="27.096114480863793" />
-      <entry key="M5" value="35.64279846534069" />
-      <entry key="M10" value="43.25114750285176" />
-      <entry key="M15" value="46.953379266991305" />
-      <entry key="M30" value="51.47863728972838" />
-      <entry key="H1" value="55.19454563828592" />
-      <entry key="H2" value="78.39831214178393" />
-      <entry key="H4" value="204.7208650391555" />
-      <entry key="D1" value="1723.6837945173245" />
-      <entry key="W1" value="3394.5072188571894" />
+      <entry key="MS100" value="4.315837287515547E-5" />
+      <entry key="MS500" value="0.13397168281703667" />
+      <entry key="S2" value="0.605096354108059" />
+      <entry key="S5" value="0.9112530880802088" />
+      <entry key="S10" value="2.1819556396031405" />
+      <entry key="S30" value="10.510429082719345" />
+      <entry key="S60" value="17.505007093670528" />
+      <entry key="M2" value="23.819367025820547" />
+      <entry key="M5" value="34.27746693095853" />
+      <entry key="M10" value="42.791821293280876" />
+      <entry key="M15" value="46.89129673070908" />
+      <entry key="M30" value="51.893145929704275" />
+      <entry key="H1" value="55.879792792770225" />
+      <entry key="H2" value="79.17451436482632" />
+      <entry key="H4" value="205.4285682789568" />
+      <entry key="D1" value="1724.273462604316" />
+      <entry key="W1" value="3395.3917686694335" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="0.0" />
-      <entry key="S2" value="0.0" />
-      <entry key="S5" value="0.0" />
-      <entry key="S10" value="0.0" />
-      <entry key="S30" value="0.0" />
-      <entry key="S60" value="0.0" />
-      <entry key="M2" value="0.0" />
-      <entry key="M5" value="0.0" />
-      <entry key="M10" value="0.0" />
-      <entry key="M15" value="0.0" />
-      <entry key="M30" value="0.0" />
-      <entry key="H1" value="0.0" />
-      <entry key="H2" value="0.0" />
-      <entry key="H4" value="0.0" />
-      <entry key="D1" value="0.0" />
-      <entry key="W1" value="0.0" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0000025483590667" />
+      <entry key="S2" value="1.039954449857978" />
+      <entry key="S5" value="1.2758201955618154" />
+      <entry key="S10" value="1.5251858676333698" />
+      <entry key="S30" value="1.8068095131015791" />
+      <entry key="S60" value="1.8982257584268996" />
+      <entry key="M2" value="1.9477477293177228" />
+      <entry key="M5" value="1.9787620029695092" />
+      <entry key="M10" value="1.9893240131370051" />
+      <entry key="M15" value="1.9928699508809253" />
+      <entry key="M30" value="1.9964285979842837" />
+      <entry key="H1" value="1.9982127017746687" />
+      <entry key="H2" value="1.999105951225729" />
+      <entry key="H4" value="1.9995528756527736" />
+      <entry key="D1" value="1.9999254653883216" />
+      <entry key="W1" value="1.999989351858189" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.951071029282072" />
-      <entry key="MS500" value="1.3561598056330684" />
-      <entry key="S2" value="2.9008384760392123" />
-      <entry key="S5" value="5.706079441614418" />
-      <entry key="S10" value="9.988368465387266" />
-      <entry key="S30" value="18.941072617713203" />
-      <entry key="S60" value="23.275761247329914" />
-      <entry key="M2" value="27.09492057119507" />
-      <entry key="M5" value="35.6421576439978" />
-      <entry key="M10" value="43.25075307655688" />
-      <entry key="M15" value="46.95309219501396" />
-      <entry key="M30" value="51.47847898475507" />
-      <entry key="H1" value="55.1944607230782" />
-      <entry key="H2" value="78.39825480238261" />
-      <entry key="H4" value="204.720799896836" />
-      <entry key="D1" value="1723.6837100500927" />
-      <entry key="W1" value="3394.5071944889232" />
+      <entry key="MS100" value="0.001161335481446193" />
+      <entry key="MS500" value="0.2720649807807646" />
+      <entry key="S2" value="1.0570224624861078" />
+      <entry key="S5" value="1.7298563044193183" />
+      <entry key="S10" value="3.354877960286596" />
+      <entry key="S30" value="12.146300130174042" />
+      <entry key="S60" value="19.30808610283892" />
+      <entry key="M2" value="25.71674581394503" />
+      <entry key="M5" value="36.235246944517826" />
+      <entry key="M10" value="44.77046292795541" />
+      <entry key="M15" value="48.87699405296521" />
+      <entry key="M30" value="53.88595966869162" />
+      <entry key="H1" value="57.87618879309704" />
+      <entry key="H2" value="81.17269623042864" />
+      <entry key="H4" value="207.42762245651042" />
+      <entry key="D1" value="1726.2732313208453" />
+      <entry key="W1" value="3397.391723324375" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -134,6 +237,10 @@
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="DGII facturacion electronica" />
+    <option name="LAST_COMMIT_MESSAGE" value="DGII facturacion electronica" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

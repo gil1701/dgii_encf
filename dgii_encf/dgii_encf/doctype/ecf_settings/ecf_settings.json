@@ -1,0 +1,226 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:company",
+ "creation": "2026-11-26 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "environment",
+  "allow_production",
+  "issuer_address",
+  "income_type",
+  "default_payment_form",
+  "section_break_api",
+  "seed_url",
+  "validate_seed_url",
+  "receive_ecf_url",
+  "receive_rfce_url",
+  "status_url",
+  "ecf_status_url",
+  "commercial_approval_url",
+  "timeout_seconds",
+  "section_break_auth_state",
+  "dgii_access_token",
+  "dgii_token_expires_at",
+  "dgii_token_environment",
+  "dgii_auth_response",
+  "section_break_inbound_services",
+  "require_inbound_auth",
+  "trusted_sender_certificates",
+  "section_break_certificate",
+  "certificate_file",
+  "certificate_password"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "TesteCF",
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "Ambiente DGII",
+   "options": "TesteCF\nCerteCF\neCF\nLocal/Personalizado",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_production",
+   "fieldtype": "Check",
+   "label": "Confirmo uso del ambiente de producción",
+   "depends_on": "eval:doc.environment == 'eCF'"
+  },
+  {
+   "fieldname": "issuer_address",
+   "fieldtype": "Data",
+   "label": "Dirección fiscal del emisor (opcional si está en Company)",
+   "length": 100
+  },
+  {
+   "default": "01",
+   "fieldname": "income_type",
+   "fieldtype": "Select",
+   "label": "Tipo de ingresos DGII",
+   "options": "01\n02\n03\n04\n05\n06",
+   "reqd": 1
+  },
+  {
+   "fieldname": "default_payment_form",
+   "fieldtype": "Select",
+   "label": "Forma de pago DGII por defecto",
+   "options": "1\n2\n3\n4\n5\n6\n7\n8",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_api",
+   "fieldtype": "Section Break",
+   "label": "URLs de servicios DGII"
+  },
+  {
+   "fieldname": "seed_url",
+   "fieldtype": "Data",
+   "label": "Obtener semilla (GET)",
+   "description": "Endpoint oficial GET /api/Autenticacion/Semilla; puedes cargar las rutas publicadas para TesteCF, CerteCF o eCF."
+  },
+  {
+   "fieldname": "validate_seed_url",
+   "fieldtype": "Data",
+   "label": "Validar semilla firmada (POST)",
+   "description": "Endpoint oficial POST /api/Autenticacion/ValidarSemilla; envía multipart/form-data con el campo xml."
+  },
+  {
+   "fieldname": "receive_ecf_url",
+   "fieldtype": "Data",
+   "label": "Recepción e-CF (POST)",
+   "description": "Endpoint oficial POST /api/FacturasElectronicas; envía el XML firmado en el campo multipart xml."
+  },
+  {
+   "fieldname": "receive_rfce_url",
+   "fieldtype": "Data",
+   "label": "Recepción RFCE (POST)",
+   "description": "Servicio oficial separado para RFCE. Se configura automáticamente al elegir TesteCF, CerteCF o eCF; usa /recepcionfc/api/recepcion/ecf, no la URL de recepción de e-CF completos."
+  },
+  {
+   "fieldname": "status_url",
+   "fieldtype": "Data",
+   "label": "Consulta de estado por TrackId (GET)",
+   "description": "Endpoint oficial GET /api/Consultas/Estado; la app agrega el parámetro TrackId."
+  },
+  {
+   "fieldname": "commercial_approval_url",
+   "fieldtype": "Data",
+   "label": "Aprobación comercial DGII (POST)",
+   "description": "Endpoint oficial POST /api/aprobacioncomercial; envía el ACECF firmado como multipart/form-data en el campo xml."
+  },
+  {
+   "fieldname": "ecf_status_url",
+   "fieldtype": "Data",
+   "label": "Consulta de estado de e-CF recibido (GET)",
+   "description": "Servicio oficial ConsultaEstado GET /api/consultas/estado; consulta por RNC emisor, e-NCF, RNC comprador y código de seguridad."
+  },
+  {
+   "default": "30",
+   "fieldname": "timeout_seconds",
+   "fieldtype": "Int",
+   "label": "Tiempo de espera (segundos)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_auth_state",
+   "fieldtype": "Section Break",
+   "label": "Autenticación y respuestas del ambiente"
+  },
+  {
+   "fieldname": "dgii_access_token",
+   "fieldtype": "Password",
+   "label": "Token Bearer DGII (cifrado)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_token_expires_at",
+   "fieldtype": "Data",
+   "label": "Expiración informada por DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_token_environment",
+   "fieldtype": "Data",
+   "label": "Ambiente del token guardado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_auth_response",
+   "fieldtype": "Long Text",
+   "label": "Última respuesta de autenticación (sin secretos)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_inbound_services",
+   "fieldtype": "Section Break",
+   "label": "Servicios entrantes Emisor/Receptor"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_inbound_auth",
+   "fieldtype": "Check",
+   "label": "Exigir Bearer Token en servicios entrantes",
+   "description": "Al activarlo, el remitente debe autenticarse primero en los endpoints de semilla y validación de certificado."
+  },
+  {
+   "fieldname": "trusted_sender_certificates",
+   "fieldtype": "Text",
+   "label": "Certificados de remitentes autorizados",
+   "description": "Una línea por remitente: huella SHA-256 del certificado X.509, una barra vertical y su RNC (huella|RNC). Se exige coincidencia exacta del certificado y del RNC en XML y token."
+  },
+  {
+   "fieldname": "section_break_certificate",
+   "fieldtype": "Section Break",
+   "label": "Certificado de firma electrónica"
+  },
+  {
+   "fieldname": "certificate_file",
+   "fieldtype": "Attach",
+   "label": "Certificado PKCS#12 (.p12/.pfx)",
+   "description": "Usa un archivo .p12/.pfx exportado con su clave privada; un .cer/.crt solo contiene el certificado público."
+  },
+  {
+   "fieldname": "certificate_password",
+   "fieldtype": "Password",
+   "label": "Contraseña del certificado",
+   "description": "Ingresa exactamente la contraseña usada al exportar el archivo PKCS#12, respetando mayúsculas y espacios."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

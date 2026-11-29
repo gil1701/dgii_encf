@@ -1,0 +1,116 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ECFM-.YYYY.-.#####",
+ "creation": "2026-11-26 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "posting_date",
+  "currency",
+  "section_break_details",
+  "description",
+  "items",
+  "grand_total",
+  "section_break_ecf",
+  "dgii_ecf_type",
+  "dgii_encf"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Fecha del gasto",
+   "reqd": 1,
+   "default": "Today"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Moneda",
+   "options": "Currency",
+   "reqd": 1,
+   "default": "DOP"
+  },
+  {
+   "fieldname": "section_break_details",
+   "fieldtype": "Section Break",
+   "label": "Detalle del gasto menor"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "label": "Descripción general"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Gastos",
+   "options": "ECF Minor Expense Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "label": "Monto total",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_ecf",
+   "fieldtype": "Section Break",
+   "label": "Comprobante fiscal electrónico"
+  },
+  {
+   "fieldname": "dgii_ecf_type",
+   "fieldtype": "Select",
+   "label": "Tipo de e-CF",
+   "options": "43",
+   "default": "43",
+   "reqd": 1
+  },
+  {
+   "fieldname": "dgii_encf",
+   "fieldtype": "Data",
+   "label": "e-NCF asignado",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Minor Expense",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

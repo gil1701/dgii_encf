@@ -1,0 +1,283 @@
+from datetime import datetime, timedelta, timezone
+import json
+import os
+import re
+
+import requests
+from lxml import etree
+
+from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml, verify_xml_signature
+
+
+class SubmissionUncertainError(ValueError):
+    """The request may have been accepted but DGII returned no usable receipt."""
+
+    def __init__(self, message, response_data=None):
+        super().__init__(message)
+        self.response_data = response_data or {}
+
+
+class DGIIAPIError(ValueError):
+    """DGII returned an HTTP error response with a structured payload."""
+
+    def __init__(self, message, response_data=None):
+        super().__init__(message)
+        self.response_data = response_data or {}
+
+
+class DGIIClient:
+    """Small REST client for DGII authentication, reception and e-CF status queries."""
+
+    def __init__(self, urls, p12_content, password, timeout=30, token=None, token_expires_at=None, on_authentication=None):
+        self.urls = urls
+        self.p12_content = p12_content
+        self.password = password
+        self.timeout = int(timeout)
+        self._token = str(token) if token_is_valid(token, token_expires_at) else None
+        self._token_expires_at = token_expires_at
+        self.on_authentication = on_authentication
+
+    def authenticate(self):
+        seed_url = self._required_url("seed_url")
+        validation_url = self._required_url("validate_seed_url")
+        response = requests.get(seed_url, headers={"Accept": "application/xml"}, timeout=self.timeout)
+        _raise_for_status(response)
+        _validate_seed_response(response.content)
+        signed_seed = sign_xml(response.content, self.p12_content, self.password)
+        verify_xml_signature(signed_seed)
+        response = requests.post(
+            validation_url,
+            files={"xml": ("semilla.xml", signed_seed, "text/xml")},
+            headers={"Accept": "application/json"},
+            timeout=self.timeout,
+        )
+        _raise_for_status(response)
+        result = _response_data(response)
+        token = _get_case_insensitive(result, "token")
+        if not token:
+            raise ValueError("DGII no devolvió un token válido al validar la semilla.")
+        self._token = str(token)
+        self._token_expires_at = _get_case_insensitive(result, "expira")
+        if self.on_authentication:
+            self.on_authentication(result)
+        return result
+
+    def submit_xml(self, xml_content, filename, rfce=False):
+        endpoint_key = "receive_rfce_url" if rfce else "receive_ecf_url"
+        endpoint = self._required_url(endpoint_key)
+        if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
+            raise ValueError("El nombre del XML debe seguir el formato RNC+e-NCF.xml de DGII.")
+        token = self._get_token()
+        response = requests.post(
+            endpoint,
+            files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+            timeout=self.timeout,
+        )
+        _raise_for_status(response)
+        result = _response_data(response)
+        if rfce:
+            if not _get_case_insensitive(result, "estado"):
+                raise SubmissionUncertainError(
+                    "DGII no devolvió un estado síncrono utilizable para el RFCE.", response_data=result
+                )
+            return result
+        track_id = _get_case_insensitive(result, "trackId")
+        error_message = _get_case_insensitive(result, "error")
+        if error_message:
+            message = _get_case_insensitive(result, "mensaje") or error_message
+            raise DGIIAPIError(f"DGII no aceptó la recepción del archivo: {message}", response_data=result)
+        if not track_id:
+            raise SubmissionUncertainError(
+                "DGII no devolvió TrackId; verifica el e-NCF antes de reintentar.", response_data=result
+            )
+        return result
+
+    def submit_commercial_approval(self, xml_content, filename):
+        endpoint = self._required_url("commercial_approval_url")
+        if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
+            raise ValueError("El nombre del ACECF debe seguir el formato RNCComprador+e-NCF.xml de DGII.")
+        token = self._get_token()
+        response = requests.post(
+            endpoint,
+            files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+            timeout=self.timeout,
+        )
+        _raise_for_status(response)
+        return _response_data(response)
+
+    def query_status(self, track_id):
+        endpoint = self._required_url("status_url")
+        if not track_id:
+            raise ValueError("Se requiere el TrackId devuelto por DGII para consultar el resultado.")
+        token = self._get_token()
+        response = requests.get(
+            endpoint,
+            params={"TrackId": track_id},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+            timeout=self.timeout,
+        )
+        _raise_for_status(response)
+        return _response_data(response)
+
+    def query_ecf_status(self, rnc_emisor, encf, rnc_comprador, security_code):
+        endpoint = self._required_url("ecf_status_url")
+        rnc_emisor = str(rnc_emisor or "").strip()
+        encf = str(encf or "").strip()
+        rnc_comprador = str(rnc_comprador or "").strip()
+        security_code = str(security_code or "").strip()
+        if not re.fullmatch(r"\d{9}|\d{11}", rnc_emisor):
+            raise ValueError("El RNC emisor requerido para consultar el e-CF no es válido.")
+        if not re.fullmatch(r"E\d{12}", encf, re.IGNORECASE):
+            raise ValueError("El e-NCF requerido para consultar el e-CF no es válido.")
+        if rnc_comprador and not re.fullmatch(r"\d{9}|\d{11}", rnc_comprador):
+            raise ValueError("El RNC comprador requerido para consultar el e-CF no es válido.")
+        if not re.fullmatch(r"[A-Za-z0-9+/]{6}", security_code):
+            raise ValueError("El código de seguridad del e-CF debe contener seis caracteres Base64.")
+
+        params = {
+            "rncemisor": rnc_emisor,
+            "ncfelectronico": encf,
+            "codigoseguridad": security_code,
+        }
+        if rnc_comprador:
+            params["rnccomprador"] = rnc_comprador
+        response = requests.get(
+            endpoint,
+            params=params,
+            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            timeout=self.timeout,
+        )
+        _raise_for_status(response)
+        return _response_data(response)
+
+    def _required_url(self, key):
+        value = str(self.urls.get(key) or "").strip()
+        if not value:
+            raise ValueError(f"Configura la URL {key} en ECF Settings.")
+        return value
+
+    def _get_token(self):
+        if not token_is_valid(self._token, self._token_expires_at):
+            self.authenticate()
+        return self._token
+
+    def ensure_authenticated(self):
+        return self._get_token()
+
+
+def _response_data(response):
+    try:
+        data = response.json()
+        if isinstance(data, dict):
+            return data
+    except (ValueError, json.JSONDecodeError):
+        pass
+    try:
+        root = etree.fromstring(response.content, etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError as error:
+        raise ValueError("La respuesta de DGII no es JSON ni XML válido.") from error
+    return {etree.QName(element).localname: element.text or "" for element in root.iter() if element is not root}
+
+
+def _raise_for_status(response):
+    try:
+        response.raise_for_status()
+    except requests.exceptions.HTTPError as error:
+        result = _error_response_data(response)
+        result["http_status"] = response.status_code
+        detail = next(
+            (
+                _get_case_insensitive(result, key)
+                for key in ("mensaje", "error", "errors", "detail", "message", "title", "response")
+                if _get_case_insensitive(result, key)
+            ),
+            None,
+        )
+        detail = _format_error_detail(detail)
+        message = f"DGII respondió HTTP {response.status_code}"
+        if detail:
+            message = f"{message}: {detail}"
+        else:
+            message = f"{message}: {error}"
+        raise DGIIAPIError(message, response_data=result) from error
+
+
+def _error_response_data(response):
+    try:
+        return _response_data(response)
+    except ValueError:
+        content_type = response.headers.get("Content-Type", "")
+        if re.search(r"charset\s*=", content_type, re.IGNORECASE):
+            body = response.text or ""
+        else:
+            body = response.content.decode("utf-8", errors="replace")
+        body = body.strip()
+        return {"response": body[:2000]} if body else {}
+
+
+def _format_error_detail(value):
+    if isinstance(value, dict):
+        return "; ".join(
+            f"{key}: {_format_error_detail(detail)}" for key, detail in value.items() if detail
+        )
+    if isinstance(value, list):
+        return "; ".join(_format_error_detail(item) for item in value if item)
+    return str(value).strip() if value is not None else ""
+
+
+def _get_case_insensitive(mapping, key):
+    for candidate, value in mapping.items():
+        if str(candidate).casefold() == key.casefold():
+            return value
+    return None
+
+
+def sanitize_dgii_response(value):
+    """Remove credentials from DGII payloads before they are stored or shown."""
+    sensitive_keys = {"token", "accesstoken", "refreshtoken", "authorization", "password", "secret"}
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTADO]" if str(key).replace("_", "").casefold() in sensitive_keys else sanitize_dgii_response(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [sanitize_dgii_response(item) for item in value]
+    return value
+
+
+def token_is_valid(token, expires_at, now=None):
+    if not token or not expires_at:
+        return False
+    try:
+        expiry = expires_at if isinstance(expires_at, datetime) else datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return False
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    return expiry > current_time + timedelta(seconds=30)
+
+
+def _validate_seed_response(content):
+    try:
+        root = etree.fromstring(
+            content,
+            etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False),
+        )
+    except etree.XMLSyntaxError as error:
+        raise ValueError("El servicio DGII no devolvió un XML de semilla válido.") from error
+    if root.getroottree().docinfo.doctype:
+        raise ValueError("La semilla de autenticación no puede incluir una declaración DOCTYPE.")
+    if etree.QName(root).localname != "SemillaModel":
+        raise ValueError("La respuesta de autenticación no tiene la raíz SemillaModel.")
+    children = {etree.QName(child).localname: (child.text or "").strip() for child in root}
+    if not children.get("valor") or not children.get("fecha"):
+        raise ValueError("La semilla DGII debe contener los elementos valor y fecha.")
+    try:
+        datetime.fromisoformat(children["fecha"].replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("La fecha de la semilla DGII no tiene formato ISO dateTime.") from error

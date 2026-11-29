@@ -1,0 +1,342 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:source_key",
+ "creation": "2026-11-27 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_key",
+  "document_kind",
+  "company",
+  "supplier",
+  "supplier_name",
+  "supplier_created_from_ecf",
+  "related_ecf_document",
+  "purchase_invoice",
+  "ecf_type",
+  "encf",
+  "rnc_emisor",
+  "rnc_comprador",
+  "issue_date",
+  "total",
+  "currency",
+  "received_at",
+  "acknowledgement_status",
+  "rejection_code",
+  "commercial_status",
+  "commercial_reason",
+  "dgii_ecf_status",
+  "dgii_test_track_id",
+  "dgii_ecf_status_checked_at",
+  "dgii_ecf_status_response",
+  "signature_fingerprint",
+  "xml_sha256",
+  "section_break_xml",
+  "document_xml",
+  "acknowledgement_xml",
+  "section_break_commercial_approval",
+  "commercial_approval_file",
+  "commercial_approval_generated_at",
+  "dgii_approval_submission_status",
+  "dgii_approval_response",
+  "dgii_approval_sent_at",
+  "supplier_approval_delivery_status",
+  "supplier_approval_response",
+  "supplier_approval_ack_file",
+  "supplier_approval_sent_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "source_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Clave de origen",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "document_kind",
+   "fieldtype": "Select",
+   "label": "Tipo de documento recibido",
+   "options": "e-CF recibido\nAprobación comercial",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa receptora",
+   "options": "Company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Proveedor",
+   "options": "Supplier",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "label": "Razón social del emisor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_created_from_ecf",
+   "fieldtype": "Check",
+   "label": "Proveedor creado desde e-CF recibido",
+   "read_only": 1
+  },
+  {
+   "fieldname": "related_ecf_document",
+   "fieldtype": "Link",
+   "label": "e-CF emitido relacionado",
+   "options": "ECF Document",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Factura de compra relacionada",
+   "options": "Purchase Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ecf_type",
+   "fieldtype": "Data",
+   "label": "Tipo de e-CF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "encf",
+   "fieldtype": "Data",
+   "label": "e-NCF",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "rnc_emisor",
+   "fieldtype": "Data",
+   "label": "RNC del emisor del e-CF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rnc_comprador",
+   "fieldtype": "Data",
+   "label": "RNC del comprador",
+   "read_only": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Data",
+   "label": "Fecha de emisión según XML",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Monto total",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Moneda",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha y hora de recepción",
+   "read_only": 1
+  },
+  {
+   "default": "Recibido",
+   "fieldname": "acknowledgement_status",
+   "fieldtype": "Select",
+   "label": "Resultado del servicio entrante",
+   "options": "Recibido\nNo recibido\nAprobación comercial recibida",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rejection_code",
+   "fieldtype": "Select",
+   "label": "Código ARECF de no recepción",
+   "options": "\n1\n2\n3\n4",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_status",
+   "fieldtype": "Select",
+   "label": "Estado de aprobación comercial",
+   "options": "\nAceptado\nRechazado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_reason",
+   "fieldtype": "Data",
+   "label": "Motivo de rechazo comercial",
+   "length": 250,
+   "read_only": 1
+  },
+  {
+   "default": "No verificado",
+   "description": "Estado de la última consulta en línea a DGII. Se actualiza con el botón Consultar estado e-CF y no es editable manualmente.",
+   "fieldname": "dgii_ecf_status",
+   "fieldtype": "Select",
+   "label": "Estado del e-CF según DGII",
+   "options": "No verificado\nEn proceso\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError de consulta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_test_track_id",
+   "fieldtype": "Data",
+   "label": "TrackId de la factura de prueba en DGII",
+   "read_only": 1,
+   "depends_on": "eval:doc.dgii_test_track_id"
+  },
+  {
+   "fieldname": "dgii_ecf_status_checked_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha de consulta de estado DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_ecf_status_response",
+   "fieldtype": "Long Text",
+   "label": "Respuesta de consulta de estado DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signature_fingerprint",
+   "fieldtype": "Data",
+   "label": "Huella SHA-256 del certificado firmante",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "xml_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 del XML recibido",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_xml",
+   "fieldtype": "Section Break",
+   "label": "Archivos XML privados"
+  },
+  {
+   "fieldname": "document_xml",
+   "fieldtype": "Attach",
+   "label": "XML recibido (e-CF o ACECF)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "acknowledgement_xml",
+   "fieldtype": "Attach",
+   "label": "Respuesta ARECF firmada",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_commercial_approval",
+   "fieldtype": "Section Break",
+   "label": "Aprobación comercial"
+  },
+  {
+   "fieldname": "commercial_approval_file",
+   "fieldtype": "Attach",
+   "label": "ACECF generado y firmado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_approval_generated_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha de generación de la aprobación comercial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_approval_submission_status",
+   "fieldtype": "Select",
+   "label": "Resultado del envío de ACECF a DGII",
+   "options": "\nPendiente\nEnvío en curso\nAceptado por DGII\nEnvío rechazado por DGII\nEnvío incierto\nError DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_approval_response",
+   "fieldtype": "Long Text",
+   "label": "Respuesta DGII de aprobación comercial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_approval_sent_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha del envío de ACECF a DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_approval_delivery_status",
+   "fieldtype": "Select",
+   "label": "Resultado de entrega del ACECF al proveedor",
+   "options": "\nNo configurado\nPendiente\nEnvío en curso\nARECF recibido\nNo recibido\nEnvío incierto\nError",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_approval_response",
+   "fieldtype": "Long Text",
+   "label": "Resultado/acuse del proveedor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_approval_ack_file",
+   "fieldtype": "Attach",
+   "label": "ARECF del servicio del proveedor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_approval_sent_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha de entrega del ACECF al proveedor",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-27 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Received Document",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "received_at",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

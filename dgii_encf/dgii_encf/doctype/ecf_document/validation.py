@@ -1,0 +1,183 @@
+import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+
+ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
+ENCF_PATTERN = re.compile(r"^E(?P<ecf_type>\d{2})(?P<sequence>\d{10})$")
+MAX_ENCF_SEQUENCE = 9_999_999_999
+
+
+def validate_ecf_type(ecf_type: str) -> str:
+    """Return a supported DGII e-CF type or raise ``ValueError``."""
+    normalized_type = str(ecf_type).strip()
+    if normalized_type not in ECF_TYPES:
+        raise ValueError(f"Tipo de e-CF no soportado: {normalized_type}")
+    return normalized_type
+
+
+def validate_sales_invoice_ecf_type(ecf_type, is_return, is_debit_note) -> str | None:
+    """Require credit and debit e-CF types to match their Sales Invoice kind."""
+    normalized_type = str(ecf_type or "").strip() or None
+    if normalized_type:
+        normalized_type = validate_ecf_type(normalized_type)
+    is_credit_note = _is_checked(is_return) and not _is_checked(is_debit_note)
+    is_debit_note = _is_checked(is_debit_note) and not _is_checked(is_return)
+
+    if normalized_type == "34" and not is_credit_note:
+        raise ValueError("El e-CF 34 solo se permite en una factura marcada como devolución/nota de crédito.")
+    if is_credit_note and normalized_type and normalized_type != "34":
+        raise ValueError("Una devolución/nota de crédito solo puede usar el tipo de e-CF 34.")
+    if normalized_type == "33" and not is_debit_note:
+        raise ValueError("El e-CF 33 solo se permite en una factura marcada como nota de débito.")
+    if is_debit_note and normalized_type and normalized_type != "33":
+        raise ValueError("Una nota de débito solo puede usar el tipo de e-CF 33.")
+
+    return normalized_type
+
+
+def calculate_invoice_balance_after_notes(reference_total, notes):
+    """Return original total minus credit notes plus debit notes, for internal guidance."""
+    balance = abs(_money(reference_total, "Total del e-CF modificado"))
+    for note in notes:
+        if isinstance(note, dict):
+            ecf_type = str(note.get("ecf_type") or "")
+            amount = note.get("grand_total")
+        else:
+            ecf_type, amount = note
+            ecf_type = str(ecf_type)
+        if ecf_type not in {"33", "34"}:
+            continue
+        amount = abs(_money(amount, "Total de la nota de e-CF"))
+        balance += amount if ecf_type == "33" else -amount
+    return max(Decimal("0.00"), balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _money(value, label):
+    try:
+        amount = Decimal(str(value or 0))
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"{label} debe ser un valor numérico válido.") from error
+    if not amount.is_finite():
+        raise ValueError(f"{label} debe ser un valor numérico finito.")
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def generate_encf(ecf_type: str, sequence_number: str | int) -> str:
+    """Build an e-NCF from a DGII type and a number in an authorized range."""
+    normalized_type = validate_ecf_type(ecf_type)
+    normalized_sequence = normalize_sequence_number(sequence_number)
+
+    return f"E{normalized_type}{normalized_sequence}"
+
+
+def normalize_sequence_number(value: str | int | None) -> str:
+    """Normalize a sequence value to ten digits without overflowing SQL INT."""
+    if isinstance(value, bool) or value is None:
+        raise ValueError("El número de secuencia debe ser un entero positivo.")
+
+    normalized_value = str(value).strip()
+    if not re.fullmatch(r"[0-9]{1,10}", normalized_value):
+        raise ValueError("El número de secuencia debe contener entre 1 y 10 dígitos.")
+
+    sequence_number = int(normalized_value)
+    if not 1 <= sequence_number <= MAX_ENCF_SEQUENCE:
+        raise ValueError("El número de secuencia debe estar entre 1 y 9,999,999,999.")
+
+    return f"{sequence_number:010d}"
+
+
+def validate_encf(encf: str, ecf_type: str | None = None) -> str:
+    """Validate the DGII e-NCF structure and, optionally, its selected type."""
+    if not isinstance(encf, str):
+        raise ValueError("El e-NCF debe ser texto.")
+
+    normalized_encf = encf.strip()
+    match = ENCF_PATTERN.fullmatch(normalized_encf)
+    if not match:
+        raise ValueError("El e-NCF debe tener el formato E + tipo de 2 dígitos + secuencia de 10 dígitos.")
+
+    found_type = match.group("ecf_type")
+    validate_ecf_type(found_type)
+    if ecf_type is not None and found_type != validate_ecf_type(ecf_type):
+        raise ValueError("El tipo indicado no coincide con el tipo incluido en el e-NCF.")
+
+    return normalized_encf
+
+
+def validate_purchase_ecf_details(ecf_type: str | None, encf: str | None) -> tuple[str | None, str | None]:
+    """Validate a supplier e-CF number and infer its type when omitted."""
+    normalized_type = validate_ecf_type(ecf_type) if ecf_type else None
+    if not encf:
+        return normalized_type, None
+
+    normalized_encf = validate_encf(encf, normalized_type)
+    return normalized_type or normalized_encf[1:3], normalized_encf
+
+
+def validate_supplier_encf_requirement(
+    ecf_type: str | None, encf: str | None, supplier_not_registered: bool | int | str
+) -> None:
+    """Require a received e-NCF only when a registered supplier's e-CF type is recorded."""
+    if ecf_type and not encf and not _is_checked(supplier_not_registered):
+        raise ValueError("Ingresa el e-NCF del proveedor antes de enviar la factura de compra.")
+
+
+def validate_received_document_for_purchase_invoice(
+    received_document,
+    company,
+    supplier,
+    supplier_tax_id,
+    ecf_type,
+    encf,
+    invoice_name=None,
+) -> None:
+    """Ensure a received supplier e-CF is safe to associate with a purchase invoice."""
+    if received_document.get("document_kind") != "e-CF recibido":
+        raise ValueError("El documento enlazado no es un e-CF recibido de proveedor.")
+    if received_document.get("acknowledgement_status") != "Recibido":
+        raise ValueError("Solo se pueden registrar e-CF recibidos técnicamente con ARECF válido.")
+    if received_document.get("company") != company:
+        raise ValueError("El e-CF recibido pertenece a otra empresa.")
+
+    normalized_rnc = re.sub(r"\D", "", str(supplier_tax_id or ""))
+    if not normalized_rnc or normalized_rnc != re.sub(r"\D", "", str(received_document.get("rnc_emisor") or "")):
+        raise ValueError("El RNC del proveedor no coincide con el emisor del e-CF recibido.")
+    if received_document.get("supplier") and received_document.get("supplier") != supplier:
+        raise ValueError("El proveedor del e-CF recibido no coincide con el proveedor de la factura.")
+    if str(received_document.get("ecf_type") or "") != str(ecf_type or ""):
+        raise ValueError("El tipo de e-CF no coincide con el comprobante recibido.")
+    if str(received_document.get("encf") or "") != str(encf or ""):
+        raise ValueError("El e-NCF no coincide con el comprobante recibido.")
+
+    linked_invoice = received_document.get("purchase_invoice")
+    if linked_invoice and linked_invoice != invoice_name:
+        raise ValueError("Este e-CF recibido ya está asociado a otra factura de compra.")
+
+
+def validate_ecf41_supplier_registration(supplier_not_registered: bool | int | str) -> None:
+    """Limit e-CF 41 generation to suppliers identified as unregistered in DGII."""
+    if not _is_checked(supplier_not_registered):
+        raise ValueError("El e-CF 41 solo se puede generar para un proveedor marcado como no registrado en DGII.")
+
+
+def can_reuse_amended_ecf(document, ecf_type: str) -> bool:
+    """Allow an amended source to keep its reserved number only before signing or transmission."""
+    if not document or str(document.get("ecf_type") or "") != str(ecf_type):
+        return False
+
+    if (
+        document.get("signed_xml")
+        or document.get("submission_xml")
+        or document.get("track_id")
+        or document.get("dgii_status") != "No enviado"
+        or document.get("sequence_usage_status") not in (None, "", "No informado")
+    ):
+        raise ValueError(
+            "El e-CF anterior está firmado, transmitido o tiene seguimiento DGII; "
+            "no se reutilizará su e-NCF en la factura rectificada."
+        )
+    return True
+
+
+def _is_checked(value: bool | int | str) -> bool:
+    return value is True or str(value).strip().lower() in {"1", "true", "yes", "on"}
