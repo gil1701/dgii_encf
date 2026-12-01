@@ -4,65 +4,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="DGII facturacion electronica implentada con exito hasta ahora">
-      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/approval_endpoint.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/approval_retry.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/patches.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings_list.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_type_labels.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_commercial_approval_retry.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_supplier_approval_endpoint.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dgii_encf.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dgii_encf.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/PKG-INFO" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/PKG-INFO" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/not-zip-safe" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/not-zip-safe" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/requires.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/requires.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/top_level.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/top_level.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ACECF v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ACECF v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ANECF v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ANECF v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ARECF v1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/ARECF v1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/RFCE 32 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/RFCE 32 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/Semilla v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/Semilla v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 31 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 31 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 32 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 32 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 33 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 33 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 34 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 34 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 41 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 41 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 43 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 43 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 44 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 44 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 45 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 45 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 46 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 46 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 47 v.1.0.xsd" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 47 v.1.0.xsd" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/fixtures/print_format.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_services.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_services.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_received_document.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_received_document.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_encf_validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_encf_validation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_inbound_provider_mock.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inbound_provider_mock.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_inbound_services.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inbound_services.py" afterDir="false" />
-    </list>
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="DGII facturacion electronica implentada con exito hasta ahora v2" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -90,23 +32,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.000000003025876" />
-      <entry key="MS500" value="1.0204612376347355" />
-      <entry key="S2" value="1.7322631643140434" />
-      <entry key="S5" value="4.143894823096998" />
-      <entry key="S10" value="7.7577557349091695" />
-      <entry key="S30" value="13.6561061566629" />
-      <entry key="S60" value="16.04395759857426" />
-      <entry key="M2" value="17.442191101234545" />
-      <entry key="M5" value="18.35647056732094" />
-      <entry key="M10" value="18.67779957460015" />
-      <entry key="M15" value="18.826153291512075" />
-      <entry key="M30" value="19.96967984599662" />
-      <entry key="H1" value="29.56108279119547" />
-      <entry key="H2" value="69.87694208086934" />
-      <entry key="H4" value="171.4619359380881" />
-      <entry key="D1" value="1525.923727810197" />
-      <entry key="W1" value="4211.151859596894" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0000000000000224" />
+      <entry key="S10" value="1.0000005699502583" />
+      <entry key="S30" value="1.0571953210406169" />
+      <entry key="S60" value="2.038313054882425" />
+      <entry key="M2" value="5.437204501498299" />
+      <entry key="M5" value="11.616773302757" />
+      <entry key="M10" value="15.204547117908355" />
+      <entry key="M15" value="16.68541611640952" />
+      <entry key="M30" value="19.22797101323951" />
+      <entry key="H1" value="29.242552923171928" />
+      <entry key="H2" value="69.30078545863401" />
+      <entry key="H4" value="170.51714379532086" />
+      <entry key="D1" value="1524.0253902710922" />
+      <entry key="W1" value="4211.008263147141" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -116,35 +58,35 @@
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
       <entry key="S60" value="0.0" />
-      <entry key="M2" value="1.0118866502076256E-269" />
-      <entry key="M5" value="3.8250157354102606E-108" />
-      <entry key="M10" value="2.7658291975294456E-54" />
-      <entry key="M15" value="2.4825167078037594E-36" />
-      <entry key="M30" value="2.2282319284181933E-18" />
-      <entry key="H1" value="2.111032991570417E-9" />
-      <entry key="H2" value="6.497742022185285E-5" />
-      <entry key="H4" value="0.01139977341641694" />
-      <entry key="D1" value="0.8452938283064566" />
-      <entry key="W1" value="1.7684722066896161" />
+      <entry key="M2" value="2.574188055415536E-270" />
+      <entry key="M5" value="2.21226214447911E-108" />
+      <entry key="M10" value="2.1034250313843363E-54" />
+      <entry key="M15" value="2.068362398568012E-36" />
+      <entry key="M30" value="2.0338907441284816E-18" />
+      <entry key="H1" value="2.0168733807256575E-9" />
+      <entry key="H2" value="6.35117780782697E-5" />
+      <entry key="H4" value="0.011270472474792324" />
+      <entry key="D1" value="0.8436882783110645" />
+      <entry key="W1" value="1.7679919536366548" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9794203005505312" />
-      <entry key="MS500" value="1.016224259605248" />
-      <entry key="S2" value="1.7303294951804802" />
-      <entry key="S5" value="4.141943701195035" />
-      <entry key="S10" value="7.755795076714157" />
-      <entry key="S30" value="13.65481966975831" />
-      <entry key="S60" value="16.043172298429315" />
-      <entry key="M2" value="17.44175527503467" />
-      <entry key="M5" value="18.356284708074053" />
-      <entry key="M10" value="18.677704597041913" />
-      <entry key="M15" value="18.826089333533382" />
-      <entry key="M30" value="19.969645245433085" />
-      <entry key="H1" value="29.56105408140399" />
-      <entry key="H2" value="69.87696804554984" />
-      <entry key="H4" value="171.4732809292097" />
-      <entry key="D1" value="1526.768905648174" />
-      <entry key="W1" value="4212.920289837862" />
+      <entry key="MS100" value="0.9726549474122855" />
+      <entry key="MS500" value="0.9944701686732144" />
+      <entry key="S2" value="0.9986146661010289" />
+      <entry key="S5" value="0.9994456359721248" />
+      <entry key="S10" value="0.999723349366677" />
+      <entry key="S30" value="1.0570975175456618" />
+      <entry key="S60" value="2.038216024052067" />
+      <entry key="M2" value="5.43707052489565" />
+      <entry key="M5" value="11.616656566017792" />
+      <entry key="M10" value="15.20447026609523" />
+      <entry key="M15" value="16.685359747789175" />
+      <entry key="M30" value="19.22793789013043" />
+      <entry key="H1" value="29.242524723776448" />
+      <entry key="H2" value="69.30081045256891" />
+      <entry key="H4" value="170.5283599143234" />
+      <entry key="D1" value="1524.8689627472954" />
+      <entry key="W1" value="4212.776213141869" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -171,7 +113,7 @@
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
     "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
+    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable"
   }
 }]]></component>
   <component name="RecentsManager">
@@ -198,7 +140,7 @@
       <workItem from="1795823926325" duration="43016000" />
       <workItem from="1795914970424" duration="15122000" />
       <workItem from="1795976228364" duration="6224000" />
-      <workItem from="1796051894242" duration="41400000" />
+      <workItem from="1796051894242" duration="41916000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -208,7 +150,15 @@
       <option name="project" value="LOCAL" />
       <updated>1795956772285</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="DGII facturacion electronica implentada con exito hasta ahora">
+      <option name="closed" value="true" />
+      <created>1796151844847</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1796151844847</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
