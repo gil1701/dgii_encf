@@ -4,6 +4,7 @@ import hmac
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 from lxml import etree
 
@@ -66,6 +67,17 @@ def parse_xml_root(xml_content, expected_root=None):
 
 def parse_ecf_metadata(xml_content):
     root = parse_xml_root(xml_content, "ECF")
+    total_itbis = root.findtext("./Encabezado/Totales/TotalITBIS")
+    if total_itbis is None:
+        total_itbis = str(
+            sum(
+                (
+                    Decimal(root.findtext(f"./Encabezado/Totales/TotalITBIS{rate}") or "0")
+                    for rate in ("1", "2", "3")
+                ),
+                Decimal("0"),
+            )
+        )
     values = {
         "ecf_type": root.findtext("./Encabezado/IdDoc/TipoeCF") or "",
         "encf": root.findtext("./Encabezado/IdDoc/eNCF") or "",
@@ -74,6 +86,7 @@ def parse_ecf_metadata(xml_content):
         "rnc_comprador": root.findtext("./Encabezado/Comprador/RNCComprador") or "",
         "issue_date": root.findtext("./Encabezado/Emisor/FechaEmision") or "",
         "total": root.findtext("./Encabezado/Totales/MontoTotal") or "",
+        "total_itbis": total_itbis or "0",
     }
     if not all(values[key].strip() for key in ("ecf_type", "encf", "rnc_emisor", "rnc_comprador")):
         raise ValueError("El e-CF debe incluir tipo, e-NCF y los RNC del emisor y comprador.")

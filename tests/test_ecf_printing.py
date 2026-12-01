@@ -1,10 +1,13 @@
 import base64
 import unittest
+from types import SimpleNamespace
 
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import (
     _make_qr_svg_data_uri,
+    _received_print_environment,
+    _render_totals,
     build_dgii_qr_url,
     extract_ecf_print_data,
     render_ecf_print_html,
@@ -131,6 +134,25 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(data["items"][0]["tax_amount"], "18.00")
         self.assertEqual(data["totals"]["MontoTotal"], "118.00")
 
+    def test_received_ecf_print_requires_a_dgii_accepted_status_and_official_environment(self):
+        document = SimpleNamespace(
+            document_kind="e-CF recibido",
+            acknowledgement_status="Recibido",
+            dgii_ecf_status_checked_at="2026-11-28 23:30:45",
+            dgii_ecf_status="Aceptado",
+            dgii_ecf_status_environment="TesteCF",
+        )
+
+        self.assertEqual(_received_print_environment(document), "TesteCF")
+        document.dgii_ecf_status = "En proceso"
+        with self.assertRaisesRegex(ValueError, "Consulta el estado en DGII"):
+            _received_print_environment(document)
+
+        document.dgii_ecf_status = "Aceptado"
+        document.dgii_ecf_status_environment = "Local/Personalizado"
+        with self.assertRaisesRegex(ValueError, "ambiente DGII oficial"):
+            _received_print_environment(document)
+
     def test_all_supported_types_have_a_print_label(self):
         for ecf_type in ("31", "32", "33", "34", "41", "43", "44", "45", "46", "47"):
             with self.subTest(ecf_type=ecf_type):
@@ -144,17 +166,139 @@ class ECFPrintingTests(unittest.TestCase):
 
         self.assertIn('width: 22mm', html)
         self.assertIn('height: 22mm', html)
+        self.assertIn('padding: 3mm', html)
         self.assertIn("AbCdEf", html)
         self.assertIn("28-11-2026 23:30:45", html)
         self.assertIn("Emisor &lt;de prueba&gt;", html)
         self.assertNotIn("Emisor <de prueba>", html)
         self.assertIn("Factura de Crédito Fiscal Electrónica", html)
+        self.assertIn("Subtotal gravado", html)
+        self.assertIn("Total ITBIS", html)
+        self.assertIn("Trabajo de prueba", html)
+        self.assertIn('<img class="qr" src="data:image/svg+xml;base64,PHN2Zy8+"', html)
         self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
         self.assertIn('<td class="money">50.00</td>', html)
         self.assertIn('<td class="money">100.00</td>', html)
         self.assertIn("<td>Unidad</td>", html)
-        self.assertIn("position: fixed; left: 20mm; bottom: 20mm", html)
-        self.assertIn('counter(page)', html)
+        self.assertIn("position: fixed; left: 0; right: auto; bottom: 20mm", html)
+        self.assertIn("counter(page)", html)
+
+    def test_header_orders_sequence_expiry_after_encf_and_issue_date_below(self):
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        html = render_ecf_print_html(data, "qr")
+
+        encf_position = html.index("E310000000001")
+        expiry_position = html.index("Vencimiento de secuencia")
+        issue_date_position = html.index("Fecha de emisión")
+        self.assertLess(encf_position, expiry_position)
+        self.assertLess(expiry_position, issue_date_position)
+
+    def test_income_type_is_not_repeated_in_additional_information(self):
+        xml = SAMPLE_ECF.replace(
+            b"<TipoPago>1</TipoPago>",
+            b"<TipoIngresos>01</TipoIngresos><TipoPago>1</TipoPago>",
+        ).replace(
+            b"<MontoGravadoTotal>",
+            b"<ITBIS1>18.00</ITBIS1><MontoGravadoTotal>",
+        )
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertNotIn("Tipo de ingresos", html)
+        self.assertNotIn(">01</td>", html)
+        self.assertNotIn("ITBIS1", html)
+
+    def test_print_hides_type_payment_forms_and_keeps_total_underline_and_test_notice(self):
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        data["payment_rows"] = [{"label": "Venta a crédito", "value": "118.00"}]
+        html = render_ecf_print_html(data, "qr", environment="TesteCF")
+
+        self.assertNotIn("<strong>Tipo e-CF:</strong>", html)
+        self.assertNotIn("Forma(s) de pago", html)
+        self.assertNotIn("Venta a crédito", html)
+        self.assertIn("Monto total", html)
+        self.assertIn(".totals .grand-total td { font-weight: bold; font-size: 11pt; }", html)
+        self.assertIn(
+            ".verification { position: fixed; left: 0; right: auto; bottom: 20mm; width: 90mm; page-break-inside: avoid; text-align: left; }",
+            html,
+        )
+        self.assertIn(
+            ".qr-block { display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }",
+            html,
+        )
+        self.assertIn(
+            ".qr { display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }",
+            html,
+        )
+        self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
+
+    def test_print_omits_test_notice_in_production_environment(self):
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        html = render_ecf_print_html(data, "qr", environment="eCF")
+
+        self.assertNotIn("documento de prueba, sin validez fiscal", html)
+
+    def test_item_table_separates_discount_and_surcharge_and_labels_dop_currency(self):
+        xml = SAMPLE_ECF.replace(
+            b"<PrecioUnitarioItem>50.00</PrecioUnitarioItem>",
+            b"<PrecioUnitarioItem>50.00</PrecioUnitarioItem>"
+            b"<DescuentoMonto>2.00</DescuentoMonto><RecargoMonto>3.00</RecargoMonto>",
+        )
+        data = extract_ecf_print_data(xml)
+        data["currency"] = "DOP"
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["items"][0]["discount"], "2.00")
+        self.assertEqual(data["items"][0]["surcharge"], "3.00")
+        self.assertIn("Precio RD$", html)
+        self.assertIn("ITBIS RD$", html)
+        self.assertIn("Descuento RD$", html)
+        self.assertIn("Recargo RD$", html)
+        self.assertIn("Valor RD$", html)
+        self.assertIn(
+            '<td class="money">18.00</td><td class="money">2.00</td><td class="money">3.00</td>',
+            html,
+        )
+        self.assertNotIn("Descuento: ", html)
+        self.assertIn("RD$ 118.00", html)
+
+    def test_totals_show_aggregate_subtotals_and_applicable_taxes_without_duplicate_bases(self):
+        html = _render_totals(
+            {
+                "MontoGravadoTotal": "100.00",
+                "MontoGravadoI1": "100.00",
+                "MontoExento": "10.00",
+                "TotalITBIS1": "18.00",
+                "TotalITBIS": "18.00",
+                "MontoTotal": "128.00",
+            }
+        )
+
+        self.assertIn("Subtotal gravado", html)
+        self.assertIn("Subtotal exento", html)
+        self.assertIn("Total ITBIS", html)
+        self.assertIn("Monto total", html)
+        self.assertNotIn("Base gravada ITBIS 18%", html)
+        self.assertNotIn("ITBIS 18%</td>", html)
+        self.assertIn("RD$ 100.00", html)
+        self.assertEqual(html.count("RD$ 18.00"), 1)
+
+    def test_additional_tax_components_do_not_duplicate_the_additional_tax_total(self):
+        html = _render_totals(
+            {
+                "MontoGravadoTotal": "100.00",
+                "MontoImpuestoAdicional": "12.00",
+                "MontoImpuestoSelectivoConsumoEspecifico": "8.00",
+                "TotalITBIS": "18.00",
+                "TotalITBIS1": "18.00",
+                "MontoTotal": "130.00",
+            }
+        )
+
+        self.assertIn("Total ISC específico", html)
+        self.assertNotIn("Otros impuestos adicionales", html)
+        self.assertNotIn("ITBIS 18%</td>", html)
+        self.assertEqual(html.count("RD$ 18.00"), 1)
 
     def test_exempt_line_is_marked_with_e_in_the_description(self):
         xml = SAMPLE_ECF.replace(

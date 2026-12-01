@@ -247,8 +247,15 @@ def _validate_local_receiver(receiver_url, site_host):
         raise ProviderMockError("El simulador solo puede llamar a un frontend HTTP local del Compose aislado.")
     if parsed.path or parsed.query or parsed.fragment:
         raise ProviderMockError("La URL del receptor debe ser solo el origen local, sin ruta ni parámetros.")
-    if not site_host or not (site_host == "localhost" or site_host.endswith(".local")):
-        raise ProviderMockError("El host del sitio debe ser localhost o un nombre local terminado en .local.")
+    site_host = str(site_host or "").strip().casefold()
+    if not (
+        site_host == "localhost"
+        or site_host.endswith(".local")
+        or site_host == "ecf.gutitravel.com.do"
+    ):
+        raise ProviderMockError(
+            "El host del sitio debe ser localhost, un nombre local terminado en .local o ecf.gutitravel.com.do."
+        )
 
 
 def _raise_for_receiver_response(response, operation):

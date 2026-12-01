@@ -2,12 +2,18 @@ import unittest
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     can_reuse_amended_ecf,
+    get_purchase_invoice_ecf_duplicate_exclusions,
+    get_received_ecf_validation_invoice_name,
+    is_verified_amended_purchase_invoice,
     generate_encf,
     normalize_sequence_number,
+    received_ecf_link_belongs_to_invoice,
     validate_ecf_type,
     validate_ecf41_supplier_registration,
     validate_encf,
     validate_purchase_ecf_details,
+    validate_received_document_for_purchase_invoice,
+    validate_received_ecf_deletion,
     validate_supplier_encf_requirement,
 )
 
@@ -90,6 +96,227 @@ class ECFValidationTests(unittest.TestCase):
 
     def test_supplier_ecf_is_not_required_when_no_type_is_selected(self):
         validate_supplier_encf_requirement(None, None, False)
+
+    def test_received_ecf_can_remain_linked_when_editing_same_purchase_invoice(self):
+        validate_received_document_for_purchase_invoice(
+            {
+                "document_kind": "e-CF recibido",
+                "acknowledgement_status": "Recibido",
+                "company": "Company A",
+                "rnc_emisor": "101010101",
+                "supplier": "Supplier A",
+                "ecf_type": "31",
+                "encf": "E310000000001",
+                "purchase_invoice": "PINV-0001",
+            },
+            "Company A",
+            "Supplier A",
+            "101010101",
+            "31",
+            "E310000000001",
+            "PINV-0001",
+        )
+
+    def test_existing_purchase_invoice_link_is_preserved_when_reverse_link_is_stale(self):
+        validate_received_document_for_purchase_invoice(
+            {
+                "name": "ECF-RECEIVED-1",
+                "document_kind": "e-CF recibido",
+                "acknowledgement_status": "Recibido",
+                "company": "Company A",
+                "rnc_emisor": "101010101",
+                "supplier": "Supplier A",
+                "ecf_type": "31",
+                "encf": "E310000000001",
+                "purchase_invoice": "PINV-OLD",
+            },
+            "Company A",
+            "Supplier A",
+            "101010101",
+            "31",
+            "E310000000001",
+            "PINV-0001",
+            existing_invoice_received_document="ECF-RECEIVED-1",
+        )
+
+    def test_amended_purchase_invoice_can_inherit_received_ecf_from_original(self):
+        validate_received_document_for_purchase_invoice(
+            {
+                "document_kind": "e-CF recibido",
+                "acknowledgement_status": "Recibido",
+                "company": "Company A",
+                "rnc_emisor": "101010101",
+                "supplier": "Supplier A",
+                "ecf_type": "31",
+                "encf": "E310000000001",
+                "purchase_invoice": "PINV-0001",
+            },
+            "Company A",
+            "Supplier A",
+            "101010101",
+            "31",
+            "E310000000001",
+            "PINV-0002",
+            amended_from="PINV-0001",
+        )
+
+    def test_amended_purchase_invoice_can_reuse_ecf_when_reverse_link_is_stale(self):
+        validate_received_document_for_purchase_invoice(
+            {
+                "name": "ECF-RECEIVED-1",
+                "document_kind": "e-CF recibido",
+                "acknowledgement_status": "Recibido",
+                "company": "Company A",
+                "rnc_emisor": "101010101",
+                "supplier": "Supplier A",
+                "ecf_type": "31",
+                "encf": "E310000000001",
+                "purchase_invoice": "PINV-OLD",
+            },
+            "Company A",
+            "Supplier A",
+            "101010101",
+            "31",
+            "E310000000001",
+            "PINV-AMENDED",
+            amended_from="PINV-VERIFIED-SOURCE",
+        )
+
+    def test_amended_invoice_uses_source_name_with_legacy_validation_signature(self):
+        received = {
+            "document_kind": "e-CF recibido",
+            "acknowledgement_status": "Recibido",
+            "company": "Company A",
+            "rnc_emisor": "101010101",
+            "supplier": "Supplier A",
+            "ecf_type": "31",
+            "encf": "E310000000001",
+            "purchase_invoice": "PINV-0001",
+        }
+        validation_invoice_name = get_received_ecf_validation_invoice_name(
+            "new-purchase-invoice", received, verified_amended_from="PINV-0001"
+        )
+
+        self.assertEqual(validation_invoice_name, "PINV-0001")
+        validate_received_document_for_purchase_invoice(
+            received,
+            "Company A",
+            "Supplier A",
+            "101010101",
+            "31",
+            "E310000000001",
+            validation_invoice_name,
+        )
+
+    def test_amended_source_is_excluded_from_e_ncf_duplicate_check(self):
+        self.assertEqual(
+            get_purchase_invoice_ecf_duplicate_exclusions(
+                "new-purchase-invoice", "PINV-0001"
+            ),
+            ["new-purchase-invoice", "PINV-0001"],
+        )
+
+    def test_amended_invoice_source_is_verified_by_received_document_reverse_link(self):
+        source_invoice = {
+            "name": "PINV-0001",
+            "docstatus": 2,
+            "company": "Company A",
+            "supplier": "Supplier A",
+            "dgii_received_document": None,
+        }
+
+        self.assertTrue(
+            is_verified_amended_purchase_invoice(
+                source_invoice,
+                "Company A",
+                "Supplier A",
+                "ECF-RECEIVED-1",
+                "PINV-0001",
+            )
+        )
+
+    def test_amended_invoice_source_requires_matching_cancelled_invoice_details(self):
+        source_invoice = {
+            "name": "PINV-0001",
+            "docstatus": 2,
+            "company": "Company A",
+            "supplier": "Supplier A",
+            "dgii_received_document": None,
+        }
+
+        self.assertFalse(
+            is_verified_amended_purchase_invoice(
+                source_invoice,
+                "Company A",
+                "Supplier A",
+                "ECF-RECEIVED-1",
+                "PINV-OTHER",
+            )
+        )
+        self.assertFalse(
+            is_verified_amended_purchase_invoice(
+                {**source_invoice, "docstatus": 1},
+                "Company A",
+                "Supplier A",
+                "ECF-RECEIVED-1",
+                "PINV-0001",
+            )
+        )
+
+    def test_cancelled_purchase_invoice_only_owns_its_matching_received_ecf_link(self):
+        self.assertTrue(received_ecf_link_belongs_to_invoice("PINV-0001", "PINV-0001"))
+        self.assertTrue(received_ecf_link_belongs_to_invoice(" PINV-0001 ", "PINV-0001"))
+        self.assertFalse(received_ecf_link_belongs_to_invoice("PINV-0001", "PINV-0002"))
+        self.assertFalse(received_ecf_link_belongs_to_invoice("PINV-0001", None))
+
+    def test_received_ecf_may_be_deleted_before_commercial_approval(self):
+        validate_received_ecf_deletion(
+            {
+                "document_kind": "e-CF recibido",
+                "commercial_status": None,
+                "commercial_approval_file": None,
+                "dgii_approval_submission_status": None,
+                "supplier_approval_delivery_status": None,
+            }
+        )
+
+    def test_received_ecf_deletion_is_blocked_after_any_commercial_decision_or_send(self):
+        for fieldname, value in (
+            ("document_kind", "Aprobación comercial"),
+            ("commercial_status", "Aceptado"),
+            ("commercial_status", "Rechazado"),
+            ("commercial_approval_file", "/private/files/ACECF.xml"),
+            ("dgii_approval_submission_status", "Envío incierto"),
+            ("supplier_approval_delivery_status", "ARECF recibido"),
+        ):
+            with self.subTest(fieldname=fieldname, value=value), self.assertRaises(ValueError):
+                validate_received_ecf_deletion(
+                    {
+                        "document_kind": "e-CF recibido",
+                        fieldname: value,
+                    }
+                )
+
+    def test_received_ecf_remains_reserved_for_an_unrelated_purchase_invoice(self):
+        with self.assertRaisesRegex(ValueError, "asociado a otra factura"):
+            validate_received_document_for_purchase_invoice(
+                {
+                    "document_kind": "e-CF recibido",
+                    "acknowledgement_status": "Recibido",
+                    "company": "Company A",
+                    "rnc_emisor": "101010101",
+                    "supplier": "Supplier A",
+                    "ecf_type": "31",
+                    "encf": "E310000000001",
+                    "purchase_invoice": "PINV-0001",
+                },
+                "Company A",
+                "Supplier A",
+                "101010101",
+                "31",
+                "E310000000001",
+                "PINV-0002",
+            )
 
     def test_type_41_requires_supplier_marked_not_registered(self):
         with self.assertRaisesRegex(ValueError, "no registrado en DGII"):

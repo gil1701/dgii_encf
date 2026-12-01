@@ -63,6 +63,7 @@ function set_dgii_ecf_type_options(frm) {
 	}
 
 	frm.set_df_property("dgii_ecf_type", "options", options.join("\n"));
+	window.dgii_encf?.set_ecf_type_labels?.(frm);
 	if (
 		frm.doc.docstatus === 0 &&
 		frm.doc.dgii_ecf_type &&

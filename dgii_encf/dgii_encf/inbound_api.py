@@ -118,6 +118,14 @@ def ensure_inbound_service_user():
     user.insert(ignore_permissions=True)
 
 
+def ensure_app_configuration():
+    """Ensure the inbound service identity and DGII print formats exist after migration."""
+    ensure_inbound_service_user()
+    from dgii_encf.dgii_encf.doctype.ecf_document.printing import ensure_ecf_print_formats
+
+    ensure_ecf_print_formats()
+
+
 def _get_seed():
     seed = secrets.token_urlsafe(32)
     issued = datetime.now(timezone.utc).replace(microsecond=0)
@@ -457,6 +465,7 @@ def _store_received_ecf(
             "ecf_type": metadata["ecf_type"],
             "issue_date": metadata["issue_date"],
             "total": _decimal_or_zero(metadata["total"]),
+            "total_itbis": _decimal_or_zero(metadata.get("total_itbis")),
             "currency": frappe.db.get_value("Company", company, "default_currency"),
             "received_at": frappe.utils.now_datetime(),
             "acknowledgement_status": "Recibido" if accepted else "No recibido",

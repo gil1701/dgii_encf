@@ -20,6 +20,7 @@
   "rnc_comprador",
   "issue_date",
   "total",
+  "total_itbis",
   "currency",
   "received_at",
   "acknowledgement_status",
@@ -27,6 +28,7 @@
   "commercial_status",
   "commercial_reason",
   "dgii_ecf_status",
+  "dgii_ecf_status_environment",
   "dgii_test_track_id",
   "dgii_ecf_status_checked_at",
   "dgii_ecf_status_response",
@@ -144,6 +146,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "total_itbis",
+   "fieldtype": "Currency",
+   "label": "ITBIS total",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
    "fieldname": "currency",
    "fieldtype": "Link",
    "label": "Moneda",
@@ -192,6 +201,12 @@
    "fieldtype": "Select",
    "label": "Estado del e-CF según DGII",
    "options": "No verificado\nEn proceso\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError de consulta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_ecf_status_environment",
+   "fieldtype": "Data",
+   "label": "Ambiente de consulta DGII",
    "read_only": 1
   },
   {
@@ -323,14 +338,14 @@
   },
   {
    "create": 0,
-   "delete": 0,
+   "delete": 1,
    "read": 1,
    "role": "Accounts Manager",
    "write": 1
   },
   {
    "create": 0,
-   "delete": 0,
+   "delete": 1,
    "read": 1,
    "role": "System Manager",
    "write": 1

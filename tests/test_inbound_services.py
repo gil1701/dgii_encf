@@ -170,13 +170,20 @@ class InboundServiceTests(unittest.TestCase):
     def test_extracts_ecf_metadata_without_enabling_external_entities(self):
         xml = b"""<ECF><Encabezado><IdDoc><TipoeCF>31</TipoeCF><eNCF>E310000000001</eNCF></IdDoc>
         <Emisor><RNCEmisor>101010101</RNCEmisor><RazonSocialEmisor>Proveedor de prueba</RazonSocialEmisor><FechaEmision>27-11-2026</FechaEmision></Emisor>
-        <Comprador><RNCComprador>131313131</RNCComprador></Comprador><Totales><MontoTotal>100.00</MontoTotal></Totales>
+        <Comprador><RNCComprador>131313131</RNCComprador></Comprador><Totales><TotalITBIS>18.00</TotalITBIS><MontoTotal>118.00</MontoTotal></Totales>
         </Encabezado></ECF>"""
 
         metadata = parse_ecf_metadata(xml)
         self.assertEqual(metadata["encf"], "E310000000001")
         self.assertEqual(metadata["supplier_name"], "Proveedor de prueba")
         self.assertEqual(metadata["rnc_comprador"], "131313131")
+        self.assertEqual(metadata["total"], "118.00")
+        self.assertEqual(metadata["total_itbis"], "18.00")
+        rate_totals_xml = xml.replace(
+            b"<TotalITBIS>18.00</TotalITBIS>",
+            b"<TotalITBIS1>18.00</TotalITBIS1>",
+        )
+        self.assertEqual(parse_ecf_metadata(rate_totals_xml)["total_itbis"], "18.00")
         with self.assertRaisesRegex(ValueError, "DOCTYPE"):
             parse_ecf_metadata(b"<!DOCTYPE ECF [<!ENTITY x 'test'>]><ECF/>")
 

@@ -18,6 +18,8 @@ from dgii_encf.dgii_encf.provider_mock import (
     build_sample_supplier_ecf,
     create_test_provider_identity,
     ProviderMockHandler,
+    ProviderMockError,
+    _validate_local_receiver,
     run_provider_test,
 )
 
@@ -25,6 +27,14 @@ from dgii_encf.dgii_encf.provider_mock import (
 class InboundProviderMockTests(unittest.TestCase):
     def test_isolated_provider_default_matches_requested_test_issuer(self):
         self.assertEqual(DEFAULT_SUPPLIER_RNC, "00112226261")
+
+    def test_local_receiver_allows_configured_public_site_host_only(self):
+        for site_host in ("ecf.gutitravel.com.do", "ECF.GUTITRAVEL.COM.DO"):
+            with self.subTest(site_host=site_host):
+                _validate_local_receiver("http://frontend:8080", site_host)
+
+        with self.assertRaisesRegex(ProviderMockError, "host del sitio"):
+            _validate_local_receiver("http://frontend:8080", "other.example.com")
 
     def test_builds_signed_schema_valid_sample_for_inbound_reception(self):
         supplier_rnc = "101010101"

@@ -2,17 +2,29 @@ import frappe
 from frappe import _
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
+    get_purchase_invoice_ecf_duplicate_exclusions,
+    get_received_ecf_validation_invoice_name,
+    is_verified_amended_purchase_invoice,
+    received_ecf_link_belongs_to_invoice,
     validate_ecf41_supplier_registration,
     validate_purchase_ecf_details,
     validate_received_document_for_purchase_invoice,
     validate_supplier_encf_requirement,
 )
-from dgii_encf.dgii_encf.inbound_services import match_supplier_by_rnc, normalize_tax_id
+from dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice_totals import (
+    calculate_purchase_invoice_itbis,
+    validate_received_ecf_totals,
+)
+from dgii_encf.dgii_encf.inbound_services import (
+    match_supplier_by_rnc,
+    normalize_tax_id,
+    parse_ecf_metadata,
+)
 
 
 def validate_purchase_invoice_ecf(invoice, method=None):
     """Validate and normalize e-CF details received from a supplier."""
-    _associate_received_ecf(invoice)
+    verified_amended_from = _associate_received_ecf(invoice)
     try:
         ecf_type, encf = validate_purchase_ecf_details(
             invoice.get("dgii_ecf_type"), invoice.get("dgii_encf")
@@ -25,8 +37,11 @@ def validate_purchase_invoice_ecf(invoice, method=None):
     if encf:
         invoice.dgii_encf = encf
         filters = {"supplier": invoice.supplier, "dgii_encf": encf}
-        if invoice.name:
-            filters["name"] = ["!=", invoice.name]
+        excluded_invoice_names = get_purchase_invoice_ecf_duplicate_exclusions(
+            invoice.name, verified_amended_from
+        )
+        if excluded_invoice_names:
+            filters["name"] = ["not in", excluded_invoice_names]
         if frappe.db.exists("Purchase Invoice", filters):
             frappe.throw(
                 _("Este e-NCF ya está registrado para el mismo proveedor en otra factura de compra."),
@@ -47,7 +62,9 @@ def _associate_received_ecf(invoice):
             "name",
         )
     if not received_name:
-        return
+        invoice.dgii_received_ecf_total = None
+        invoice.dgii_received_ecf_itbis = None
+        return None
 
     frappe.db.sql(
         "SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE",
@@ -66,6 +83,9 @@ def _associate_received_ecf(invoice):
             "ecf_type",
             "encf",
             "purchase_invoice",
+            "total",
+            "total_itbis",
+            "document_xml",
         ],
         as_dict=True,
     )
@@ -74,6 +94,29 @@ def _associate_received_ecf(invoice):
 
     invoice.dgii_ecf_type = invoice.get("dgii_ecf_type") or received.ecf_type
     invoice.dgii_encf = invoice.get("dgii_encf") or received.encf
+    existing_received_document = None
+    if invoice.name:
+        existing_received_document = frappe.db.get_value(
+            "Purchase Invoice", invoice.name, "dgii_received_document"
+        )
+    verified_amended_from = _get_verified_amended_from(invoice, received)
+    if received_ecf_link_belongs_to_invoice(
+        verified_amended_from, received.get("purchase_invoice")
+    ):
+        frappe.db.set_value(
+            "ECF Received Document",
+            received.name,
+            "purchase_invoice",
+            None,
+            update_modified=False,
+        )
+        received.purchase_invoice = None
+    validation_invoice_name = get_received_ecf_validation_invoice_name(
+        invoice.name,
+        received,
+        verified_amended_from=verified_amended_from,
+        existing_invoice_received_document=existing_received_document,
+    )
     try:
         validate_received_document_for_purchase_invoice(
             received,
@@ -82,21 +125,89 @@ def _associate_received_ecf(invoice):
             supplier_tax_id,
             invoice.dgii_ecf_type,
             invoice.dgii_encf,
-            invoice.name,
+            validation_invoice_name,
+            amended_from=verified_amended_from,
         )
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
     invoice.dgii_received_document = received.name
+    received_itbis = _received_ecf_itbis(received)
+    invoice.dgii_received_ecf_total = received.total
+    invoice.dgii_received_ecf_itbis = received_itbis
+    return verified_amended_from
+
+
+def _get_verified_amended_from(invoice, received):
+    amended_from = invoice.get("amended_from")
+    if not amended_from:
+        return None
+
+    source_invoice = frappe.db.get_value(
+        "Purchase Invoice",
+        amended_from,
+        ["name", "docstatus", "company", "supplier", "dgii_received_document"],
+        as_dict=True,
+    )
+    if not is_verified_amended_purchase_invoice(
+        source_invoice,
+        invoice.company,
+        invoice.supplier,
+        received.name,
+        received.get("purchase_invoice"),
+    ):
+        return None
+
+    return amended_from
+
+
+def _received_ecf_itbis(received):
+    total_itbis = received.get("total_itbis")
+    if total_itbis not in (None, "") and (
+        not received.document_xml or frappe.utils.flt(total_itbis)
+    ):
+        return total_itbis
+
+    if not received.document_xml:
+        return 0
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _private_file_content
+
+    try:
+        metadata = parse_ecf_metadata(_private_file_content(received.document_xml))
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+    return metadata["total_itbis"]
 
 
 def link_received_purchase_invoice(invoice, method=None):
     """Keep the received e-CF's reverse link to its manually reviewed purchase invoice."""
-    if invoice.get("dgii_received_document") and invoice.name:
+    if int(invoice.docstatus or 0) != 2 and invoice.get("dgii_received_document") and invoice.name:
         frappe.db.set_value(
             "ECF Received Document",
             invoice.dgii_received_document,
             "purchase_invoice",
             invoice.name,
+            update_modified=False,
+        )
+
+
+def unlink_received_purchase_invoice(invoice, method=None):
+    """Release the received e-CF reverse link when its purchase invoice is cancelled."""
+    received_name = invoice.get("dgii_received_document")
+    if int(invoice.docstatus or 0) != 2 or not received_name or not invoice.name:
+        return
+
+    frappe.db.sql(
+        "SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE",
+        (received_name,),
+    )
+    linked_invoice = frappe.db.get_value("ECF Received Document", received_name, "purchase_invoice")
+    if received_ecf_link_belongs_to_invoice(invoice.name, linked_invoice):
+        frappe.db.set_value(
+            "ECF Received Document",
+            received_name,
+            "purchase_invoice",
+            None,
             update_modified=False,
         )
 
@@ -182,6 +293,8 @@ def prepare_purchase_invoice_from_received_ecf(name):
         "dgii_ecf_type": received.ecf_type,
         "dgii_encf": received.encf,
         "dgii_received_document": received.name,
+        "dgii_received_ecf_total": received.total,
+        "dgii_received_ecf_itbis": _received_ecf_itbis(received),
         "dgii_supplier_created_from_ecf": int(supplier_created),
         "supplier_created": supplier_created,
     }
@@ -226,6 +339,18 @@ def _purchase_bill_date(issue_date):
 
 def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
     validate_purchase_invoice_ecf(invoice, method)
+    if invoice.get("dgii_received_document"):
+        try:
+            validate_received_ecf_totals(
+                invoice.get("grand_total"),
+                calculate_purchase_invoice_itbis(
+                    invoice.get("taxes"), invoice.get("total_taxes_and_charges")
+                ),
+                invoice.get("dgii_received_ecf_total"),
+                invoice.get("dgii_received_ecf_itbis"),
+            )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
     supplier_not_registered = frappe.db.get_value("Supplier", invoice.supplier, "dgii_not_registered")
     try:
         validate_supplier_encf_requirement(

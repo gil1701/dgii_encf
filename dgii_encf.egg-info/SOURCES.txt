@@ -4,6 +4,7 @@ setup.py
 dgii_encf/__init__.py
 dgii_encf/hooks.py
 dgii_encf/modules.txt
+dgii_encf/patches.txt
 dgii_encf.egg-info/PKG-INFO
 dgii_encf.egg-info/SOURCES.txt
 dgii_encf.egg-info/dependency_links.txt
@@ -14,16 +15,25 @@ dgii_encf/config/__init__.py
 dgii_encf/config/desktop.py
 dgii_encf/dgii_encf/__init__.py
 dgii_encf/dgii_encf/api_mock.py
+dgii_encf/dgii_encf/inbound_api.py
+dgii_encf/dgii_encf/inbound_services.py
+dgii_encf/dgii_encf/provider_mock.py
+dgii_encf/dgii_encf/test_ecf_simulator.py
 dgii_encf/dgii_encf/doctype/__init__.py
 dgii_encf/dgii_encf/doctype/ecf_document/__init__.py
 dgii_encf/dgii_encf/doctype/ecf_document/company_address.py
+dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py
+dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py
 dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py
 dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json
 dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py
+dgii_encf/dgii_encf/doctype/ecf_document/printing.py
 dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py
+dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py
 dgii_encf/dgii_encf/doctype/ecf_document/schema_validation.py
 dgii_encf/dgii_encf/doctype/ecf_document/signing.py
 dgii_encf/dgii_encf/doctype/ecf_document/validation.py
+dgii_encf/dgii_encf/doctype/ecf_document/validation_workflow.py
 dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py
 dgii_encf/dgii_encf/doctype/ecf_document/schemas/ACECF v.1.0.xsd
 dgii_encf/dgii_encf/doctype/ecf_document/schemas/ANECF v.1.0.xsd
@@ -40,6 +50,18 @@ dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 44 v.1.0.xsd
 dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 45 v.1.0.xsd
 dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 46 v.1.0.xsd
 dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 47 v.1.0.xsd
+dgii_encf/dgii_encf/doctype/ecf_minor_expense/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_minor_expense/ecf_minor_expense.json
+dgii_encf/dgii_encf/doctype/ecf_minor_expense/ecf_minor_expense.py
+dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/ecf_minor_expense_item.json
+dgii_encf/dgii_encf/doctype/ecf_minor_expense_item/ecf_minor_expense_item.py
+dgii_encf/dgii_encf/doctype/ecf_received_document/__init__.py
+dgii_encf/dgii_encf/doctype/ecf_received_document/approval.py
+dgii_encf/dgii_encf/doctype/ecf_received_document/approval_endpoint.py
+dgii_encf/dgii_encf/doctype/ecf_received_document/approval_retry.py
+dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.json
+dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py
 dgii_encf/dgii_encf/doctype/ecf_sequence/__init__.py
 dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.json
 dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.py
@@ -48,14 +70,38 @@ dgii_encf/dgii_encf/doctype/ecf_settings/__init__.py
 dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py
+dgii_encf/dgii_encf/fixtures/print_format.json
+dgii_encf/dgii_encf/workspace/dgii/dgii.json
 dgii_encf/fixtures/custom_field.json
+dgii_encf/fixtures/print_format.json
+dgii_encf/public/images/dgii-encf.svg
 dgii_encf/public/js/ecf_document.js
+dgii_encf/public/js/ecf_document_list.js
+dgii_encf/public/js/ecf_received_document.js
 dgii_encf/public/js/ecf_settings.js
+dgii_encf/public/js/ecf_settings_list.js
+dgii_encf/public/js/ecf_type_labels.js
+dgii_encf/public/js/purchase_invoice.js
+dgii_encf/public/js/sales_invoice.js
+dgii_encf/translations/es.csv
+tests/__init__.py
+tests/test_commercial_approval_retry.py
+tests/test_credit_note_totals.py
 tests/test_dgii_client_tokens.py
 tests/test_dgii_endpoints.py
 tests/test_dgii_mock.py
 tests/test_ecf_company_address.py
+tests/test_ecf_discount_xml.py
 tests/test_ecf_generation.py
+tests/test_ecf_printing.py
+tests/test_ecf_test_simulator.py
+tests/test_ecf_workflow.py
 tests/test_ecf_xml_validation.py
 tests/test_encf_validation.py
 tests/test_frappe_module_layout.py
+tests/test_inbound_provider_mock.py
+tests/test_inbound_services.py
+tests/test_invoice_balance.py
+tests/test_purchase_invoice_totals.py
+tests/test_sales_debit_note.py
+tests/test_supplier_approval_endpoint.py

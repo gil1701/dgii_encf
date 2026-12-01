@@ -109,16 +109,20 @@ FIELD_LABELS = {
     "PrecioUnitarioItem": "Precio unitario",
     "MontoItem": "Valor",
     "DescuentoMonto": "Descuento",
-    "MontoGravadoTotal": "Total gravado",
+    "RecargoMonto": "Recargo",
+    "MontoGravadoTotal": "Subtotal gravado",
     "MontoGravadoI1": "Base gravada ITBIS 18%",
     "MontoGravadoI2": "Base gravada ITBIS 16%",
     "MontoGravadoI3": "Base gravada ITBIS 0%",
-    "MontoExento": "Monto exento",
+    "MontoExento": "Subtotal exento",
     "TotalITBIS": "Total ITBIS",
     "TotalITBIS1": "ITBIS 18%",
     "TotalITBIS2": "ITBIS 16%",
     "TotalITBIS3": "ITBIS 0%",
-    "MontoImpuestoAdicional": "Impuestos adicionales",
+    "MontoImpuestoAdicional": "Otros impuestos adicionales",
+    "MontoImpuestoSelectivoConsumoEspecifico": "Total ISC específico",
+    "MontoImpuestoSelectivoConsumoAdvalorem": "Total ISC ad valorem",
+    "OtrosImpuestosAdicionales": "Otros impuestos adicionales",
     "MontoTotal": "Monto total",
     "MontoNoFacturable": "Monto no facturable",
     "TotalITBISRetenido": "Total ITBIS retenido",
@@ -287,7 +291,8 @@ def extract_ecf_print_data(xml_content):
             {
                 "NumeroLinea", "IndicadorFacturacion", "NombreItem", "DescripcionItem",
                 "IndicadorBienoServicio", "CantidadItem", "UnidadMedida", "PrecioUnitarioItem",
-                "MontoItem", "DescuentoMonto", "Retencion",
+                "MontoItem", "DescuentoMonto", "RecargoMonto", "TablaSubDescuento", "TablaSubRecargo",
+                "Retencion",
             },
         )
         items.append(
@@ -304,6 +309,7 @@ def extract_ecf_print_data(xml_content):
                 "unit_code": unit_code,
                 "unit_price": _text(item, "PrecioUnitarioItem"),
                 "discount": _text(item, "DescuentoMonto"),
+                "surcharge": _text(item, "RecargoMonto"),
                 "tax_label": ITBIS_LABELS.get(indicator, "Impuesto"),
                 "tax_amount": _format_decimal(tax_amount),
                 "value": _format_decimal(value),
@@ -320,14 +326,29 @@ def extract_ecf_print_data(xml_content):
     totals = {}
     for element in _children(totals_element):
         tag = _local_name(element)
-        if not len(element) and element.text and element.text.strip():
+        if (
+            tag not in {"ITBIS1", "ITBIS2", "ITBIS3"}
+            and not len(element)
+            and element.text
+            and element.text.strip()
+        ):
             totals[tag] = element.text.strip()
+    additional_taxes = _child(totals_element, "ImpuestosAdicionales")
+    for additional_tax in _children(additional_taxes, "ImpuestoAdicional"):
+        for tag in (
+            "MontoImpuestoSelectivoConsumoEspecifico",
+            "MontoImpuestoSelectivoConsumoAdvalorem",
+            "OtrosImpuestosAdicionales",
+        ):
+            value = _text(additional_tax, tag)
+            if value:
+                totals[tag] = _format_decimal(_decimal(totals.get(tag, "0")) + _decimal(value))
     references = _child(root, "InformacionReferencia")
     reference_rows = _labelled_values(references)
     additional_rows = []
     displayed_fields = {
         "IdDoc": {
-            "TipoeCF", "eNCF", "FechaVencimientoSecuencia", "TipoPago", "FechaLimitePago",
+            "TipoeCF", "eNCF", "FechaVencimientoSecuencia", "TipoIngresos", "TipoPago", "FechaLimitePago",
             "TablaFormasPago", "IndicadorMontoGravado",
         },
         "Emisor": {
@@ -342,7 +363,12 @@ def extract_ecf_print_data(xml_content):
     for section_name in ("IdDoc", "Emisor", "Comprador", "InformacionesAdicionales", "Transporte", "OtraMoneda"):
         section = _child(header, section_name)
         additional_rows.extend(_labelled_values(section, displayed_fields.get(section_name, set())))
-    additional_rows.extend(_labelled_values(_child(header, "Totales"), set(FIELD_LABELS)))
+    additional_rows.extend(
+        _labelled_values(
+            _child(header, "Totales"),
+            set(FIELD_LABELS) | {"ImpuestosAdicionales", "ITBIS1", "ITBIS2", "ITBIS3"},
+        )
+    )
     additional_rows.extend(_labelled_values(_child(root, "DescuentosORecargos")))
     additional_rows.extend(_labelled_values(_child(root, "Paginacion")))
     payment_rows = []
@@ -398,22 +424,23 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     issuer = data["issuer"]
     buyer = data["buyer"]
     show_unit = any(item.get("unit") for item in data["items"])
-    column_count = 7 if show_unit else 6
-    description_width, quantity_width, price_width, value_width = (
-        (30, 9, 15, 18) if show_unit else (40, 11, 16, 15)
-    )
+    currency = data.get("currency") or "DOP"
+    currency_label = _currency_label(currency)
+    column_count = 8 if show_unit else 7
+    if show_unit:
+        description_width, quantity_width, unit_width = 26, 8, 8
+        price_width, tax_width, discount_width, surcharge_width, value_width = 13, 12, 10, 10, 13
+    else:
+        description_width, quantity_width, unit_width = 34, 8, 0
+        price_width, tax_width, discount_width, surcharge_width, value_width = 13, 13, 10, 10, 12
+    unit_header = f'<th style="width:{unit_width}%">Unidad</th>' if show_unit else ""
     item_rows = []
     for item in data["items"]:
-        detail = _text_value(item.get("name"))
+        detail = _text_value(item.get("name") or item.get("description"))
         if item.get("is_exempt"):
             detail = f'<span class="exempt">E</span> {detail}'
         if item.get("description") and item.get("description") != item.get("name"):
             detail += f'<div class="muted">{_text_value(item["description"])}</div>'
-        if item.get("item_type") or item.get("tax_label"):
-            item_facts = " · ".join(filter(None, (item.get("item_type"), item.get("tax_label"))))
-            detail += f'<div class="muted">{_text_value(item_facts)}</div>'
-        if item.get("discount"):
-            detail += f'<div class="muted">Descuento: {_money(item["discount"])}</div>'
         for pair in item.get("additional_rows", []):
             detail += (
                 f'<div class="muted">{_text_value(pair.get("label"))}: '
@@ -424,26 +451,26 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             withholding.append(f'ITBIS retenido: {_money(item["itbis_withheld"])}')
         if item.get("isr_withheld"):
             withholding.append(f'ISR retenido: {_money(item["isr_withheld"])}')
-        tax_html = _money(item.get("tax_amount"))
+        tax_html = "-" if item.get("is_exempt") else _money(item.get("tax_amount"))
         if withholding:
             tax_html += f'<div class="muted">{" · ".join(withholding)}</div>'
         unit_cell = f'<td>{_text_value(item.get("unit"))}</td>' if show_unit else ""
         item_rows.append(
             "<tr>"
-            f'<td class="number">{_text_value(item.get("line_number"))}</td>'
-            f"<td>{detail}</td>"
             f'<td class="number">{_number(item.get("quantity"), 2)}</td>'
+            f'<td>{detail}</td>'
             f"{unit_cell}"
-            f'<td class="money">{_number(item.get("unit_price"), 2)}</td>'
+            f'<td class="money">{_money(item.get("unit_price"))}</td>'
             f'<td class="money">{tax_html}</td>'
+            f'<td class="money">{_money(item.get("discount")) or "-"}</td>'
+            f'<td class="money">{_money(item.get("surcharge")) or "-"}</td>'
             f'<td class="money">{_money(item.get("value"))}</td>'
             "</tr>"
         )
 
-    totals_html = _render_totals(data["totals"])
+    totals_html = _render_totals(data["totals"], currency)
     refs_html = _render_pairs("Referencia del comprobante", data["reference_rows"])
     additional_html = _render_pairs("Información adicional", data["additional_rows"])
-    payments_html = _render_pairs("Forma(s) de pago", data["payment_rows"], money=True)
     expiry_html = _field("Vencimiento de secuencia", data.get("sequence_expiry"))
     due_html = _field("Fecha límite de pago", data.get("due_date"))
     buyer_id = buyer.get("tax_id") or buyer.get("foreign_id")
@@ -505,9 +532,9 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .extra-section h3 {{ font-size: 9pt; margin: 0 0 5px; }}
 .extra-section table {{ border-collapse: collapse; width: 100%; }}
 .extra-section td {{ border-bottom: 1px solid #ccc; padding: 3px; }}
-.verification {{ position: fixed; left: 20mm; bottom: 20mm; page-break-inside: avoid; }}
-.qr-block {{ display: inline-block; vertical-align: bottom; text-align: left; background: #fff; padding: 3mm; }}
-.qr {{ width: 22mm; height: 22mm; object-fit: contain; }}
+.verification {{ position: fixed; left: 0; right: auto; bottom: 20mm; width: 90mm; page-break-inside: avoid; text-align: left; }}
+.qr-block {{ display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }}
+.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }}
 .qr-caption {{ font-size: 8pt; margin-top: 2px; }}
 .test-notice {{ border: 1px solid #a33; color: #8a1f11; font-weight: bold; text-align: center; padding: 5px; margin: 8px 0; }}
 </style>
@@ -519,10 +546,9 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
           <div class="metadata"><strong>RNC/Cédula:</strong> {_text_value(issuer.get("tax_id"))}</div>
         </div>
         <div class="doc-title"><h1>{_text_value(data.get("ecf_type_label"))}</h1>
-          <p><strong>Tipo e-CF:</strong> {_text_value(data.get("ecf_type"))}</p>
           <p><strong>e-NCF:</strong> {_text_value(data.get("encf"))}</p>
-          <p><strong>Fecha de emisión:</strong> {_text_value(data.get("issue_date"))}</p>
           {expiry_html}
+          <p><strong>Fecha de emisión:</strong> {_text_value(data.get("issue_date"))}</p>
         </div>
         {test_notice}
         {buyer_html}
@@ -530,18 +556,20 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
           <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
       </td></tr>
       <tr class="columns">
-        <th style="width:5%">Línea</th><th style="width:{description_width}%">Descripción</th>
-        <th style="width:{quantity_width}%">Cantidad</th>{('<th style="width:10%">Unidad</th>' if show_unit else '')}
-        <th style="width:{price_width}%">Precio unitario</th><th style="width:13%">ITBIS</th>
-        <th style="width:{value_width}%">Valor</th>
+        <th style="width:{quantity_width}%">Cantidad</th>
+        <th style="width:{description_width}%">Descripción</th>
+        {unit_header}
+        <th style="width:{price_width}%">Precio {escape(currency_label)}</th>
+        <th style="width:{tax_width}%">ITBIS {escape(currency_label)}</th>
+        <th style="width:{discount_width}%">Descuento {escape(currency_label)}</th>
+        <th style="width:{surcharge_width}%">Recargo {escape(currency_label)}</th>
+        <th style="width:{value_width}%">Valor {escape(currency_label)}</th>
       </tr>
     </thead>
     <tbody>{''.join(item_rows)}</tbody>
   </table>
   {totals_html}
-  {payments_html}
-  {refs_html}
-  {additional_html}
+ <div></div>
   <div class="verification">
     <div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
       <div class="qr-caption"><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>
@@ -612,6 +640,129 @@ def ecf_print_html(name):
     return Markup(render_ecf_print_html(data, qr_svg, environment, document.dgii_status))
 
 
+def ensure_ecf_print_formats():
+    """Create or repair the named print formats used by the DGII print buttons."""
+    import frappe
+
+    formats = (
+        {
+            "name": "DGII e-CF RI",
+            "doc_type": "ECF Document",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_print_html(doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF recibido RI",
+            "doc_type": "ECF Received Document",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_received_print_html(doc.name) }}",
+            "css": "",
+        },
+    )
+    for fields in formats:
+        name = fields["name"]
+        if frappe.db.exists("Print Format", name):
+            print_format = frappe.get_doc("Print Format", name)
+            if all(getattr(print_format, field) == value for field, value in fields.items()):
+                continue
+            print_format.update(fields)
+            print_format.save(ignore_permissions=True)
+        else:
+            frappe.get_doc({"doctype": "Print Format", **fields}).insert(ignore_permissions=True)
+
+
+def ecf_received_print_html(name):
+    """Render a received supplier e-CF only after its DGII status has been confirmed."""
+    import frappe
+    from frappe import _
+    from markupsafe import Markup
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
+    from dgii_encf.dgii_encf.doctype.ecf_document.signing import verify_xml_signature
+    from dgii_encf.dgii_encf.doctype.ecf_received_document.approval import parse_ecf_issue_date
+    from dgii_encf.dgii_encf.inbound_services import certificate_fingerprint, digest_xml, normalize_tax_id
+
+    document = frappe.get_doc("ECF Received Document", name)
+    document.check_permission("read")
+    try:
+        environment = _received_print_environment(document)
+        if not document.document_xml or not document.xml_sha256:
+            raise ValueError("El documento recibido no conserva el XML original.")
+        file_name = frappe.db.get_value("File", {"file_url": document.document_xml}, "name")
+        if not file_name:
+            raise ValueError("No se encontró el XML recibido asociado al e-CF.")
+        xml_file = frappe.get_doc("File", file_name)
+        if not xml_file.is_private:
+            raise ValueError("El XML recibido debe ser privado para generar la representación impresa.")
+        signed_content = xml_file.get_content()
+        if digest_xml(signed_content) != document.xml_sha256:
+            raise ValueError("El XML recibido cambió desde su recepción; no se puede imprimir.")
+
+        validate_ecf_xml(
+            signed_content,
+            document.ecf_type,
+            document.encf,
+            expected_rnc_emisor=normalize_tax_id(document.rnc_emisor),
+            expected_rnc_comprador=normalize_tax_id(document.rnc_comprador),
+            expected_issue_date=parse_ecf_issue_date(document.issue_date).strftime("%d-%m-%Y"),
+            expected_total=document.total,
+        )
+        sender_certificate = verify_xml_signature(signed_content)
+        if certificate_fingerprint(sender_certificate) != document.signature_fingerprint:
+            raise ValueError("El certificado del e-CF no coincide con la huella registrada al recibirlo.")
+
+        data = extract_ecf_print_data(signed_content)
+        if normalize_tax_id(data["issuer"]["tax_id"]) != normalize_tax_id(document.rnc_emisor):
+            raise ValueError("El RNC emisor del XML no coincide con el e-CF recibido.")
+        if normalize_tax_id(data["buyer"]["tax_id"]) != normalize_tax_id(document.rnc_comprador):
+            raise ValueError("El RNC comprador del XML no coincide con el e-CF recibido.")
+        qr_url = build_dgii_qr_url(
+            ecf_type=data["ecf_type"],
+            environment=environment,
+            issuer_rnc=data["issuer"]["tax_id"],
+            buyer_rnc=data["buyer"]["tax_id"],
+            encf=data["encf"],
+            issue_date=data["issue_date"],
+            total=data["totals"].get("MontoTotal"),
+            signature_datetime=data["signature_datetime"],
+            security_code=data["security_code"],
+            currency=document.currency or "DOP",
+        )
+        qr_svg = _make_qr_svg_data_uri(qr_url)
+        data["currency"] = document.currency or "DOP"
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    return Markup(render_ecf_print_html(data, qr_svg, environment, document.dgii_ecf_status))
+
+
+def _received_print_environment(document):
+    if document.document_kind != "e-CF recibido" or document.acknowledgement_status != "Recibido":
+        raise ValueError("Solo se puede imprimir un e-CF recibido y aceptado técnicamente.")
+    if (
+        not document.dgii_ecf_status_checked_at
+        or document.dgii_ecf_status not in {"Aceptado", "Aceptado condicional"}
+    ):
+        raise ValueError("Consulta el estado en DGII y confirma que el e-CF esté aceptado antes de imprimir.")
+    environment = document.dgii_ecf_status_environment
+    if environment not in DGII_ENVIRONMENTS:
+        raise ValueError("El estado del e-CF no se consultó en un ambiente DGII oficial; no se puede generar un QR oficial.")
+    return environment
+
+
 def _expected_buyer_rnc(document):
     if str(document.ecf_type) in {"46", "47"} or document.buyer_foreign_id:
         return None
@@ -646,45 +797,65 @@ def _make_qr_svg_data_uri(value):
     return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-def _render_totals(totals):
-    ordered = (
+def _render_totals(totals, currency="DOP"):
+    taxable_bases = ("MontoGravadoI1", "MontoGravadoI2", "MontoGravadoI3")
+    additional_taxes = (
+        "MontoImpuestoSelectivoConsumoEspecifico",
+        "MontoImpuestoSelectivoConsumoAdvalorem",
+        "OtrosImpuestosAdicionales",
+    )
+    itbis_rates = ("TotalITBIS1", "TotalITBIS2", "TotalITBIS3")
+    display_order = []
+    if "MontoGravadoTotal" in totals:
+        display_order.append("MontoGravadoTotal")
+    else:
+        display_order.extend(tag for tag in taxable_bases if tag in totals)
+    display_order.append("MontoExento")
+    if any(tag in totals for tag in additional_taxes):
+        display_order.extend(tag for tag in additional_taxes if tag in totals)
+    else:
+        display_order.append("MontoImpuestoAdicional")
+    if "TotalITBIS" in totals:
+        display_order.append("TotalITBIS")
+    elif any(tag in totals for tag in itbis_rates):
+        display_order.extend(tag for tag in itbis_rates if tag in totals)
+    else:
+        display_order.append("TotalITBIS")
+
+    known_tags = {
         "MontoGravadoTotal",
-        "MontoGravadoI1",
-        "MontoGravadoI2",
-        "MontoGravadoI3",
+        *taxable_bases,
         "MontoExento",
-        "TotalITBIS1",
-        "TotalITBIS2",
-        "TotalITBIS3",
-        "TotalITBIS",
         "MontoImpuestoAdicional",
-        "TotalITBISRetenido",
-        "TotalISRRetencion",
-        "MontoNoFacturable",
+        *additional_taxes,
+        "TotalITBIS",
+        *itbis_rates,
         "MontoTotal",
-    )
-    rows = []
-    display_order = [tag for tag in ordered if tag in totals and tag != "MontoTotal"]
+    }
     display_order.extend(
-        tag for tag in totals if tag not in ordered and tag != "MontoTotal"
+        tag
+        for tag in ("TotalITBISRetenido", "TotalISRRetencion", "MontoNoFacturable")
+        if tag in totals
     )
+    display_order.extend(tag for tag in totals if tag not in known_tags and tag not in display_order)
     if "MontoTotal" in totals:
         display_order.append("MontoTotal")
+
+    rows = []
     for tag in display_order:
         value = totals.get(tag)
-        if value in (None, ""):
-            continue
+        amount = _money_with_currency(value, currency) if value not in (None, "") else "-"
         label = FIELD_LABELS.get(tag, _humanize(tag))
-        extra_class = " class=\"grand-total\"" if tag == "MontoTotal" else ""
-        rows.append(f"<tr{extra_class}><td>{escape(label)}</td><td>{_money(value)}</td></tr>")
+        extra_class = ' class="grand-total"' if tag == "MontoTotal" else ""
+        rows.append(f"<tr{extra_class}><td>{escape(label)}</td><td>{amount}</td></tr>")
     return f'<table class="totals">{"".join(rows)}</table>' if rows else ""
 
 
-def _render_pairs(title, pairs, money=False):
+def _render_pairs(title, pairs, money=False, currency="DOP"):
     if not pairs:
         return ""
     rows = "".join(
-        f"<tr><td>{_text_value(pair.get('label'))}</td><td>{_money(pair.get('value')) if money else _text_value(pair.get('value'))}</td></tr>"
+        f"<tr><td>{_text_value(pair.get('label'))}</td><td>{_money_with_currency(pair.get('value'), currency) if money else _text_value(pair.get('value'))}</td></tr>"
         for pair in pairs
         if pair.get("value") not in (None, "")
     )
@@ -753,7 +924,19 @@ def _decimal(value):
 def _money(value):
     if value in (None, ""):
         return ""
-    return escape(_format_decimal(value))
+    return escape(f"{Decimal(_format_decimal(value)):,.2f}")
+
+
+def _currency_label(currency):
+    currency = str(currency or "DOP").upper()
+    return "RD$" if currency == "DOP" else currency
+
+
+def _money_with_currency(value, currency="DOP"):
+    amount = _money(value)
+    if not amount:
+        return "-"
+    return f"{escape(_currency_label(currency))} {amount}"
 
 
 def _number(value, decimal_places):

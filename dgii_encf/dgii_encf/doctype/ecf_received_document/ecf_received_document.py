@@ -1,9 +1,5 @@
 import json
-import ipaddress
-import os
-import socket
 from datetime import datetime
-from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
@@ -21,13 +17,23 @@ from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import (
     validate_ecf_xml,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml, verify_xml_signature
-from dgii_encf.dgii_encf.doctype.ecf_document.validation import validate_encf, validate_ecf_type
+from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
+    validate_ecf_type,
+    validate_encf,
+    validate_received_ecf_deletion,
+)
 from dgii_encf.dgii_encf.doctype.ecf_received_document.approval import (
     DOMINICAN_TIMEZONE,
     approval_response_state,
     build_acecf_xml,
     parse_ecf_issue_date,
     received_ecf_status,
+)
+from dgii_encf.dgii_encf.doctype.ecf_received_document.approval_retry import (
+    validate_commercial_approval_retry,
+)
+from dgii_encf.dgii_encf.doctype.ecf_received_document.approval_endpoint import (
+    get_supplier_approval_endpoint,
 )
 from dgii_encf.dgii_encf.inbound_services import (
     certificate_fingerprint,
@@ -38,10 +44,11 @@ from dgii_encf.dgii_encf.inbound_services import (
 )
 
 
-APPROVAL_ENDPOINT_PATH = "/fe/aprobacioncomercial/api/ecf"
-LOCAL_APPROVAL_HOSTS = {"localhost", "127.0.0.1", "::1", "ecf-provider-mock"}
 class ECFReceivedDocument(Document):
-    pass
+    def on_trash(self):
+        _lock_document(self.name)
+        self.reload()
+        _validate_unapproved_received_ecf_deletion(self)
 
 
 @frappe.whitelist()
@@ -89,7 +96,7 @@ def query_received_ecf_status(name):
             security_code,
         )
         status = received_ecf_status(response)
-        _save_received_ecf_status(document.name, status, response)
+        _save_received_ecf_status(document.name, status, response, settings.environment)
         return {
             "success": status != "Error de consulta",
             "status": status,
@@ -102,12 +109,24 @@ def query_received_ecf_status(name):
     except (ValueError, TypeError) as error:
         response = {"error": str(error)}
 
-    _save_received_ecf_status(document.name, "Error de consulta", response)
+    _save_received_ecf_status(document.name, "Error de consulta", response, settings.environment)
     return {
         "success": False,
         "status": "Error de consulta",
         "message": _("No se pudo consultar el estado en DGII. Revisa la respuesta registrada en este documento."),
     }
+
+
+@frappe.whitelist()
+def delete_unapproved_received_ecf(name):
+    document = frappe.get_doc("ECF Received Document", name)
+    document.check_permission("delete")
+    _lock_document(document.name)
+    document.reload()
+    _validate_unapproved_received_ecf_deletion(document)
+    _unlink_draft_purchase_invoices(document)
+    frappe.delete_doc("ECF Received Document", document.name)
+    return {"success": True, "message": _("Se eliminó el e-CF recibido del sistema local.")}
 
 
 @frappe.whitelist()
@@ -183,7 +202,7 @@ def record_commercial_approval(name, decision, reason=None):
 
 
 @frappe.whitelist()
-def send_commercial_approval_to_dgii(name):
+def send_commercial_approval_to_dgii(name, confirm_uncertain=False):
     document = _get_writable_received_document(name)
     _validate_ready_for_transmission(document)
     settings = _get_company_settings(document.company)
@@ -203,7 +222,11 @@ def send_commercial_approval_to_dgii(name):
     filename = f"{metadata['rnc_comprador']}{metadata['encf']}.xml"
     client.ensure_authenticated()
 
-    _start_transmission(document.name, "dgii_approval_submission_status")
+    _start_transmission(
+        document.name,
+        "dgii_approval_submission_status",
+        confirm_uncertain=confirm_uncertain,
+    )
     try:
         response = client.submit_commercial_approval(content, filename)
     except requests.exceptions.RequestException as error:
@@ -282,7 +305,7 @@ def send_commercial_approval_to_dgii(name):
 
 
 @frappe.whitelist()
-def send_commercial_approval_to_supplier(name):
+def send_commercial_approval_to_supplier(name, confirm_uncertain=False):
     document = _get_writable_received_document(name)
     _validate_ready_for_transmission(document)
     if not document.supplier:
@@ -306,7 +329,11 @@ def send_commercial_approval_to_supplier(name):
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    _start_transmission(document.name, "supplier_approval_delivery_status")
+    _start_transmission(
+        document.name,
+        "supplier_approval_delivery_status",
+        confirm_uncertain=confirm_uncertain,
+    )
     try:
         response = requests.post(
             endpoint,
@@ -418,12 +445,57 @@ def _get_writable_received_document(name):
     return document
 
 
-def _save_received_ecf_status(name, status, response):
+def _validate_unapproved_received_ecf_deletion(document):
+    try:
+        validate_received_ecf_deletion(document)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+
+def _unlink_draft_purchase_invoices(document):
+    invoice_names = {document.get("purchase_invoice")} if document.get("purchase_invoice") else set()
+    invoice_links = frappe.get_all(
+        "Purchase Invoice",
+        filters={"dgii_received_document": document.name},
+        fields=["name"],
+    )
+    invoice_names.update(row.name for row in invoice_links)
+
+    for invoice_name in sorted(invoice_names):
+        frappe.db.sql(
+            "SELECT name FROM `tabPurchase Invoice` WHERE name = %s FOR UPDATE",
+            (invoice_name,),
+        )
+        if not frappe.db.exists("Purchase Invoice", invoice_name):
+            continue
+        invoice = frappe.get_doc("Purchase Invoice", invoice_name)
+        invoice.check_permission("write")
+        if int(invoice.docstatus or 0) != 0:
+            frappe.throw(
+                _("No se puede eliminar el e-CF recibido porque está vinculado a una factura de compra que no está en borrador."),
+                frappe.ValidationError,
+            )
+
+    for invoice_name in sorted(invoice_names):
+        if frappe.db.exists("Purchase Invoice", invoice_name):
+            frappe.db.set_value(
+                "Purchase Invoice",
+                invoice_name,
+                {
+                    "dgii_received_document": None,
+                    "dgii_received_ecf_total": None,
+                    "dgii_received_ecf_itbis": None,
+                },
+            )
+
+
+def _save_received_ecf_status(name, status, response, environment):
     frappe.db.set_value(
         "ECF Received Document",
         name,
         {
             "dgii_ecf_status": status,
+            "dgii_ecf_status_environment": environment,
             "dgii_ecf_status_response": json.dumps(
                 sanitize_dgii_response(response), ensure_ascii=False, sort_keys=True
             ),
@@ -449,15 +521,13 @@ def _lock_document(name):
     frappe.db.sql("SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE", (name,))
 
 
-def _start_transmission(name, fieldname):
+def _start_transmission(name, fieldname, confirm_uncertain=False):
     _lock_document(name)
     current = frappe.db.get_value("ECF Received Document", name, fieldname)
-    retryable_states = {
-        "dgii_approval_submission_status": {"Error DGII"},
-        "supplier_approval_delivery_status": {"Error", "No recibido"},
-    }
-    if current not in {None, "", "Pendiente", "No configurado"} | retryable_states[fieldname]:
-        frappe.throw(_("Este envío ya se intentó (estado: {0}); no se repetirá automáticamente para evitar duplicados.").format(current))
+    try:
+        validate_commercial_approval_retry(fieldname, current, confirm_uncertain)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
     frappe.db.set_value("ECF Received Document", name, fieldname, "Envío en curso", update_modified=False)
     frappe.db.commit()
 
@@ -494,37 +564,13 @@ def _save_private_xml(document, filename, content):
 
 
 def _supplier_approval_endpoint(value, environment):
-    value = str(value or "").strip()
-    if not value:
-        return None
-    parsed = urlsplit(value)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-        frappe.throw(_("La URL de aprobación del proveedor debe ser HTTP(S) y no incluir credenciales."))
-    if parsed.query or parsed.fragment:
-        frappe.throw(_("La URL de aprobación del proveedor no debe incluir query ni fragmento."))
-    path = parsed.path.rstrip("/")
-    if path and path.casefold() != APPROVAL_ENDPOINT_PATH:
-        frappe.throw(_("Usa el host base del directorio DGII o la ruta estándar {0}.").format(APPROVAL_ENDPOINT_PATH))
-    isolated_test_mock = (
-        environment == "TesteCF"
-        and parsed.hostname.casefold() == "ecf-provider-mock"
-        and parsed.port == 8091
-        and os.environ.get("DGII_TEST_RECEIVER_URL", "").rstrip("/") == "http://frontend:8080"
-    )
-    local_custom_mock = environment == "Local/Personalizado" and parsed.hostname.casefold() in LOCAL_APPROVAL_HOSTS
-    if parsed.scheme == "http" and not (local_custom_mock or isolated_test_mock):
-        frappe.throw(_("Solo se permite HTTP para el simulador local; los servicios de proveedores deben usar HTTPS."))
-    if environment != "Local/Personalizado" and not isolated_test_mock:
-        try:
-            addresses = {
-                ipaddress.ip_address(result[4][0])
-                for result in socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
-            }
-        except (OSError, ValueError) as error:
-            frappe.throw(_("No se pudo resolver el host público del endpoint de aprobación del proveedor."))
-        if not addresses or any(not address.is_global for address in addresses):
-            frappe.throw(_("El endpoint del proveedor debe resolver únicamente a direcciones públicas."))
-    return value.rstrip("/") + ("" if path else APPROVAL_ENDPOINT_PATH)
+    try:
+        return get_supplier_approval_endpoint(
+            value,
+            environment,
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)))
 
 
 def _parse_xml_root(content, expected_root):

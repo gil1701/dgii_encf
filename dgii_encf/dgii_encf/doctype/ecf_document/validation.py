@@ -130,6 +130,8 @@ def validate_received_document_for_purchase_invoice(
     ecf_type,
     encf,
     invoice_name=None,
+    amended_from=None,
+    existing_invoice_received_document=None,
 ) -> None:
     """Ensure a received supplier e-CF is safe to associate with a purchase invoice."""
     if received_document.get("document_kind") != "e-CF recibido":
@@ -150,8 +152,105 @@ def validate_received_document_for_purchase_invoice(
         raise ValueError("El e-NCF no coincide con el comprobante recibido.")
 
     linked_invoice = received_document.get("purchase_invoice")
-    if linked_invoice and linked_invoice != invoice_name:
+    allowed_invoice_names = {str(value).strip() for value in (invoice_name, amended_from) if value}
+    received_name = received_document.get("name")
+    already_linked_to_invoice = bool(
+        existing_invoice_received_document
+        and received_name
+        and str(existing_invoice_received_document).strip() == str(received_name).strip()
+    )
+    if (
+        linked_invoice
+        and str(linked_invoice).strip() not in allowed_invoice_names
+        and not already_linked_to_invoice
+        and not amended_from
+    ):
         raise ValueError("Este e-CF recibido ya está asociado a otra factura de compra.")
+
+
+def validate_received_ecf_deletion(received_document):
+    """Allow local removal only before any commercial approval decision or transmission."""
+    if received_document.get("document_kind") != "e-CF recibido":
+        raise ValueError("Solo se puede eliminar un e-CF recibido, no una aprobación comercial recibida.")
+
+    approval_fields = (
+        "commercial_status",
+        "commercial_reason",
+        "commercial_approval_file",
+        "commercial_approval_generated_at",
+        "dgii_approval_submission_status",
+        "dgii_approval_response",
+        "dgii_approval_sent_at",
+        "supplier_approval_delivery_status",
+        "supplier_approval_response",
+        "supplier_approval_ack_file",
+        "supplier_approval_sent_at",
+    )
+    if any(received_document.get(fieldname) for fieldname in approval_fields):
+        raise ValueError(
+            "No se puede eliminar el e-CF porque ya tiene una decisión comercial o un envío iniciado."
+        )
+
+
+def get_received_ecf_validation_invoice_name(
+    invoice_name,
+    received_document,
+    verified_amended_from=None,
+    existing_invoice_received_document=None,
+):
+    """Return the invoice name that legitimately owns this received e-CF link."""
+    received_name = received_document.get("name")
+    linked_invoice = received_document.get("purchase_invoice")
+    if (
+        existing_invoice_received_document
+        and received_name
+        and str(existing_invoice_received_document).strip() == str(received_name).strip()
+        and linked_invoice
+    ):
+        return linked_invoice
+
+    return verified_amended_from or invoice_name
+
+
+def get_purchase_invoice_ecf_duplicate_exclusions(invoice_name=None, verified_amended_from=None):
+    """Return only the current invoice and its verified amended source for duplicate checks."""
+    return list(dict.fromkeys(value for value in (invoice_name, verified_amended_from) if value))
+
+
+def received_ecf_link_belongs_to_invoice(invoice_name, linked_invoice):
+    """Check that a received e-CF reverse link belongs to the given purchase invoice."""
+    return bool(
+        invoice_name
+        and linked_invoice
+        and str(invoice_name).strip() == str(linked_invoice).strip()
+    )
+
+
+def is_verified_amended_purchase_invoice(
+    source_invoice,
+    company,
+    supplier,
+    received_name,
+    received_purchase_invoice=None,
+):
+    """Check that a cancelled source invoice is linked to this received e-CF."""
+    if (
+        not source_invoice
+        or int(source_invoice.get("docstatus") or 0) != 2
+        or source_invoice.get("company") != company
+        or source_invoice.get("supplier") != supplier
+    ):
+        return False
+
+    source_name = str(source_invoice.get("name") or "").strip()
+    return bool(
+        (received_name and source_invoice.get("dgii_received_document") == received_name)
+        or (
+            source_name
+            and received_purchase_invoice
+            and source_name == str(received_purchase_invoice).strip()
+        )
+    )
 
 
 def validate_ecf41_supplier_registration(supplier_not_registered: bool | int | str) -> None:

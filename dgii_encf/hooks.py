@@ -1,5 +1,5 @@
 app_name = "dgii_encf"
-app_title = "DGII e-CF"
+app_title = "Facturación Electrónica"
 app_publisher = "DGII e-CF contributors"
 app_description = "Gestión de comprobantes fiscales electrónicos de República Dominicana"
 app_email = ""
@@ -11,7 +11,7 @@ add_to_apps_screen = [
     {
         "name": "dgii_encf",
         "logo": "/assets/dgii_encf/images/dgii-encf.svg",
-        "title": "DGII",
+        "title": "Facturación Electrónica",
         "route": "/desk/dgii_encf/ecf-settings/view/list",
         "sequence_id": 10,
     }
@@ -19,11 +19,16 @@ add_to_apps_screen = [
 
 page_renderer = "dgii_encf.dgii_encf.inbound_api.InboundServiceRenderer"
 auth_hooks = ["dgii_encf.dgii_encf.inbound_api.validate_inbound_auth_for_frappe"]
-after_install = "dgii_encf.dgii_encf.inbound_api.ensure_inbound_service_user"
-after_migrate = "dgii_encf.dgii_encf.inbound_api.ensure_inbound_service_user"
+after_install = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
+after_migrate = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
 jinja = {
-    "methods": ["dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html"],
+    "methods": [
+        "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
+        "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
+    ],
 }
+
+app_include_js = "/assets/dgii_encf/js/ecf_type_labels.js"
 
 doctype_js = {
     "ECF Document": "public/js/ecf_document.js",
@@ -35,6 +40,7 @@ doctype_js = {
 
 doctype_list_js = {
     "ECF Document": "public/js/ecf_document_list.js",
+    "ECF Settings": "public/js/ecf_settings_list.js",
 }
 
 doc_events = {
@@ -46,6 +52,7 @@ doc_events = {
         "validate": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.validate_purchase_invoice_ecf",
         "before_submit": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.validate_purchase_invoice_ecf_before_submit",
         "on_update": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.link_received_purchase_invoice",
+        "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.unlink_received_purchase_invoice",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_purchase_invoice",
     },
     "ECF Minor Expense": {
@@ -66,6 +73,8 @@ fixtures = [
                     "Purchase Invoice-dgii_ecf_type",
                     "Purchase Invoice-dgii_encf",
                     "Purchase Invoice-dgii_received_document",
+                    "Purchase Invoice-dgii_received_ecf_total",
+                    "Purchase Invoice-dgii_received_ecf_itbis",
                     "Purchase Invoice-dgii_supplier_created_from_ecf",
                     "Purchase Invoice-dgii_generate_ecf_type",
                     "Purchase Invoice-dgii_generated_encf",
@@ -82,6 +91,6 @@ fixtures = [
     },
     {
         "dt": "Print Format",
-        "filters": [["name", "=", "DGII e-CF RI"]],
+        "filters": [["name", "in", ["DGII e-CF RI", "DGII e-CF recibido RI"]]],
     },
 ]
