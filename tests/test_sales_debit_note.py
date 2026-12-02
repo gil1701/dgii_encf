@@ -87,7 +87,7 @@ class DebitNoteDraftTests(unittest.TestCase):
             "advances": [{"reference_name": "PAY-0001", "allocated_amount": 100}],
         }
 
-        prepare_debit_note_document(debit_note, "SINV-0001")
+        prepare_debit_note_document(debit_note, "SINV-0001", "ECF-DOC-0001")
 
         self.assertEqual(debit_note["name"], None)
         self.assertEqual(debit_note["docstatus"], 0)
@@ -97,6 +97,9 @@ class DebitNoteDraftTests(unittest.TestCase):
         self.assertEqual(debit_note["return_against"], "SINV-0001")
         self.assertEqual(debit_note["dgii_ecf_type"], "33")
         self.assertEqual(debit_note["dgii_encf"], None)
+        self.assertEqual(debit_note["dgii_modified_ecf_document"], "ECF-DOC-0001")
+        self.assertEqual(debit_note["dgii_modification_code"], "3 - Corrige los montos del NCF modificado")
+        self.assertIsNone(debit_note["dgii_modification_reason"])
         self.assertEqual(debit_note["update_stock"], 0)
         self.assertEqual(debit_note["update_billed_amount_in_sales_order"], 0)
         self.assertEqual(debit_note["update_billed_amount_in_delivery_note"], 0)

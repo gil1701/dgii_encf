@@ -1,6 +1,10 @@
 import unittest
 
-from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import run_validate_sign_send
+from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import (
+    poll_dgii_status_until_terminal,
+    process_pending_status_checks,
+    run_validate_sign_send,
+)
 
 
 class ECFValidationWorkflowTests(unittest.TestCase):
@@ -51,6 +55,112 @@ class ECFValidationWorkflowTests(unittest.TestCase):
             )
 
         self.assertEqual(actions, ["sign"])
+
+    def test_queries_dgii_after_a_submission_with_track_id(self):
+        actions = []
+
+        result = run_validate_sign_send(
+            has_generated_xml=True,
+            has_signed_xml=True,
+            generate_xml=lambda: actions.append("generate"),
+            sign_xml=lambda: actions.append("sign"),
+            persist=lambda: actions.append("persist"),
+            send=lambda: actions.append("send") or {"status": "Enviado", "track_id": "track-1"},
+            query_status=lambda: actions.append("query") or {"status": "Aceptado"},
+        )
+
+        self.assertEqual(actions, ["persist", "send", "query"])
+        self.assertEqual(result["status"], "Aceptado")
+        self.assertEqual(result["track_id"], "track-1")
+
+    def test_does_not_query_synchronous_rfce_or_failed_submission(self):
+        for send_result in (
+            {"status": "Aceptado"},
+            {"status": "Fallo de red"},
+            {"status": "Envío incierto"},
+        ):
+            with self.subTest(status=send_result["status"]):
+                actions = []
+                result = run_validate_sign_send(
+                    has_generated_xml=True,
+                    has_signed_xml=True,
+                    generate_xml=lambda: None,
+                    sign_xml=lambda: None,
+                    persist=lambda: None,
+                    send=lambda: send_result,
+                    query_status=lambda: actions.append("query"),
+                )
+                self.assertEqual(actions, [])
+                self.assertEqual(result, send_result)
+
+    def test_polls_track_id_until_dgii_accepts_and_preserves_submission_details(self):
+        statuses = iter(
+            [
+                {"status": "En proceso"},
+                {"status": "No encontrado"},
+                {"status": "Aceptado"},
+            ]
+        )
+        waits = []
+
+        result = poll_dgii_status_until_terminal(
+            {"status": "En proceso", "track_id": "track-1", "message": "Recibido"},
+            query_status=lambda: next(statuses),
+            wait=waits.append,
+            attempts=4,
+            interval=5,
+        )
+
+        self.assertEqual(result["status"], "Aceptado")
+        self.assertEqual(result["track_id"], "track-1")
+        self.assertEqual(result["submission_message"], "Recibido")
+        self.assertEqual(waits, [5, 5, 5])
+
+    def test_does_not_poll_without_track_id_or_after_terminal_status(self):
+        for result in ({"status": "Enviado"}, {"status": "Aceptado", "track_id": "track-1"}):
+            with self.subTest(result=result):
+                queries = []
+                waits = []
+                self.assertEqual(
+                    poll_dgii_status_until_terminal(
+                        result,
+                        query_status=lambda: queries.append("query"),
+                        wait=waits.append,
+                    ),
+                    result,
+                )
+                self.assertEqual(queries, [])
+                self.assertEqual(waits, [])
+
+    def test_pending_status_batch_keeps_processing_after_a_query_error(self):
+        actions = []
+
+        def query_status(name):
+            actions.append(("query", name))
+            if name == "broken":
+                raise RuntimeError("DGII temporalmente no disponible")
+
+        result = process_pending_status_checks(
+            ["accepted", "broken", "pending"],
+            query_status=query_status,
+            commit=lambda: actions.append(("commit",)),
+            rollback=lambda: actions.append(("rollback",)),
+            log_error=lambda name, error: actions.append(("error", name, str(error))),
+        )
+
+        self.assertEqual(result, {"checked": 2, "failed": 1})
+        self.assertEqual(
+            actions,
+            [
+                ("query", "accepted"),
+                ("commit",),
+                ("query", "broken"),
+                ("rollback",),
+                ("error", "broken", "DGII temporalmente no disponible"),
+                ("query", "pending"),
+                ("commit",),
+            ],
+        )
 
 
 if __name__ == "__main__":

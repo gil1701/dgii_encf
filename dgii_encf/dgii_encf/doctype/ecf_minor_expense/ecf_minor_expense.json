@@ -9,6 +9,9 @@
   "company",
   "posting_date",
   "currency",
+  "accounting_section",
+  "payment_account",
+  "journal_entry",
   "section_break_details",
   "description",
   "items",
@@ -39,6 +42,24 @@
    "options": "Currency",
    "reqd": 1,
    "default": "DOP"
+  },
+  {
+   "fieldname": "accounting_section",
+   "fieldtype": "Section Break",
+   "label": "Registro contable"
+  },
+  {
+   "fieldname": "payment_account",
+   "fieldtype": "Link",
+   "label": "Cuenta de contrapartida",
+   "options": "Account"
+  },
+  {
+   "fieldname": "journal_entry",
+   "fieldtype": "Link",
+   "label": "Asiento contable",
+   "options": "Journal Entry",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_details",
@@ -87,7 +108,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-26 00:00:00.000000",
+ "modified": "2026-12-02 09:35:00.000000",
  "modified_by": "Administrator",
  "module": "dgii_encf",
  "name": "ECF Minor Expense",

@@ -35,6 +35,29 @@ def validate_sales_invoice_ecf_type(ecf_type, is_return, is_debit_note) -> str |
     return normalized_type
 
 
+def validate_sales_invoice_note_fields(ecf_type, modification_code, modification_reason):
+    """Validate the reference details entered on a Sales Invoice e-CF note."""
+    normalized_type = str(ecf_type or "").strip()
+    if normalized_type not in {"33", "34"}:
+        return None
+
+    code = str(modification_code or "").partition(" - ")[0].strip()
+    if not code:
+        raise ValueError("La nota e-CF requiere un código de modificación.")
+    if normalized_type == "33" and code != "3":
+        raise ValueError("La Nota de Débito e-CF 33 solo admite el código de modificación 3.")
+    if normalized_type == "34" and code not in {"1", "2", "3"}:
+        raise ValueError("La Nota de Crédito e-CF 34 requiere un código de modificación 1, 2 o 3.")
+
+    reason = str(modification_reason or "").strip()
+    if not reason:
+        raise ValueError("La nota e-CF requiere el detalle de la razón de modificación.")
+    if len(reason) > 90:
+        raise ValueError("La razón de modificación de la nota e-CF no puede exceder 90 caracteres.")
+
+    return code, reason
+
+
 def calculate_invoice_balance_after_notes(reference_total, notes):
     """Return original total minus credit notes plus debit notes, for internal guidance."""
     balance = abs(_money(reference_total, "Total del e-CF modificado"))

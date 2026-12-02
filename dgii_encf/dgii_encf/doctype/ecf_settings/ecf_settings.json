@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "company",
+  "electronic_invoicing_enabled",
   "environment",
   "allow_production",
   "issuer_address",
@@ -34,6 +35,14 @@
   "certificate_password"
  ],
  "fields": [
+  {
+   "default": "1",
+   "description": "Pausarla permite usar el flujo normal de ERPNext sin crear nuevos e-CF. Los comprobantes y las secuencias existentes se conservan.",
+   "fieldname": "electronic_invoicing_enabled",
+   "fieldtype": "Check",
+   "label": "Facturación electrónica activa",
+   "read_only": 1
+  },
   {
    "fieldname": "company",
    "fieldtype": "Link",

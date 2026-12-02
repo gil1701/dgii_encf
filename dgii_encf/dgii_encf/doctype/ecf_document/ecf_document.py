@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from decimal import Decimal
 
 import frappe
@@ -38,11 +39,34 @@ from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     validate_credit_note_total,
     validate_credit_note_xml_indicator,
 )
-from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import run_validate_sign_send
+from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import (
+    poll_dgii_status_until_terminal,
+    process_pending_status_checks,
+    run_validate_sign_send,
+)
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+    BULK_ECF_ACTIONS,
+    is_bulk_candidate,
+    is_definite_connection_failure,
+    is_submission_allowed,
+)
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
+    ensure_electronic_invoicing_enabled,
+    is_electronic_invoicing_enabled,
+    lock_electronic_invoicing_enabled,
+)
 
 
 class ECFDocument(Document):
     def validate(self):
+        if self.is_new():
+            ensure_electronic_invoicing_enabled(self.company)
+
+        if not self.is_new():
+            previous = self.get_doc_before_save()
+            if previous and self.dgii_status != previous.dgii_status:
+                self.dgii_status = previous.dgii_status
+
         try:
             self.encf = validate_encf(self.encf, self.ecf_type)
         except ValueError as error:
@@ -116,11 +140,18 @@ class ECFDocument(Document):
         _validate_credit_note_xml(self, xml_content)
         self.xml_validation_status = "Firmado y válido (XSD 1.0)"
 
+    def on_trash(self):
+        frappe.throw(
+            _("Los comprobantes e-CF emitidos se conservan como registro fiscal y no se pueden eliminar."),
+            frappe.ValidationError,
+        )
+
 
 @frappe.whitelist()
 def generate_ecf_xml(name):
     document = _get_document(name)
     document.check_permission("write")
+    ensure_electronic_invoicing_enabled(document.company)
     if document.generated_xml:
         return {"file_url": document.generated_xml, "message": "El XML ya está generado."}
     if document.signed_xml or document.dgii_status != "No enviado":
@@ -153,6 +184,11 @@ def generate_ecf_xml(name):
 def sign_ecf_xml(name):
     document = _get_document(name)
     document.check_permission("write")
+    ensure_electronic_invoicing_enabled(document.company)
+    frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (name,))
+    document.reload()
+    if not is_submission_allowed(document.dgii_status):
+        frappe.throw(_("No se puede firmar un comprobante que ya fue enviado o tiene un resultado incierto."))
     if not document.generated_xml:
         frappe.throw(_("Genera primero el XML del e-CF."))
     if document.signed_xml:
@@ -213,18 +249,16 @@ def sign_ecf_xml(name):
 def send_ecf_to_dgii(name):
     document = _get_document(name)
     document.check_permission("write")
+    ensure_electronic_invoicing_enabled(document.company)
     if not document.signed_xml:
         frappe.throw(_("Firma el e-CF antes de enviarlo."))
-    if document.dgii_status in {
-        "Enviado",
-        "En proceso",
-        "Aceptado",
-        "Aceptado condicional",
-        "Rechazado",
-        "Envío incierto",
-        "No encontrado",
-    }:
-        frappe.throw(_("Este documento ya se envió o su resultado es incierto. No se reenviará automáticamente."))
+    if not is_submission_allowed(document.dgii_status):
+        frappe.throw(_("Este comprobante ya se intentó enviar y no puede volver a transmitirse."))
+
+    source_doctype, source_name = _source_reference(document)
+    source = frappe.get_doc(source_doctype, source_name)
+    if source.docstatus != 1:
+        frappe.throw(_("El documento fuente debe estar enviado para transmitir su e-CF."))
 
     settings = _get_settings(document.company)
     try:
@@ -236,6 +270,13 @@ def send_ecf_to_dgii(name):
         frappe.throw(_("Configura en ECF Settings la URL oficial del servicio de recepción RFCE para este ambiente."))
     if document.ecf_type == "32" and document.currency != "DOP":
         frappe.throw(_("No se envía e-CF 32 en moneda extranjera sin una conversión fiscal aprobada a DOP."))
+    submission_url = settings.receive_rfce_url if is_rfce else settings.receive_ecf_url
+    if not submission_url:
+        frappe.throw(_("Configura la URL de recepción DGII correspondiente en ECF Settings."))
+
+    filename = f"{_issuer_rnc(document.company)}{document.encf}.xml"
+    if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", filename, re.IGNORECASE):
+        frappe.throw(_("El RNC y el e-NCF no permiten formar el nombre de archivo requerido por DGII."))
 
     try:
         p12_content, password = _certificate_material(settings)
@@ -276,28 +317,52 @@ def send_ecf_to_dgii(name):
             xml_content = signed_ecf_content
         if not document.dgii_environment:
             document.db_set("dgii_environment", settings.environment, update_modified=False)
-        result = client.submit_xml(
-            xml_content,
-            f"{_issuer_rnc(document.company)}{document.encf}.xml",
-            rfce=is_rfce,
-        )
-    except SubmissionUncertainError as error:
-        document.db_set("dgii_status", "Envío incierto", update_modified=False)
-        response = error.response_data or {"error": str(error)}
-        _save_dgii_response(document, response)
-        return {"status": "Envío incierto", "message": "No reenvíes: consulta primero el estado del comprobante en DGII."}
-    except DGIIAPIError as error:
-        document.db_set("dgii_status", "Error de transmisión", update_modified=False)
-        _save_dgii_response(document, error.response_data or {"error": str(error)})
-        return {"status": "Error de transmisión", "message": str(error)}
+        token = client.ensure_authenticated()
     except requests.exceptions.RequestException as error:
-        document.db_set("dgii_status", "Envío incierto", update_modified=False)
-        _save_dgii_response(document, {"error": f"{error}. No se reenvió; verifica el e-NCF antes de cualquier reintento."})
-        return {"status": "Envío incierto", "message": "No reenvíes: consulta primero el estado del comprobante en DGII."}
+        return _record_submission_outcome(
+            document,
+            "Fallo de red",
+            error,
+            "No se pudo conectar durante la autenticación; el e-CF no se transmitió y puede reintentarse.",
+        )
+    except DGIIAPIError as error:
+        return _record_submission_outcome(document, "Error de transmisión", error, str(error))
     except ValueError as error:
-        document.db_set("dgii_status", "Error de transmisión", update_modified=False)
-        _save_dgii_response(document, {"error": str(error)})
-        return {"status": "Error de transmisión", "message": str(error)}
+        return _record_submission_outcome(document, "Error de transmisión", error, str(error))
+
+    _claim_ecf_submission(document)
+    try:
+        result = client.submit_xml(xml_content, filename, rfce=is_rfce, token=token)
+    except SubmissionUncertainError as error:
+        return _record_submission_outcome(
+            document,
+            "Envío incierto",
+            error,
+            "El resultado es incierto. No reenvíes; consulta primero el estado del comprobante en DGII.",
+        )
+    except DGIIAPIError as error:
+        return _record_submission_outcome(document, "Error de transmisión", error, str(error))
+    except requests.exceptions.RequestException as error:
+        if is_definite_connection_failure(error):
+            return _record_submission_outcome(
+                document,
+                "Fallo de red",
+                error,
+                "No se pudo establecer conexión con DGII; la solicitud no fue transmitida y puede reintentarse.",
+            )
+        return _record_submission_outcome(
+            document,
+            "Envío incierto",
+            error,
+            "La conexión se interrumpió después de iniciar el envío. No reenvíes; consulta primero el estado en DGII.",
+        )
+    except ValueError as error:
+        return _record_submission_outcome(
+            document,
+            "Envío incierto",
+            error,
+            "No se pudo interpretar la respuesta tras iniciar el envío. No reenvíes; consulta primero el estado en DGII.",
+        )
 
     track_id = _value_case_insensitive(result, "trackId")
     sequence_usage = _sequence_usage_status(_value_case_insensitive(result, "secuenciaUtilizada"))
@@ -328,8 +393,9 @@ def validate_sign_and_send_ecf(name):
     """Generate if needed, validate/sign, persist, then submit once to configured DGII endpoint."""
     document = _get_document(name)
     document.check_permission("write")
-    if document.dgii_status not in {"No enviado", "Error de transmisión"}:
-        frappe.throw(_("Este comprobante ya fue enviado o su resultado es incierto; no se volverá a transmitir."))
+    ensure_electronic_invoicing_enabled(document.company)
+    if not is_submission_allowed(document.dgii_status):
+        frappe.throw(_("Este comprobante ya fue enviado o su resultado no permite volver a transmitirlo."))
 
     return run_validate_sign_send(
         has_generated_xml=bool(document.generated_xml),
@@ -338,28 +404,197 @@ def validate_sign_and_send_ecf(name):
         sign_xml=lambda: sign_ecf_xml(name),
         persist=lambda: frappe.db.commit(),
         send=lambda: send_ecf_to_dgii(name),
+        query_status=lambda: query_dgii_status(name),
     )
 
 
-@frappe.whitelist()
-def validate_sign_send_sales_invoice(name):
-    invoice = frappe.get_doc("Sales Invoice", name)
-    invoice.check_permission("read")
-    if invoice.docstatus != 1:
-        frappe.throw(_("Primero envía la factura de venta para generar su e-CF."))
-    if not invoice.get("dgii_encf"):
-        frappe.throw(_("La factura no tiene un e-NCF DGII asignado."))
+def process_sales_invoice_ecf_submission(name):
+    """Send a submitted Sales Invoice e-CF from a trusted background job."""
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        document = frappe.get_doc("ECF Document", name)
+        if not is_electronic_invoicing_enabled(document.company):
+            return {"status": "Pausado", "message": "La facturación electrónica está pausada para esta empresa."}
+        if not document.sales_invoice:
+            frappe.throw(_("El proceso automático solo admite e-CF de facturas de venta."))
+        if not is_submission_allowed(document.dgii_status):
+            return {"status": document.dgii_status, "message": "El comprobante no está habilitado para envío."}
+        result = validate_sign_and_send_ecf(name)
+        return poll_dgii_status_until_terminal(
+            result,
+            query_status=lambda: query_dgii_status(name),
+            wait=time.sleep,
+        )
+    finally:
+        frappe.set_user(original_user)
 
-    ecf_document_name = frappe.db.get_value("ECF Document", {"sales_invoice": name}, "name")
-    if not ecf_document_name:
-        frappe.throw(_("No se encontró el ECF Document asociado a esta factura."))
-    return validate_sign_and_send_ecf(ecf_document_name)
+
+def poll_pending_sales_invoice_ecf_statuses():
+    """Keep checking submitted sales e-CFs until DGII returns a terminal result."""
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        pending_documents = frappe.get_all(
+            "ECF Document",
+            filters={
+                "sales_invoice": ["is", "set"],
+                "track_id": ["is", "set"],
+                "dgii_environment": ["is", "set"],
+                "dgii_status": ["in", ["Enviado", "En proceso", "No encontrado"]],
+            },
+            fields=["name", "company"],
+            order_by="modified asc",
+        )
+        return process_pending_status_checks(
+            [
+                document.name
+                for document in pending_documents
+                if is_electronic_invoicing_enabled(document.company)
+            ],
+            query_status=query_dgii_status,
+            commit=frappe.db.commit,
+            rollback=frappe.db.rollback,
+            log_error=lambda name, error: frappe.log_error(
+                title="Error consultando estado e-CF de venta",
+                message=f"Documento {name}: {error}",
+            ),
+        )
+    finally:
+        frappe.set_user(original_user)
+
+
+@frappe.whitelist()
+def enqueue_bulk_ecf_action(action):
+    if not frappe.has_permission("ECF Document", "write"):
+        frappe.throw(_("No tienes permiso para procesar comprobantes e-CF."), frappe.PermissionError)
+    if action not in BULK_ECF_ACTIONS:
+        frappe.throw(_("La acción masiva solicitada no es válida."), frappe.ValidationError)
+
+    names = _bulk_ecf_candidate_names(action)
+    writable_names = []
+    for name in names:
+        document = _get_document(name)
+        try:
+            document.check_permission("write")
+        except frappe.PermissionError:
+            continue
+        if not is_electronic_invoicing_enabled(document.company):
+            continue
+        writable_names.append(name)
+
+    if not writable_names:
+        return {"queued": False, "count": 0, "message": "No hay comprobantes elegibles para esta acción."}
+
+    job = frappe.enqueue(
+        "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_bulk_ecf_action",
+        queue="long",
+        timeout=3600,
+        action=action,
+        names=writable_names,
+        requested_by=frappe.session.user,
+    )
+    return {"queued": True, "count": len(writable_names), "job_name": getattr(job, "id", None)}
+
+
+def process_bulk_ecf_action(action, names, requested_by):
+    if action not in BULK_ECF_ACTIONS:
+        raise ValueError("La acción masiva solicitada no es válida.")
+    frappe.set_user(requested_by)
+    completed = 0
+    failed = 0
+    skipped = 0
+
+    for name in names:
+        try:
+            document = _get_document(name)
+            document.check_permission("write")
+            if not is_electronic_invoicing_enabled(document.company):
+                skipped += 1
+                continue
+            if not is_bulk_candidate(
+                action,
+                bool(document.generated_xml),
+                bool(document.signed_xml),
+                document.dgii_status,
+            ):
+                skipped += 1
+                continue
+
+            if action == "sign_and_send":
+                result = validate_sign_and_send_ecf(name)
+            elif action == "send_signed":
+                result = send_ecf_to_dgii(name)
+            else:
+                result = sign_ecf_xml(name)
+
+            if result.get("status") in {"Fallo de red", "Error de transmisión", "Envío incierto"}:
+                failed += 1
+            else:
+                completed += 1
+            frappe.db.commit()
+        except Exception as error:
+            frappe.db.rollback()
+            failed += 1
+            frappe.log_error(
+                title="Error de proceso masivo e-CF",
+                message=f"Documento {name}: {error}",
+            )
+
+    summary = {"action": action, "completed": completed, "failed": failed, "skipped": skipped}
+    frappe.publish_realtime("dgii_ecf_bulk_completed", summary, user=requested_by)
+    return summary
+
+
+def _bulk_ecf_candidate_names(action):
+    unsigned = action in {"sign_and_send", "sign_only"}
+    signed_condition = "IFNULL(signed_xml, '') = ''" if unsigned else "IFNULL(signed_xml, '') != ''"
+    rows = frappe.db.sql(
+        f"""
+        SELECT name, generated_xml, signed_xml, dgii_status
+        FROM `tabECF Document`
+        WHERE IFNULL(generated_xml, '') != ''
+            AND {signed_condition}
+            AND dgii_status IN ('No enviado', 'Fallo de red')
+        ORDER BY creation, name
+        """,
+        as_dict=True,
+    )
+    return [
+        row.name
+        for row in rows
+        if is_bulk_candidate(action, bool(row.generated_xml), bool(row.signed_xml), row.dgii_status)
+    ]
+
+
+def _claim_ecf_submission(document):
+    if not lock_electronic_invoicing_enabled(document.company):
+        frappe.throw(
+            _("La facturación electrónica se pausó antes de transmitir el e-CF. No se envió a DGII."),
+            frappe.ValidationError,
+        )
+    frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (document.name,))
+    current_status = frappe.db.get_value("ECF Document", document.name, "dgii_status")
+    if not is_submission_allowed(current_status):
+        frappe.db.rollback()
+        frappe.throw(_("Este comprobante ya se intentó enviar y no puede volver a transmitirse."))
+    frappe.db.set_value("ECF Document", document.name, "dgii_status", "Envío en curso", update_modified=False)
+    frappe.db.commit()
+    document.dgii_status = "Envío en curso"
+
+
+def _record_submission_outcome(document, status, error, message):
+    document.db_set("dgii_status", status, update_modified=False)
+    response = getattr(error, "response_data", None) or {"error": str(error)}
+    _save_dgii_response(document, response)
+    return {"status": status, "message": message}
 
 
 @frappe.whitelist()
 def query_dgii_status(name):
     document = _get_document(name)
     document.check_permission("write")
+    ensure_electronic_invoicing_enabled(document.company)
     settings = _get_settings(document.company)
     try:
         validate_dgii_environment_snapshot(document.dgii_environment, settings.environment)
@@ -562,6 +797,34 @@ def _issuer_mapping(company_name, settings):
     return company, issuer_address
 
 
+def _tax_rows_mapping(invoice):
+    return [
+        {
+            "source_row_name": row.name,
+            "account_head": row.get("account_head"),
+            "description": row.get("description"),
+            "rate": row.get("rate"),
+            "dgii_additional_tax_code": row.get("dgii_additional_tax_code"),
+            "tax_amount": row.get("tax_amount"),
+            "tax_amount_after_discount_amount": row.get("tax_amount_after_discount_amount"),
+            "included_in_print_rate": row.get("included_in_print_rate"),
+            "is_tax_withholding_account": row.get("is_tax_withholding_account"),
+        }
+        for row in (invoice.get("taxes") or [])
+    ]
+
+
+def _item_wise_tax_details_mapping(invoice):
+    return [
+        {
+            "item_row": row.get("item_row"),
+            "tax_row": row.get("tax_row"),
+            "amount": row.get("amount"),
+        }
+        for row in (invoice.get("item_wise_tax_details") or [])
+    ]
+
+
 def _sales_invoice_mapping(invoice, document, settings):
     if document.ecf_type == "33" and not invoice.get("is_debit_note"):
         frappe.throw(_("Para generar un e-CF 33, la Sales Invoice debe estar marcada como nota de débito."))
@@ -586,6 +849,13 @@ def _sales_invoice_mapping(invoice, document, settings):
                 "net_amount": row.net_amount,
                 "discount_amount": row.discount_amount,
                 "distributed_discount_amount": row.distributed_discount_amount,
+                "source_row_name": row.name,
+                "dgii_reference_quantity": row.get("dgii_reference_quantity"),
+                "dgii_reference_unit": row.get("dgii_reference_unit"),
+                "dgii_subquantity": row.get("dgii_subquantity"),
+                "dgii_subquantity_unit": row.get("dgii_subquantity_unit"),
+                "dgii_alcohol_degrees": row.get("dgii_alcohol_degrees"),
+                "dgii_reference_unit_price": row.get("dgii_reference_unit_price"),
                 "dgii_tax_indicator": item.dgii_tax_indicator,
                 "is_stock_item": item.is_stock_item,
             }
@@ -662,6 +932,8 @@ def _sales_invoice_mapping(invoice, document, settings):
         "currency": invoice.currency,
         "grand_total": abs(invoice.grand_total) if is_credit_note else invoice.grand_total,
         "total_taxes_and_charges": abs(invoice.total_taxes_and_charges) if is_credit_note else invoice.total_taxes_and_charges,
+        "taxes": _tax_rows_mapping(invoice),
+        "item_wise_tax_details": _item_wise_tax_details_mapping(invoice),
         "outstanding_amount": abs(invoice.outstanding_amount) if is_credit_note else invoice.outstanding_amount,
         "payments": payment_rows,
         "items": items,
@@ -689,6 +961,13 @@ def _purchase_invoice_mapping(invoice, document, settings):
                 "net_amount": row.net_amount,
                 "discount_amount": row.discount_amount,
                 "distributed_discount_amount": row.distributed_discount_amount,
+                "source_row_name": row.name,
+                "dgii_reference_quantity": row.get("dgii_reference_quantity"),
+                "dgii_reference_unit": row.get("dgii_reference_unit"),
+                "dgii_subquantity": row.get("dgii_subquantity"),
+                "dgii_subquantity_unit": row.get("dgii_subquantity_unit"),
+                "dgii_alcohol_degrees": row.get("dgii_alcohol_degrees"),
+                "dgii_reference_unit_price": row.get("dgii_reference_unit_price"),
                 "dgii_tax_indicator": item.dgii_tax_indicator,
                 "is_stock_item": item.is_stock_item,
                 "withholding_indicator": row.get("dgii_withholding_indicator"),
@@ -718,6 +997,8 @@ def _purchase_invoice_mapping(invoice, document, settings):
         "currency": invoice.currency,
         "grand_total": invoice.grand_total,
         "total_taxes_and_charges": invoice.total_taxes_and_charges,
+        "taxes": _tax_rows_mapping(invoice),
+        "item_wise_tax_details": _item_wise_tax_details_mapping(invoice),
         "outstanding_amount": invoice.outstanding_amount,
         "items": items,
     }
@@ -756,6 +1037,7 @@ def _minor_expense_mapping(expense, document, settings):
         "currency": expense.currency,
         "grand_total": expense.grand_total,
         "total_taxes_and_charges": 0,
+        "taxes": [],
         "outstanding_amount": expense.grand_total,
         "items": items,
     }

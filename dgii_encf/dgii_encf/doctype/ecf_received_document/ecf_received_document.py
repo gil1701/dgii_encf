@@ -42,6 +42,7 @@ from dgii_encf.dgii_encf.inbound_services import (
     parse_trusted_sender_certificates,
     validate_certificate_dates,
 )
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import ensure_electronic_invoicing_enabled
 
 
 class ECFReceivedDocument(Document):
@@ -442,6 +443,7 @@ def _validate_received_ecf_for_approval(document):
 def _get_writable_received_document(name):
     document = frappe.get_doc("ECF Received Document", name)
     document.check_permission("write")
+    ensure_electronic_invoicing_enabled(document.company)
     return document
 
 

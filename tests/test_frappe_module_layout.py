@@ -351,6 +351,62 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "".join(purchase_controller.split()),
         )
 
+    def test_electronic_invoicing_toggle_keeps_erpnext_flow_and_preserves_issued_history(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        settings = json.loads(
+            (module_package / "doctype" / "ecf_settings" / "ecf_settings.json").read_text(encoding="utf-8")
+        )
+        settings_fields = {field["fieldname"]: field for field in settings["fields"]}
+        toggle_field = settings_fields["electronic_invoicing_enabled"]
+        self.assertEqual(toggle_field["fieldtype"], "Check")
+        self.assertEqual(toggle_field["default"], "1")
+        self.assertEqual(toggle_field["read_only"], 1)
+
+        settings_controller = (
+            module_package / "doctype" / "ecf_settings" / "ecf_settings.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def set_electronic_invoicing_status(settings_name, enabled):", settings_controller)
+        self.assertIn('"dgii_status": "Envío en curso"', settings_controller)
+        settings_script = (app_package / "public" / "js" / "ecf_settings.js").read_text(encoding="utf-8")
+        self.assertIn("Pausar facturación electrónica", settings_script)
+        self.assertIn("Activar facturación electrónica", settings_script)
+        self.assertIn("set_electronic_invoicing_status", settings_script)
+
+        hooks_tree = ast.parse((app_package / "hooks.py").read_text(encoding="utf-8"))
+        doc_events = next(
+            ast.literal_eval(node.value)
+            for node in hooks_tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "doc_events" for target in node.targets)
+        )
+        self.assertEqual(
+            doc_events["Sales Invoice"]["on_trash"],
+            "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
+        )
+        self.assertEqual(
+            doc_events["Purchase Invoice"]["on_trash"],
+            "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
+        )
+        source_deletion = (
+            module_package / "doctype" / "ecf_document" / "source_deletion.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('if doc.doctype in {"Sales Invoice", "Purchase Invoice"}:', source_deletion)
+        self.assertIn("Las facturas de venta y compra se conservan y no se pueden eliminar", source_deletion)
+        ecf_document_controller = (
+            module_package / "doctype" / "ecf_document" / "ecf_document.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def on_trash(self):", ecf_document_controller)
+        self.assertIn("lock_electronic_invoicing_enabled(document.company)", ecf_document_controller)
+
+        sequence_controller = (
+            module_package / "doctype" / "ecf_sequence" / "ecf_sequence.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def on_trash(self):", sequence_controller)
+        self.assertIn("lock_electronic_invoicing_enabled(source.company)", (
+            module_package / "doctype" / "ecf_sequence" / "generation.py"
+        ).read_text(encoding="utf-8"))
+
     def test_received_ecf_exposes_commercial_approval_workflow(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         doctype_path = app_package / "dgii_encf" / "doctype" / "ecf_received_document" / "ecf_received_document.json"
@@ -550,6 +606,178 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('document.db_set("dgii_status", "Envío incierto"', controller)
         self.assertIn("is_rfce_without_track", form_script)
         self.assertIn("No encontrado", fields["dgii_status"]["options"])
+
+    def test_outbound_ecf_submission_is_guarded_and_has_three_bulk_actions(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        controller = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
+            encoding="utf-8"
+        )
+        ast.parse(controller)
+        invoice_script = (app_package / "public/js/sales_invoice.js").read_text(encoding="utf-8")
+        list_script = (app_package / "public/js/ecf_document_list.js").read_text(encoding="utf-8")
+        doctype = json.loads(
+            (module_package / "doctype" / "ecf_document" / "ecf_document.json").read_text(encoding="utf-8")
+        )
+        fields = {field["fieldname"]: field for field in doctype["fields"]}
+
+        self.assertNotIn("Validar e-CF, firmar y enviar", invoice_script)
+        self.assertNotIn("validate_sign_send_sales_invoice", controller)
+        self.assertIn("_claim_ecf_submission", controller)
+        self.assertIn("self.dgii_status = previous.dgii_status", controller)
+        self.assertIn("is_definite_connection_failure", controller)
+        self.assertIn("enqueue_bulk_ecf_action", controller)
+        self.assertIn("frappe.enqueue", controller)
+        self.assertIn("Fallo de red", fields["dgii_status"]["options"])
+        self.assertIn("Envío en curso", fields["dgii_status"]["options"])
+        for action in ("sign_and_send", "send_signed", "sign_only"):
+            with self.subTest(action=action):
+                self.assertIn(action, list_script)
+
+    def test_sales_invoice_submission_signs_and_queues_ecf_and_offers_print_and_network_retry(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        generation = (module_package / "doctype" / "ecf_sequence" / "generation.py").read_text(
+            encoding="utf-8"
+        )
+        invoice_ecf = (module_package / "doctype" / "ecf_document" / "sales_invoice.py").read_text(
+            encoding="utf-8"
+        )
+        controller = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
+            encoding="utf-8"
+        )
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+        invoice_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(encoding="utf-8")
+        print_formats = json.loads(
+            (module_package / "fixtures" / "print_format.json").read_text(encoding="utf-8")
+        )
+        ecf_print_format = next(item for item in print_formats if item["name"] == "DGII e-CF RI")
+
+        self.assertIn('"on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice"', hooks)
+        self.assertIn('"before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption"', hooks)
+        self.assertIn("apply_sales_invoice_ecf_44_exemption", generation)
+        self.assertIn("sign_ecf_xml(ecf_document_name)", generation)
+        self.assertIn("enqueue_after_commit=True", generation)
+        self.assertNotIn("\n            after_commit=True,", generation)
+        self.assertIn("process_sales_invoice_ecf_submission", generation)
+        self.assertIn("is_sales_invoice_auto_submission_ready", generation)
+        self.assertIn("_validate_sales_invoice_note(invoice, ecf_type)", generation)
+        self.assertIn('"modification_code": source.get("dgii_modification_code")', generation)
+        self.assertIn('"modification_reason": source.get("dgii_modification_reason")', generation)
+        self.assertIn('"modified_ecf_document": modified.name', generation)
+        self.assertIn('query_status=lambda: query_dgii_status(name)', controller)
+        self.assertIn("poll_dgii_status_until_terminal", controller)
+        self.assertIn("poll_pending_sales_invoice_ecf_statuses", controller)
+        self.assertIn("process_pending_status_checks", controller)
+        self.assertIn('"track_id": ["is", "set"]', controller)
+        self.assertIn('"*/1 * * * *"', hooks)
+        self.assertIn("poll_pending_sales_invoice_ecf_statuses", hooks)
+        self.assertIn("is_manual_invoice_retry_allowed(document.dgii_status)", invoice_ecf)
+        self.assertIn('document.dgii_status in {"Aceptado", "Aceptado condicional"}', invoice_ecf)
+        self.assertIn('document.pop("signed_xml", None)', invoice_ecf)
+        self.assertIn("enqueue_after_commit=True", invoice_ecf)
+        self.assertNotIn("\n        after_commit=True,", invoice_ecf)
+        self.assertIn("get_sales_invoice_ecf_print_html", invoice_script)
+        self.assertIn("retry_sales_invoice_ecf", invoice_script)
+        self.assertIn("pendingStatuses", invoice_script)
+        self.assertIn("Date.now() - startedAt < 1800000", invoice_script)
+        self.assertIn("setTimeout(pollStatus, 10000)", invoice_script)
+        self.assertIn("populate_modified_ecf_from_return_against", invoice_script)
+        self.assertIn("dgii_modification_code", invoice_script)
+        self.assertEqual(ecf_print_format["doc_type"], "ECF Document")
+        self.assertIn("ecf_print_html(doc.name)", ecf_print_format["html"])
+
+        custom_fields = json.loads(
+            (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+        fields_by_name = {field["name"]: field for field in custom_fields}
+        tax_code_options = [
+            option
+            for option in fields_by_name["Sales Taxes and Charges-dgii_additional_tax_code"]["options"].splitlines()
+            if option
+        ]
+        self.assertEqual(len(tax_code_options), 39)
+        self.assertEqual(
+            [option[:3] for option in tax_code_options],
+            [f"{code:03d}" for code in range(1, 40)],
+        )
+        self.assertTrue(all(" - " in option for option in tax_code_options))
+        self.assertTrue(tax_code_options[0].startswith("001 - Propina legal (10%)"))
+        self.assertTrue(tax_code_options[3].startswith("004 - ISC: servicios de telecomunicaciones (10%)"))
+        self.assertTrue(tax_code_options[5].startswith("006 - ISC específico: cerveza"))
+        self.assertTrue(tax_code_options[-1].startswith("039 - ISC ad valorem: demás cigarrillos"))
+        self.assertEqual(
+            fields_by_name["Purchase Taxes and Charges-dgii_additional_tax_code"]["options"],
+            fields_by_name["Sales Taxes and Charges-dgii_additional_tax_code"]["options"],
+        )
+        for fieldname in (
+            "dgii_modified_ecf_document",
+            "dgii_modification_code",
+            "dgii_modification_reason",
+        ):
+            with self.subTest(fieldname=fieldname):
+                self.assertIn(f"Sales Invoice-{fieldname}", fields_by_name)
+                self.assertIn(f"Sales Invoice-{fieldname}", hooks)
+                self.assertEqual(
+                    fields_by_name[f"Sales Invoice-{fieldname}"]["depends_on"],
+                    "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+                )
+
+        for fieldname in (
+            "Sales Taxes and Charges-dgii_additional_tax_code",
+            "Purchase Taxes and Charges-dgii_additional_tax_code",
+            "Sales Invoice Item-dgii_reference_quantity",
+            "Sales Invoice Item-dgii_reference_unit",
+            "Sales Invoice Item-dgii_subquantity",
+            "Sales Invoice Item-dgii_subquantity_unit",
+            "Sales Invoice Item-dgii_alcohol_degrees",
+            "Sales Invoice Item-dgii_reference_unit_price",
+            "Purchase Invoice Item-dgii_reference_quantity",
+            "Purchase Invoice Item-dgii_reference_unit",
+            "Purchase Invoice Item-dgii_subquantity",
+            "Purchase Invoice Item-dgii_subquantity_unit",
+            "Purchase Invoice Item-dgii_alcohol_degrees",
+            "Purchase Invoice Item-dgii_reference_unit_price",
+        ):
+            with self.subTest(fieldname=fieldname):
+                self.assertIn(fieldname, fields_by_name)
+                self.assertIn(fieldname, hooks)
+
+    def test_minor_expense_posts_and_cancels_linked_journal_entry(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+        accounting = (module_package / "doctype" / "ecf_minor_expense" / "accounting.py").read_text(
+            encoding="utf-8"
+        )
+        parent = json.loads(
+            (module_package / "doctype" / "ecf_minor_expense" / "ecf_minor_expense.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        item = json.loads(
+            (module_package / "doctype" / "ecf_minor_expense_item" / "ecf_minor_expense_item.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        form_script = (app_package / "public" / "js" / "ecf_minor_expense.js").read_text(
+            encoding="utf-8"
+        )
+        parent_fields = {field["fieldname"]: field for field in parent["fields"]}
+        item_fields = {field["fieldname"]: field for field in item["fields"]}
+
+        self.assertIn('"before_submit": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.validate_minor_expense_accounting"', hooks)
+        self.assertIn('"on_cancel": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.cancel_minor_expense_journal_entry"', hooks)
+        self.assertIn("post_minor_expense_journal_entry", hooks)
+        self.assertIn("generate_ecf_for_minor_expense", hooks)
+        self.assertLess(hooks.index("post_minor_expense_journal_entry"), hooks.index("generate_ecf_for_minor_expense"))
+        self.assertIn("journal_entry.submit()", accounting)
+        self.assertIn("journal_entry.cancel()", accounting)
+        self.assertIn("payment_account", parent_fields)
+        self.assertEqual(parent_fields["journal_entry"]["options"], "Journal Entry")
+        self.assertEqual(item_fields["expense_account"]["options"], "Account")
+        self.assertEqual(item_fields["cost_center"]["options"], "Cost Center")
+        self.assertIn("root_type: \"Expense\"", form_script)
 
 
 if __name__ == "__main__":

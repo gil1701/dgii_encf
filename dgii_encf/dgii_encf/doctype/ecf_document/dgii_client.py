@@ -62,12 +62,12 @@ class DGIIClient:
             self.on_authentication(result)
         return result
 
-    def submit_xml(self, xml_content, filename, rfce=False):
+    def submit_xml(self, xml_content, filename, rfce=False, token=None):
         endpoint_key = "receive_rfce_url" if rfce else "receive_ecf_url"
         endpoint = self._required_url(endpoint_key)
         if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
             raise ValueError("El nombre del XML debe seguir el formato RNC+e-NCF.xml de DGII.")
-        token = self._get_token()
+        token = token or self._get_token()
         response = requests.post(
             endpoint,
             files={"xml": (os.path.basename(filename), xml_content, "text/xml")},

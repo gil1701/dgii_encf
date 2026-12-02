@@ -9,6 +9,12 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
 
 
 class ECFSequence(Document):
+    def on_trash(self):
+        frappe.throw(
+            _("Las secuencias e-CF se conservan para evitar reutilizar números fiscales y no se pueden eliminar."),
+            frappe.ValidationError,
+        )
+
     def validate(self):
         try:
             self.ecf_type = validate_ecf_type(self.ecf_type)

@@ -246,6 +246,27 @@ def build_ecf_xml(invoice, settings):
         for indicator in ("1", "2", "3"):
             if totals[f"taxable_{indicator}"]:
                 _append(totals_element, f"TotalITBIS{indicator}", _format_money(totals[f"itbis_{indicator}"]))
+        if totals["additional_tax_total"]:
+            _append(totals_element, "MontoImpuestoAdicional", _format_money(totals["additional_tax_total"]))
+            additional_taxes_element = etree.SubElement(totals_element, "ImpuestosAdicionales")
+            for additional_tax in totals["additional_taxes"]:
+                tax_element = etree.SubElement(additional_taxes_element, "ImpuestoAdicional")
+                _append(tax_element, "TipoImpuesto", additional_tax["code"])
+                _append(tax_element, "TasaImpuestoAdicional", _format_rate(additional_tax["rate"]))
+                if additional_tax["specific"]:
+                    _append(
+                        tax_element,
+                        "MontoImpuestoSelectivoConsumoEspecifico",
+                        _format_money(additional_tax["specific"]),
+                    )
+                if additional_tax["advalorem"]:
+                    _append(
+                        tax_element,
+                        "MontoImpuestoSelectivoConsumoAdvalorem",
+                        _format_money(additional_tax["advalorem"]),
+                    )
+                if additional_tax["other"]:
+                    _append(tax_element, "OtrosImpuestosAdicionales", _format_money(additional_tax["other"]))
     _append(totals_element, "MontoTotal", _format_money(grand_total))
     if ecf_type in {"41", "47"}:
         has_withholding = totals["itbis_withheld"] or totals["isr_withheld"]
@@ -278,6 +299,7 @@ def build_ecf_xml(invoice, settings):
         if description:
             _append(item, "DescripcionItem", description[:1000])
         _append(item, "CantidadItem", _format_quantity(line["qty"]))
+        _append_additional_tax_item_fields(item, line)
         _append(item, "PrecioUnitarioItem", _format_unit_price(line["rate"]))
         if line["discount"]:
             _append(item, "DescuentoMonto", _format_money(line["discount"]))
@@ -286,6 +308,11 @@ def build_ecf_xml(invoice, settings):
                 sub_discount = etree.SubElement(discount_table, "SubDescuento")
                 _append(sub_discount, "TipoSubDescuento", "$")
                 _append(sub_discount, "MontoSubDescuento", _format_money(discount_amount))
+        if line["additional_tax_codes"]:
+            tax_table = etree.SubElement(item, "TablaImpuestoAdicional")
+            for code in line["additional_tax_codes"]:
+                additional_tax = etree.SubElement(tax_table, "ImpuestoAdicional")
+                _append(additional_tax, "TipoImpuesto", code)
         _append(item, "MontoItem", _format_money(line["amount"]))
 
     if ecf_type in {"33", "34"}:
@@ -365,6 +392,10 @@ def build_rfce_xml(signed_ecf_xml):
     totals = etree.SubElement(header, "Totales")
     for name in RFCE_TOTAL_FIELDS:
         _copy_element(source_totals, totals, name)
+    for additional_tax in totals.findall("./ImpuestosAdicionales/ImpuestoAdicional"):
+        rate = additional_tax.find("TasaImpuestoAdicional")
+        if rate is not None:
+            additional_tax.remove(rate)
     _append(header, "CodigoSeguridadeCF", security_code)
     return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True)
 
@@ -378,8 +409,216 @@ def is_rfce_required(ecf_type, currency, total):
     )
 
 
+def _invoice_tax_data(invoice, ecf_type):
+    tax_rows = _value(invoice, "taxes")
+    if tax_rows is None:
+        raise ValueError("El mapeo de la factura debe incluir las filas de impuestos para validar el ITBIS.")
+
+    total_itbis = Decimal("0.00")
+    additional_taxes = {}
+    line_tax_codes = {}
+    line_isc_amounts = {}
+    items = _value(invoice, "items", []) or []
+    item_wise_rows = _value(invoice, "item_wise_tax_details", []) or []
+    item_indexes = {
+        str(_value(item, "source_row_name", "")): index
+        for index, item in enumerate(items)
+        if _value(item, "source_row_name")
+    }
+    for tax in tax_rows:
+        description = " ".join(
+            str(_value(tax, field, "") or "") for field in ("account_head", "description")
+        ).casefold()
+        is_withholding = _truthy(_value(tax, "is_tax_withholding_account")) or any(
+            marker in description for marker in ("reten", "withhold")
+        )
+        if is_withholding:
+            continue
+
+        amount_value = _value(tax, "tax_amount_after_discount_amount")
+        if amount_value is None:
+            amount_value = _value(tax, "tax_amount", 0)
+        amount = _money(amount_value or 0, "Impuesto de la factura")
+        if "itbis" in description:
+            if _truthy(_value(tax, "included_in_print_rate")):
+                raise ValueError(
+                    "El generador e-CF actual no admite ITBIS incluido en el precio; "
+                    "las líneas se representan con importes exclusivos de ITBIS."
+                )
+            total_itbis += amount
+            continue
+        if not amount:
+            continue
+        if ecf_type not in {"31", "32", "33", "34", "45"}:
+            raise ValueError(f"El e-CF {ecf_type} no admite impuestos adicionales en este flujo.")
+
+        code_label = str(_value(tax, "dgii_additional_tax_code", "") or "").strip()
+        if not code_label:
+            raise ValueError(
+                "Cada impuesto adicional requiere un código de impuesto adicional DGII en la fila de impuestos."
+            )
+        code, separator, _ = code_label.partition(" - ")
+        if separator and not code_label[len(code) + len(separator):].strip():
+            code = code_label
+        if len(code) != 3 or not code.isdigit() or not 1 <= int(code) <= 39:
+            raise ValueError("El código DGII del impuesto adicional debe estar entre 001 y 039.")
+        rate = _decimal(_value(tax, "rate"), "Tasa del impuesto adicional DGII")
+        if rate <= 0 or rate > Decimal("999.99"):
+            raise ValueError("La tasa del impuesto adicional DGII debe estar entre 0.01 y 999.99.")
+        if amount < 0:
+            if ecf_type == "34":
+                amount = abs(amount)
+            else:
+                raise ValueError("Los impuestos adicionales no pueden ser negativos.")
+
+        tax_name = str(_value(tax, "source_row_name", "") or _value(tax, "name", "") or "")
+        allocations = {}
+        for item_wise in item_wise_rows:
+            if str(_value(item_wise, "tax_row", "") or "") != tax_name:
+                continue
+            item_name = str(_value(item_wise, "item_row", "") or "")
+            if item_name not in item_indexes:
+                raise ValueError("El desglose por línea del impuesto adicional contiene un artículo desconocido.")
+            item_amount = _money(_value(item_wise, "amount"), "Impuesto adicional por línea")
+            if item_amount < 0:
+                if ecf_type == "34":
+                    item_amount = abs(item_amount)
+                else:
+                    raise ValueError("Los impuestos adicionales por línea no pueden ser negativos.")
+            index = item_indexes[item_name]
+            allocations[index] = allocations.get(index, Decimal("0.00")) + item_amount
+
+        if not allocations or abs(sum(allocations.values(), Decimal("0.00")) - amount) > Decimal("0.02"):
+            raise ValueError(
+                "El impuesto adicional requiere un desglose por línea que coincida con el monto de la fila de impuestos."
+            )
+
+        category = _additional_tax_category(code)
+        key = (code, rate)
+        additional = additional_taxes.setdefault(
+            key,
+            {"code": code, "rate": rate, "other": Decimal("0.00"), "specific": Decimal("0.00"), "advalorem": Decimal("0.00")},
+        )
+        additional[category] += amount
+        for index, item_amount in allocations.items():
+            line_tax_codes.setdefault(index, set()).add(code)
+            if int(code) >= 6:
+                line_isc_amounts[index] = line_isc_amounts.get(index, Decimal("0.00")) + item_amount
+
+    if ecf_type == "34":
+        total_itbis = abs(total_itbis)
+    entries = [additional_taxes[key] for key in sorted(additional_taxes, key=lambda value: (int(value[0]), value[1]))]
+    return total_itbis, entries, line_tax_codes, line_isc_amounts
+
+
+def _invoice_tax_totals(invoice, ecf_type):
+    total_itbis, additional_taxes, _, _ = _invoice_tax_data(invoice, ecf_type)
+    additional_total = sum(
+        (tax["other"] + tax["specific"] + tax["advalorem"] for tax in additional_taxes),
+        Decimal("0.00"),
+    )
+    return total_itbis, additional_total
+
+
+def _additional_tax_category(code):
+    numeric_code = int(code)
+    if numeric_code <= 5:
+        return "other"
+    if numeric_code <= 22:
+        return "specific"
+    return "advalorem"
+
+
+def _is_missing_additional_tax_value(value):
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _normalize_optional_zero(line, fieldname, label):
+    value = line[fieldname]
+    if _is_missing_additional_tax_value(value):
+        line[fieldname] = None
+    elif _decimal(value, label) == 0:
+        line[fieldname] = None
+
+
+def _validate_additional_tax_item_data(line):
+    codes = {int(code) for code in line["additional_tax_codes"]}
+    for fieldname in ("reference_quantity", "reference_unit", "subquantity", "subquantity_unit"):
+        if _is_missing_additional_tax_value(line[fieldname]):
+            line[fieldname] = None
+
+    if line["reference_unit"] is None:
+        _normalize_optional_zero(line, "reference_quantity", "Cantidad de referencia")
+    if line["subquantity_unit"] is None:
+        _normalize_optional_zero(line, "subquantity", "Subcantidad")
+    _normalize_optional_zero(line, "alcohol_degrees", "Grados de alcohol")
+    _normalize_optional_zero(line, "reference_unit_price", "Precio unitario de referencia")
+
+    reference_quantity = line["reference_quantity"]
+    reference_unit = line["reference_unit"]
+    if (reference_quantity is not None) != (reference_unit is not None):
+        raise ValueError("Cantidad de referencia y unidad de referencia DGII deben informarse juntas.")
+    if any(6 <= code <= 22 for code in codes) and (reference_quantity is None or reference_unit is None):
+        raise ValueError("Cantidad de referencia y unidad DGII son obligatorias para ISC específico.")
+    if reference_quantity is not None:
+        quantity = _decimal(reference_quantity, "Cantidad de referencia")
+        if quantity < 0:
+            raise ValueError("La cantidad de referencia DGII no puede ser negativa.")
+        _validate_unit_code(reference_unit, "Unidad de referencia")
+
+    subquantity = line["subquantity"]
+    subquantity_unit = line["subquantity_unit"]
+    if (subquantity is not None) != (subquantity_unit is not None):
+        raise ValueError("La subcantidad y su unidad DGII deben informarse juntas.")
+    if subquantity is not None:
+        if _decimal(subquantity, "Subcantidad") < 0:
+            raise ValueError("La subcantidad DGII no puede ser negativa.")
+        _validate_unit_code(subquantity_unit, "Unidad de subcantidad")
+
+    alcohol_degrees = line["alcohol_degrees"]
+    if alcohol_degrees is not None:
+        if _decimal(alcohol_degrees, "Grados de alcohol") <= 0:
+            raise ValueError("Los grados de alcohol DGII deben ser mayores que cero.")
+    if any(6 <= code <= 18 for code in codes) and alcohol_degrees is None:
+        raise ValueError("Los grados de alcohol DGII son obligatorios para ISC específico de bebidas.")
+
+    reference_price = line["reference_unit_price"]
+    if reference_price is not None and _decimal(reference_price, "Precio unitario de referencia") <= 0:
+        raise ValueError("El precio unitario de referencia DGII debe ser mayor que cero.")
+
+
+def _validate_unit_code(value, label):
+    unit = _decimal(value, label)
+    if unit != unit.to_integral_value() or not 1 <= int(unit) <= 62:
+        raise ValueError(f"{label} DGII debe ser un código de unidad entre 1 y 62.")
+
+
+def _append_additional_tax_item_fields(item, line):
+    if line["reference_quantity"] not in (None, ""):
+        _append(item, "CantidadReferencia", _format_quantity(line["reference_quantity"]))
+        _append(item, "UnidadReferencia", int(_decimal(line["reference_unit"], "Unidad de referencia")))
+    if line["subquantity"] not in (None, ""):
+        table = etree.SubElement(item, "TablaSubcantidad")
+        subquantity = etree.SubElement(table, "SubcantidadItem")
+        _append(subquantity, "Subcantidad", _format_subquantity(line["subquantity"]))
+        _append(
+            subquantity,
+            "CodigoSubcantidad",
+            int(_decimal(line["subquantity_unit"], "Unidad de subcantidad")),
+        )
+    if line["alcohol_degrees"] not in (None, ""):
+        _append(item, "GradosAlcohol", _format_rate(line["alcohol_degrees"]))
+    if line["reference_unit_price"] not in (None, ""):
+        _append(item, "PrecioUnitarioReferencia", _format_money(line["reference_unit_price"]))
+
+
 def _build_lines_and_totals(lines, invoice, ecf_type):
     line_data = []
+    actual_itbis, additional_taxes, line_tax_codes, line_isc_amounts = _invoice_tax_data(invoice, ecf_type)
+    additional_tax_total = sum(
+        (tax["other"] + tax["specific"] + tax["advalorem"] for tax in additional_taxes),
+        Decimal("0.00"),
+    )
     taxable = {"1": Decimal("0"), "2": Decimal("0"), "3": Decimal("0")}
     itbis = {"1": Decimal("0"), "2": Decimal("0"), "3": Decimal("0")}
     exempt_total = Decimal("0")
@@ -387,7 +626,7 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
     isr_withheld = Decimal("0")
     required_indicators = {"43": "4", "44": "4", "46": "3", "47": "4"}
 
-    for line in lines:
+    for line_index, line in enumerate(lines):
         tax_indicator = required_indicators.get(
             ecf_type, str(_value(line, "dgii_tax_indicator", "") or "").strip()
         )
@@ -440,7 +679,10 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
 
         if tax_indicator in taxable:
             taxable[tax_indicator] += amount
-            itbis[tax_indicator] += _money(amount * TAX_RATES[tax_indicator] / Decimal("100"), "ITBIS")
+            itbis_taxable_amount = amount + line_isc_amounts.get(line_index, Decimal("0.00"))
+            itbis[tax_indicator] += _money(
+                itbis_taxable_amount * TAX_RATES[tax_indicator] / Decimal("100"), "ITBIS"
+            )
         else:
             exempt_total += amount
 
@@ -463,7 +705,12 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
             line_isr_withheld = _money(raw_isr_withheld or 0, "ISR retenido")
             if line_itbis_withheld < 0 or line_isr_withheld < 0:
                 raise ValueError("Los montos retenidos no pueden ser negativos.")
-            line_itbis_amount = _money(amount * TAX_RATES[tax_indicator] / Decimal("100"), "ITBIS de línea")
+            line_itbis_amount = _money(
+                (amount + line_isc_amounts.get(line_index, Decimal("0.00")))
+                * TAX_RATES[tax_indicator]
+                / Decimal("100"),
+                "ITBIS de línea",
+            )
             if line_itbis_withheld > line_itbis_amount + Decimal("0.02"):
                 raise ValueError("El ITBIS retenido no puede superar el ITBIS calculado para la línea.")
             if line_isr_withheld > amount + line_itbis_amount + Decimal("0.02"):
@@ -485,17 +732,23 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
                 "withholding_indicator": withholding_indicator,
                 "itbis_withheld": line_itbis_withheld,
                 "isr_withheld": line_isr_withheld,
+                "additional_tax_codes": sorted(line_tax_codes.get(line_index, set()), key=int),
+                "reference_quantity": _value(line, "dgii_reference_quantity"),
+                "reference_unit": _value(line, "dgii_reference_unit"),
+                "subquantity": _value(line, "dgii_subquantity"),
+                "subquantity_unit": _value(line, "dgii_subquantity_unit"),
+                "alcohol_degrees": _value(line, "dgii_alcohol_degrees"),
+                "reference_unit_price": _value(line, "dgii_reference_unit_price"),
             }
         )
         if not line_data[-1]["name"]:
             raise ValueError("Cada línea debe tener nombre o código de artículo.")
+        if len(line_data[-1]["additional_tax_codes"]) > 2:
+            raise ValueError("El detalle DGII permite como máximo dos códigos de impuesto adicional por línea.")
+        _validate_additional_tax_item_data(line_data[-1])
 
     total_itbis = sum(itbis.values(), Decimal("0"))
-    actual_tax = _value(invoice, "total_taxes_and_charges")
-    normalized_actual_tax = _money(actual_tax, "Impuestos de la factura") if actual_tax is not None else None
-    if ecf_type == "34" and normalized_actual_tax is not None:
-        normalized_actual_tax = abs(normalized_actual_tax)
-    if normalized_actual_tax is not None and abs(normalized_actual_tax - total_itbis) > Decimal("0.02"):
+    if abs(actual_itbis - total_itbis) > Decimal("0.02"):
         raise ValueError(
             "El ITBIS calculado desde los indicadores DGII no coincide con los impuestos de la factura. "
             "Revisa la configuración fiscal antes de emitir."
@@ -515,9 +768,11 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
         "itbis_2": itbis["2"],
         "itbis_3": itbis["3"],
         "total_itbis": total_itbis,
+        "additional_taxes": additional_taxes,
+        "additional_tax_total": additional_tax_total,
         "itbis_withheld": itbis_withheld,
         "isr_withheld": isr_withheld,
-        "calculated_total": taxable_total + exempt_total + total_itbis,
+        "calculated_total": taxable_total + exempt_total + total_itbis + additional_tax_total,
     }
 
 
@@ -566,6 +821,10 @@ def _value(value, key, default=None):
         found = getter(key)
         return default if found is None else found
     return getattr(value, key, default)
+
+
+def _truthy(value):
+    return str(value or "").strip().casefold() in {"1", "true", "yes", "sí", "si"}
 
 
 def _append(parent, name, value):
@@ -631,6 +890,14 @@ def _format_money(value):
 
 def _format_quantity(value):
     return f"{_decimal(value, 'Cantidad').quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):.2f}"
+
+
+def _format_subquantity(value):
+    return f"{_decimal(value, 'Subcantidad').quantize(Decimal('0.001'), rounding=ROUND_HALF_UP):.3f}"
+
+
+def _format_rate(value):
+    return f"{_decimal(value, 'Tasa DGII').quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):.2f}"
 
 
 def _format_unit_price(value):

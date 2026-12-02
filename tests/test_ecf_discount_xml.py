@@ -21,6 +21,14 @@ def credit_note_data(item):
         "currency": "DOP",
         "grand_total": "218.30",
         "total_taxes_and_charges": "33.30",
+        "taxes": [
+            {
+                "account_head": "ITBIS - Prueba",
+                "description": "ITBIS",
+                "tax_amount": "33.30",
+                "included_in_print_rate": 0,
+            }
+        ],
         "outstanding_amount": "218.30",
         "items": [item],
         "reference": {
@@ -81,6 +89,14 @@ class ECFDiscountXMLTests(unittest.TestCase):
             {
                 "grand_total": "236.00",
                 "total_taxes_and_charges": "36.00",
+                "taxes": [
+                    {
+                        "account_head": "ITBIS - Prueba",
+                        "description": "ITBIS",
+                        "tax_amount": "36.00",
+                        "included_in_print_rate": 0,
+                    }
+                ],
                 "outstanding_amount": "236.00",
             }
         )

@@ -20,6 +20,9 @@ DEBIT_NOTE_CLEAR_FIELDS = {
     "return_against": None,
     "dgii_ecf_type": "33",
     "dgii_encf": None,
+    "dgii_modified_ecf_document": None,
+    "dgii_modification_code": None,
+    "dgii_modification_reason": None,
     "update_stock": 0,
     "update_billed_amount_in_sales_order": 0,
     "update_billed_amount_in_delivery_note": 0,
@@ -76,11 +79,13 @@ def validate_debit_note_source(source_invoice, original_ecf):
         raise ValueError("El e-NCF de la factura no coincide con su e-CF emitido asociado.")
 
 
-def prepare_debit_note_document(debit_note, source_name):
+def prepare_debit_note_document(debit_note, source_name, original_ecf_name=None):
     """Turn a copied invoice into an editable, non-stock debit-note draft."""
     for fieldname, value in DEBIT_NOTE_CLEAR_FIELDS.items():
         _set_value(debit_note, fieldname, value)
     _set_value(debit_note, "return_against", source_name)
+    _set_value(debit_note, "dgii_modified_ecf_document", original_ecf_name)
+    _set_value(debit_note, "dgii_modification_code", "3 - Corrige los montos del NCF modificado")
 
     for row in _get_value(debit_note, "items") or []:
         for fieldname in DEBIT_NOTE_ITEM_LINK_FIELDS:

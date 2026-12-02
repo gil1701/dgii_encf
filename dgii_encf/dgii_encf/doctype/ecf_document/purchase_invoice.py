@@ -20,10 +20,16 @@ from dgii_encf.dgii_encf.inbound_services import (
     normalize_tax_id,
     parse_ecf_metadata,
 )
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
+    ensure_electronic_invoicing_enabled,
+    is_electronic_invoicing_enabled,
+)
 
 
 def validate_purchase_invoice_ecf(invoice, method=None):
     """Validate and normalize e-CF details received from a supplier."""
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
     verified_amended_from = _associate_received_ecf(invoice)
     try:
         ecf_type, encf = validate_purchase_ecf_details(
@@ -218,12 +224,13 @@ def prepare_purchase_invoice_from_received_ecf(name):
     if not frappe.has_permission("Purchase Invoice", "create"):
         frappe.throw(_("No tienes permiso para crear facturas de compra."), frappe.PermissionError)
 
+    received = frappe.get_doc("ECF Received Document", name)
+    received.check_permission("read")
+    ensure_electronic_invoicing_enabled(received.company)
     frappe.db.sql(
         "SELECT name FROM `tabECF Received Document` WHERE name = %s FOR UPDATE",
         (name,),
     )
-    received = frappe.get_doc("ECF Received Document", name)
-    received.check_permission("read")
     if received.document_kind != "e-CF recibido" or received.acknowledgement_status != "Recibido":
         frappe.throw(_("Solo se pueden preparar compras desde e-CF recibidos técnicamente."), frappe.ValidationError)
     if received.purchase_invoice:
@@ -338,6 +345,8 @@ def _purchase_bill_date(issue_date):
 
 
 def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
     validate_purchase_invoice_ecf(invoice, method)
     if invoice.get("dgii_received_document"):
         try:

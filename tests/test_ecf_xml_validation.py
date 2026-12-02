@@ -48,6 +48,7 @@ class ECFXMLValidationTests(unittest.TestCase):
             "currency": "DOP",
             "grand_total": "200.00",
             "total_taxes_and_charges": "0.00",
+            "taxes": [],
             "outstanding_amount": "200.00",
             "items": [
                 {
@@ -88,6 +89,7 @@ class ECFXMLValidationTests(unittest.TestCase):
             "currency": "DOP",
             "grand_total": "200.00",
             "total_taxes_and_charges": "0.00",
+            "taxes": [],
             "outstanding_amount": "200.00",
             "items": [
                 {

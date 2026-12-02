@@ -1,6 +1,6 @@
 frappe.ui.form.on("ECF Document", {
 	refresh(frm) {
-		configure_modification_code_options(frm);
+		frm._dgii_electronic_invoicing_enabled = null;
 		if (frm.is_new() || !(frm.doc.sales_invoice || frm.doc.purchase_invoice || frm.doc.minor_expense)) {
 			return;
 		}
@@ -20,45 +20,62 @@ frappe.ui.form.on("ECF Document", {
 				__("Imprimir")
 			);
 		}
-
-		if (!frm.doc.generated_xml) {
-			frm.add_custom_button(__("Generar XML"), () => run_action(frm, "generate_ecf_xml"));
-		}
-		if (frm.doc.generated_xml && !frm.doc.signed_xml) {
-			frm.add_custom_button(__("Firmar XML"), () => run_action(frm, "sign_ecf_xml"));
-		}
-		if (frm.doc.signed_xml && ["No enviado", "Error de transmisión"].includes(frm.doc.dgii_status)) {
-			frm.add_custom_button(__("Enviar a DGII"), () => run_action(frm, "send_ecf_to_dgii"));
-		}
-		if (["No enviado", "Error de transmisión"].includes(frm.doc.dgii_status)) {
-			frm.add_custom_button(__("Validar, firmar y enviar"), () => {
-				frappe.confirm(
-					__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
-					() => run_action(frm, "validate_sign_and_send_ecf")
-				);
-			});
-		}
-		const is_rfce_without_track =
-			String(frm.doc.ecf_type) === "32" &&
-			frm.doc.currency === "DOP" &&
-			Number(frm.doc.grand_total) < 250000 &&
-			frm.doc.signed_xml &&
-			[
-				"Envío incierto",
-				"En proceso",
-				"Aceptado",
-				"Aceptado condicional",
-				"Rechazado",
-				"No encontrado",
-			].includes(frm.doc.dgii_status);
-		if (frm.doc.track_id || is_rfce_without_track) {
-			frm.add_custom_button(__("Consultar estado DGII"), () => run_action(frm, "query_dgii_status"));
-		}
+		frappe.call({
+			method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_electronic_invoicing_status",
+			args: { company: frm.doc.company },
+		}).then((response) => {
+			const enabled = response.message?.enabled !== false;
+			frm._dgii_electronic_invoicing_enabled = enabled;
+			if (!enabled) return;
+			configure_modification_code_options(frm);
+			add_ecf_transmission_actions(frm);
+		});
 	},
 	ecf_type(frm) {
+		if (frm._dgii_electronic_invoicing_enabled === false) return;
 		configure_modification_code_options(frm);
 	},
 });
+
+function add_ecf_transmission_actions(frm) {
+	if (!frm.doc.generated_xml) {
+		frm.add_custom_button(__("Generar XML"), () => run_action(frm, "generate_ecf_xml"));
+	}
+	if (
+		frm.doc.generated_xml &&
+		!frm.doc.signed_xml &&
+		["No enviado", "Fallo de red"].includes(frm.doc.dgii_status)
+	) {
+		frm.add_custom_button(__("Firmar XML"), () => run_action(frm, "sign_ecf_xml"));
+	}
+	if (frm.doc.signed_xml && ["No enviado", "Fallo de red"].includes(frm.doc.dgii_status)) {
+		frm.add_custom_button(__("Enviar a DGII"), () => run_action(frm, "send_ecf_to_dgii"));
+	}
+	if (["No enviado", "Fallo de red"].includes(frm.doc.dgii_status)) {
+		frm.add_custom_button(__("Validar, firmar y enviar"), () => {
+			frappe.confirm(
+				__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
+				() => run_action(frm, "validate_sign_and_send_ecf")
+			);
+		});
+	}
+	const is_rfce_without_track =
+		String(frm.doc.ecf_type) === "32" &&
+		frm.doc.currency === "DOP" &&
+		Number(frm.doc.grand_total) < 250000 &&
+		frm.doc.signed_xml &&
+		[
+			"Envío incierto",
+			"En proceso",
+			"Aceptado",
+			"Aceptado condicional",
+			"Rechazado",
+			"No encontrado",
+		].includes(frm.doc.dgii_status);
+	if (frm.doc.track_id || is_rfce_without_track) {
+		frm.add_custom_button(__("Consultar estado DGII"), () => run_action(frm, "query_dgii_status"));
+	}
+}
 
 function configure_modification_code_options(frm) {
 	const choices = {

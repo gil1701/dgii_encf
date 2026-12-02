@@ -358,7 +358,7 @@
    "fieldname": "dgii_status",
    "fieldtype": "Select",
    "label": "Estado DGII",
-   "options": "No enviado\nEnviado\nEn proceso\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError de transmisión\nEnvío incierto",
+   "options": "No enviado\nEnvío en curso\nFallo de red\nEnviado\nEn proceso\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError de transmisión\nEnvío incierto",
    "read_only": 1
   },
   {

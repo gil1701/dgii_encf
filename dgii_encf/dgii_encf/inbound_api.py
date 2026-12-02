@@ -31,6 +31,7 @@ from dgii_encf.dgii_encf.inbound_services import (
     parse_xml_root,
     validate_certificate_dates,
 )
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import is_electronic_invoicing_enabled
 
 
 SEED_TTL_SECONDS = 300
@@ -61,6 +62,14 @@ class InboundServiceRenderer(BaseRenderer):
                     {"mensaje": f"Este endpoint requiere el método {expected_method}."},
                     405,
                     {"Allow": expected_method},
+                )
+            )
+
+        if not is_electronic_invoicing_enabled():
+            return self._build_response(
+                _json_response(
+                    {"mensaje": "Los servicios e-CF están pausados en este sitio."},
+                    503,
                 )
             )
 
@@ -173,6 +182,8 @@ def _receive_ecf():
     xml_content = _read_uploaded_xml()
     metadata = parse_ecf_metadata(xml_content)
     settings, company_rnc = _settings_for_recipient(metadata["rnc_comprador"])
+    if not is_electronic_invoicing_enabled(settings.company):
+        raise InboundHTTPError(503, "La recepción e-CF está pausada para esta empresa.")
     token_info = _read_bearer_token(settings)
 
     rejection_code = None
@@ -260,6 +271,8 @@ def _receive_commercial_approval():
     if not ecf_name:
         raise InboundHTTPError(404, "No se encontró el e-CF emitido al que corresponde la aprobación.")
     ecf_document = frappe.get_doc("ECF Document", ecf_name)
+    if not is_electronic_invoicing_enabled(ecf_document.company):
+        raise InboundHTTPError(503, "La aprobación comercial e-CF está pausada para esta empresa.")
     if ecf_document.dgii_status not in {"Aceptado", "Aceptado condicional"}:
         raise InboundHTTPError(409, "Solo se reciben aprobaciones de e-CF aceptados previamente por DGII.")
 

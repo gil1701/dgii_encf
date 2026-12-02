@@ -130,6 +130,14 @@ def build_sample_supplier_ecf(supplier_rnc, buyer_rnc, encf=None):
         "currency": "DOP",
         "grand_total": "236.00",
         "total_taxes_and_charges": "36.00",
+        "taxes": [
+            {
+                "account_head": "ITBIS - Prueba",
+                "description": "ITBIS",
+                "tax_amount": "36.00",
+                "included_in_print_rate": 0,
+            }
+        ],
         "outstanding_amount": "236.00",
         "items": [
             {

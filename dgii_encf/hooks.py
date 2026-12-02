@@ -36,6 +36,7 @@ doctype_js = {
     "ECF Settings": "public/js/ecf_settings.js",
     "Sales Invoice": "public/js/sales_invoice.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
+    "ECF Minor Expense": "public/js/ecf_minor_expense.js",
 }
 
 doctype_list_js = {
@@ -45,8 +46,10 @@ doctype_list_js = {
 
 doc_events = {
     "Sales Invoice": {
+        "before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption",
         "validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.validate_sales_invoice_ecf",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
+        "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
     },
     "Purchase Invoice": {
         "validate": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.validate_purchase_invoice_ecf",
@@ -54,9 +57,24 @@ doc_events = {
         "on_update": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.link_received_purchase_invoice",
         "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.unlink_received_purchase_invoice",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_purchase_invoice",
+        "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
     },
     "ECF Minor Expense": {
-        "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_minor_expense",
+        "before_submit": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.validate_minor_expense_accounting",
+        "on_submit": [
+            "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.post_minor_expense_journal_entry",
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_minor_expense",
+        ],
+        "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.cancel_minor_expense_journal_entry",
+        "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
+    },
+}
+
+scheduler_events = {
+    "cron": {
+        "*/1 * * * *": [
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses"
+        ],
     },
 }
 
@@ -70,6 +88,9 @@ fixtures = [
                 [
                     "Sales Invoice-dgii_ecf_type",
                     "Sales Invoice-dgii_encf",
+                    "Sales Invoice-dgii_modified_ecf_document",
+                    "Sales Invoice-dgii_modification_code",
+                    "Sales Invoice-dgii_modification_reason",
                     "Purchase Invoice-dgii_ecf_type",
                     "Purchase Invoice-dgii_encf",
                     "Purchase Invoice-dgii_received_document",
@@ -84,6 +105,20 @@ fixtures = [
                     "Purchase Invoice Item-dgii_withholding_indicator",
                     "Purchase Invoice Item-dgii_itbis_withheld",
                     "Purchase Invoice Item-dgii_isr_withheld",
+                    "Sales Taxes and Charges-dgii_additional_tax_code",
+                    "Purchase Taxes and Charges-dgii_additional_tax_code",
+                    "Sales Invoice Item-dgii_reference_quantity",
+                    "Sales Invoice Item-dgii_reference_unit",
+                    "Sales Invoice Item-dgii_subquantity",
+                    "Sales Invoice Item-dgii_subquantity_unit",
+                    "Sales Invoice Item-dgii_alcohol_degrees",
+                    "Sales Invoice Item-dgii_reference_unit_price",
+                    "Purchase Invoice Item-dgii_reference_quantity",
+                    "Purchase Invoice Item-dgii_reference_unit",
+                    "Purchase Invoice Item-dgii_subquantity",
+                    "Purchase Invoice Item-dgii_subquantity_unit",
+                    "Purchase Invoice Item-dgii_alcohol_degrees",
+                    "Purchase Invoice Item-dgii_reference_unit_price",
                     "Item-dgii_tax_indicator",
                 ],
             ]

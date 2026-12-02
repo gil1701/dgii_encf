@@ -15,9 +15,19 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
     official_dgii_endpoints,
 )
 from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificates
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
+    electronic_invoicing_enabled,
+    is_electronic_invoicing_enabled,
+)
 
 
 class ECFSettings(Document):
+    def on_trash(self):
+        frappe.throw(
+            _("No se puede eliminar la configuración e-CF; consérvala para mantener el historial y las secuencias."),
+            frappe.ValidationError,
+        )
+
     def validate(self):
         previous = self.get_doc_before_save()
         clear_stale_dgii_endpoints(self, previous)
@@ -78,9 +88,49 @@ def get_official_service_urls(environment):
 
 
 @frappe.whitelist()
+def get_electronic_invoicing_status(company=None):
+    return {"enabled": is_electronic_invoicing_enabled(company)}
+
+
+@frappe.whitelist()
+def set_electronic_invoicing_status(settings_name, enabled):
+    settings = frappe.get_doc("ECF Settings", settings_name)
+    settings.check_permission("write")
+    enabled = electronic_invoicing_enabled(enabled)
+    settings_rows = frappe.db.sql(
+        "SELECT electronic_invoicing_enabled FROM `tabECF Settings` WHERE name = %s FOR UPDATE",
+        (settings_name,),
+        as_dict=True,
+    )
+    currently_enabled = electronic_invoicing_enabled(
+        settings_rows[0].electronic_invoicing_enabled if settings_rows else None
+    )
+    if not enabled and currently_enabled and frappe.db.exists(
+        "ECF Document",
+        {"company": settings.company, "dgii_status": "Envío en curso"},
+    ):
+        frappe.throw(
+            _("No se puede pausar mientras hay un envío a DGII en curso. Espera el resultado antes de pausar."),
+            frappe.ValidationError,
+        )
+    settings.db_set("electronic_invoicing_enabled", int(enabled), update_modified=True)
+    return {
+        "enabled": enabled,
+        "message": _(
+            "La facturación electrónica está activa para {0}."
+            if enabled
+            else "La facturación electrónica está pausada para {0}; las facturas seguirán el flujo normal de ERPNext."
+        ).format(settings.company),
+    }
+
+
+@frappe.whitelist()
 def test_dgii_connection(name):
     settings = frappe.get_doc("ECF Settings", name)
     settings.check_permission("write")
+    from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import ensure_electronic_invoicing_enabled
+
+    ensure_electronic_invoicing_enabled(settings.company)
     if settings.environment == "eCF":
         frappe.throw(_("La prueba de autenticación no se habilita para producción."), frappe.ValidationError)
 
@@ -111,6 +161,11 @@ def test_dgii_connection(name):
 
 @frappe.whitelist()
 def simulate_test_ecf31(settings_name, buyer_company):
+    settings = frappe.get_doc("ECF Settings", settings_name)
+    settings.check_permission("write")
+    from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import ensure_electronic_invoicing_enabled
+
+    ensure_electronic_invoicing_enabled(settings.company)
     from dgii_encf.dgii_encf.test_ecf_simulator import simulate_test_ecf31 as run_simulation
 
     return run_simulation(settings_name, buyer_company)

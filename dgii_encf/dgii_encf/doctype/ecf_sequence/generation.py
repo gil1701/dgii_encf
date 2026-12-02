@@ -9,13 +9,25 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     generate_encf,
     validate_ecf41_supplier_registration,
     validate_ecf_type,
+    validate_sales_invoice_note_fields,
     validate_sales_invoice_ecf_type,
+)
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_sales_invoice_auto_submission_ready
+from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
+    is_electronic_invoicing_enabled,
+    lock_electronic_invoicing_enabled,
+)
+from dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax import (
+    exempt_sales_invoice_for_ecf_44,
 )
 
 
 def validate_sales_invoice_ecf(invoice, method=None):
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
+
     try:
-        validate_sales_invoice_ecf_type(
+        ecf_type = validate_sales_invoice_ecf_type(
             invoice.get("dgii_ecf_type"),
             invoice.get("is_return"),
             invoice.get("is_debit_note"),
@@ -23,20 +35,139 @@ def validate_sales_invoice_ecf(invoice, method=None):
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
+    if ecf_type in {"33", "34"}:
+        _validate_sales_invoice_note(invoice, ecf_type)
+
+
+def apply_sales_invoice_ecf_44_exemption(invoice, method=None):
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
+    exempt_sales_invoice_for_ecf_44(invoice)
+
+
+def _validate_sales_invoice_note(invoice, ecf_type):
+    try:
+        _, reason = validate_sales_invoice_note_fields(
+            ecf_type,
+            invoice.get("dgii_modification_code"),
+            invoice.get("dgii_modification_reason"),
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    modified_name = invoice.get("dgii_modified_ecf_document")
+    return_against = invoice.get("return_against")
+    if return_against:
+        linked_ecf = frappe.db.get_value(
+            "ECF Document", {"sales_invoice": return_against}, "name"
+        )
+        if not linked_ecf:
+            frappe.throw(
+                _("La factura original debe tener un e-CF asociado antes de crear la nota."),
+                frappe.ValidationError,
+            )
+        if modified_name and modified_name != linked_ecf:
+            frappe.throw(
+                _("El e-CF modificado debe corresponder a la factura original indicada."),
+                frappe.ValidationError,
+            )
+        modified_name = linked_ecf
+
+    if not modified_name:
+        frappe.throw(
+            _("Selecciona el e-CF original que se modificará con esta nota."),
+            frappe.ValidationError,
+        )
+
+    modified = frappe.db.get_value(
+        "ECF Document",
+        modified_name,
+        ["name", "company", "sales_invoice"],
+        as_dict=True,
+    )
+    if not modified or modified.company != invoice.company or not modified.sales_invoice:
+        frappe.throw(
+            _("El e-CF modificado debe pertenecer a una factura de venta de la misma empresa."),
+            frappe.ValidationError,
+        )
+    if return_against and modified.sales_invoice != return_against:
+        frappe.throw(
+            _("El e-CF modificado debe corresponder a la factura original indicada."),
+            frappe.ValidationError,
+        )
+
+    original_invoice = frappe.db.get_value(
+        "Sales Invoice",
+        modified.sales_invoice,
+        ["company", "customer", "docstatus"],
+        as_dict=True,
+    )
+    if (
+        not original_invoice
+        or original_invoice.docstatus != 1
+        or original_invoice.company != invoice.company
+        or original_invoice.customer != invoice.customer
+    ):
+        frappe.throw(
+            _("La factura original del e-CF modificado debe estar enviada y pertenecer al mismo cliente y empresa."),
+            frappe.ValidationError,
+        )
+
+    invoice.dgii_modified_ecf_document = modified.name
+    invoice.dgii_modification_reason = reason
+
 
 def generate_ecf_for_sales_invoice(invoice, method=None):
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
     validate_sales_invoice_ecf(invoice, method)
-    return _generate_ecf_for_source(
-        invoice,
-        source_doctype="Sales Invoice",
-        type_field="dgii_ecf_type",
-        encf_field="dgii_encf",
-        source_field="sales_invoice",
-        allowed_types={"31", "32", "33", "34", "44", "45", "46"},
-    )
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        _generate_ecf_for_source(
+            invoice,
+            source_doctype="Sales Invoice",
+            type_field="dgii_ecf_type",
+            encf_field="dgii_encf",
+            source_field="sales_invoice",
+            allowed_types={"31", "32", "33", "34", "44", "45", "46"},
+        )
+        ecf_document_name = frappe.db.get_value("ECF Document", {"sales_invoice": invoice.name}, "name")
+        if not ecf_document_name:
+            return
+
+        from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
+            generate_ecf_xml_for_document,
+            sign_ecf_xml,
+        )
+
+        ecf_document = frappe.get_doc("ECF Document", ecf_document_name)
+        if not ecf_document.generated_xml:
+            generate_ecf_xml_for_document(ecf_document_name)
+        ecf_document.reload()
+        if not ecf_document.signed_xml:
+            sign_ecf_xml(ecf_document_name)
+        ecf_document.reload()
+    finally:
+        frappe.set_user(original_user)
+
+    if is_sales_invoice_auto_submission_ready(
+        ecf_document.ecf_type,
+        ecf_document.dgii_status,
+        ecf_document.signed_xml,
+    ):
+        frappe.enqueue(
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_sales_invoice_ecf_submission",
+            queue="long",
+            timeout=300,
+            enqueue_after_commit=True,
+            name=ecf_document_name,
+        )
 
 
 def generate_ecf_for_purchase_invoice(invoice, method=None):
+    if not is_electronic_invoicing_enabled(invoice.company):
+        return
     return _generate_ecf_for_source(
         invoice,
         source_doctype="Purchase Invoice",
@@ -48,6 +179,8 @@ def generate_ecf_for_purchase_invoice(invoice, method=None):
 
 
 def generate_ecf_for_minor_expense(expense, method=None):
+    if not is_electronic_invoicing_enabled(expense.company):
+        return
     return _generate_ecf_for_source(
         expense,
         source_doctype="ECF Minor Expense",
@@ -60,6 +193,9 @@ def generate_ecf_for_minor_expense(expense, method=None):
 
 def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, source_field, allowed_types):
     """Reserve an authorized e-NCF and create its draft record on source submit."""
+    if not lock_electronic_invoicing_enabled(source.company):
+        return
+
     ecf_type = source.get(type_field)
     if not ecf_type:
         return
@@ -157,22 +293,14 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
         "currency": source.get("currency") or "DOP",
         "grand_total": grand_total,
     }
-    if source_doctype == "Sales Invoice" and source.get("return_against") and ecf_type in {"33", "34"}:
-        modified = frappe.db.get_value(
-            "ECF Document",
-            {"sales_invoice": source.return_against},
-            ["name", "encf", "issue_date", "grand_total"],
-            as_dict=True,
+    if source_doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
+        document_values.update(_sales_invoice_note_reference(source))
+        document_values.update(
+            {
+                "modification_code": source.get("dgii_modification_code"),
+                "modification_reason": source.get("dgii_modification_reason"),
+            }
         )
-        if modified:
-            document_values.update(
-                {
-                    "modified_ecf_document": modified.name,
-                    "modified_ecf_encf": modified.encf,
-                    "modified_ecf_issue_date": modified.issue_date,
-                    "modified_ecf_total": abs(Decimal(str(modified.grand_total or 0))),
-                }
-            )
     ecf_document = frappe.get_doc(document_values)
     ecf_document.insert(ignore_permissions=True)
     source.db_set(encf_field, encf, update_modified=False)
@@ -198,6 +326,10 @@ def _reassign_amended_ecf(
     ecf_document.grand_total = _source_total(source, source.doctype)
     if ecf_type == "34":
         ecf_document.grand_total = abs(ecf_document.grand_total)
+    if source.doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
+        ecf_document.update(_sales_invoice_note_reference(source))
+        ecf_document.modification_code = source.get("dgii_modification_code")
+        ecf_document.modification_reason = source.get("dgii_modification_reason")
     ecf_document.generated_xml = None
     ecf_document.xml_validation_status = "Pendiente"
     ecf_document.signed_xml = None
@@ -211,8 +343,43 @@ def _reassign_amended_ecf(
     return ecf_document
 
 
+def _sales_invoice_note_reference(source):
+    modified_name = source.get("dgii_modified_ecf_document")
+    if not modified_name and source.get("return_against"):
+        modified_name = frappe.db.get_value(
+            "ECF Document", {"sales_invoice": source.return_against}, "name"
+        )
+    modified = frappe.db.get_value(
+        "ECF Document",
+        modified_name,
+        ["name", "encf", "issue_date", "grand_total"],
+        as_dict=True,
+    ) if modified_name else None
+    if not modified:
+        frappe.throw(
+            _("La nota de crédito/débito requiere el e-CF original modificado."),
+            frappe.ValidationError,
+        )
+    return {
+        "modified_ecf_document": modified.name,
+        "modified_ecf_encf": modified.encf,
+        "modified_ecf_issue_date": modified.issue_date,
+        "modified_ecf_total": abs(Decimal(str(modified.grand_total or 0))),
+    }
+
+
 def _generate_xml_if_configured(ecf_document, ecf_type, company):
-    if ecf_type in {"31", "32", "43"} and frappe.db.exists("ECF Settings", company):
+    if ecf_type in {"31", "32", "33", "34", "44", "45", "46"}:
+        if not frappe.db.exists("ECF Settings", company):
+            frappe.throw(
+                _("Configura ECF Settings para la empresa antes de emitir un e-CF de venta."),
+                frappe.ValidationError,
+            )
+
+        from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import generate_ecf_xml_for_document
+
+        generate_ecf_xml_for_document(ecf_document.name)
+    elif ecf_type == "43" and frappe.db.exists("ECF Settings", company):
         from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import generate_ecf_xml_for_document
 
         generate_ecf_xml_for_document(ecf_document.name)

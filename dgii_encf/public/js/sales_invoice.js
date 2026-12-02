@@ -1,58 +1,88 @@
 frappe.ui.form.on("Sales Invoice", {
 	onload(frm) {
-		set_dgii_ecf_type_options(frm);
+		set_ecf_note_reference_query(frm);
+	},
+	setup(frm) {
+		set_ecf_note_reference_query(frm);
 	},
 	is_return(frm) {
-		set_dgii_ecf_type_options(frm);
+		if (frm._dgii_electronic_invoicing_enabled !== false) set_dgii_ecf_type_options(frm);
 	},
 	is_debit_note(frm) {
-		set_dgii_ecf_type_options(frm);
+		if (frm._dgii_electronic_invoicing_enabled !== false) set_dgii_ecf_type_options(frm);
+	},
+	dgii_ecf_type(frm) {
+		if (frm._dgii_electronic_invoicing_enabled === false) return;
+		set_modification_code_options(frm);
+		populate_modified_ecf_from_return_against(frm);
+	},
+	company(frm) {
+		refresh_sales_invoice_ecf_controls(frm);
+	},
+	return_against(frm) {
+		if (frm._dgii_electronic_invoicing_enabled !== false) {
+			populate_modified_ecf_from_return_against(frm);
+		}
 	},
 	refresh(frm) {
-		set_dgii_ecf_type_options(frm);
-		if (
-			frm.doc.docstatus === 1 &&
-			frm.doc.dgii_encf &&
-			!cint(frm.doc.is_return) &&
-			!cint(frm.doc.is_debit_note)
-		) {
-			frm.add_custom_button(
-				__("Nota de débito electrónica (e-CF 33)"),
-				() => {
-					frappe.model.open_mapped_doc({
-						method: "dgii_encf.dgii_encf.doctype.ecf_document.debit_note.make_debit_note_from_sales_invoice",
-						frm,
-					});
-				},
-				__("Create")
-			);
+		set_ecf_note_reference_query(frm);
+		refresh_sales_invoice_ecf_controls(frm);
+	},
+});
+
+function refresh_sales_invoice_ecf_controls(frm) {
+	const company = frm.doc.company;
+	const has_ecf_record = Boolean(frm.doc.dgii_encf);
+	set_sales_invoice_ecf_fields(frm, has_ecf_record);
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_electronic_invoicing_status",
+		args: { company },
+	}).then((response) => {
+		if (frm.doc.company !== company) return;
+		const enabled = response.message?.enabled !== false;
+		frm._dgii_electronic_invoicing_enabled = enabled;
+		set_sales_invoice_ecf_fields(frm, enabled || has_ecf_record, enabled);
+		if (enabled) {
+			set_dgii_ecf_type_options(frm);
+			set_modification_code_options(frm);
+			populate_modified_ecf_from_return_against(frm);
 		}
 		if (frm.doc.docstatus === 1 && frm.doc.dgii_encf) {
 			frm.add_custom_button(__("Abrir e-CF"), () => open_related_ecf_document(frm, "sales_invoice"));
+			if (frm.doc.dgii_ecf_type) add_ecf_print_and_retry_actions(frm, enabled);
+			if (
+				enabled &&
+				!cint(frm.doc.is_return) &&
+				!cint(frm.doc.is_debit_note)
+			) {
+				frm.add_custom_button(
+					__("Nota de débito electrónica (e-CF 33)"),
+					() => {
+						frappe.model.open_mapped_doc({
+							method: "dgii_encf.dgii_encf.doctype.ecf_document.debit_note.make_debit_note_from_sales_invoice",
+							frm,
+						});
+					},
+					__("Create")
+				);
+			}
 		}
-		if (frm.doc.docstatus !== 1 || !frm.doc.dgii_ecf_type || !frm.doc.dgii_encf) {
-			return;
-		}
+	});
+}
 
-		frm.add_custom_button(__("Validar e-CF, firmar y enviar"), () => {
-			frappe.confirm(
-				__("Se validará y firmará el e-CF de esta factura y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
-				() => {
-					frappe.call({
-						method: "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.validate_sign_send_sales_invoice",
-						args: { name: frm.doc.name },
-						freeze: true,
-						callback(response) {
-							const result = response.message || {};
-							frappe.msgprint(result.message || __("Operación completada."));
-							frm.reload_doc();
-						},
-					});
-				}
-			);
-		});
-	},
-});
+function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {
+	const fields = [
+		"dgii_ecf_type",
+		"dgii_encf",
+		"dgii_modified_ecf_document",
+		"dgii_modification_code",
+		"dgii_modification_reason",
+	];
+	frm.toggle_display(fields, visible);
+	fields.forEach((fieldname) => {
+		frm.set_df_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
+	});
+}
 
 function set_dgii_ecf_type_options(frm) {
 	let options = ["", "31", "32", "44", "45", "46"];
@@ -73,6 +103,53 @@ function set_dgii_ecf_type_options(frm) {
 	}
 }
 
+function set_modification_code_options(frm) {
+	const note_type = String(frm.doc.dgii_ecf_type || "");
+	if (!["33", "34"].includes(note_type)) {
+		return;
+	}
+
+	const choices = {
+		"1": "1 - Anula el NCF modificado (anulación total)",
+		"2": "2 - Corrige el texto del comprobante fiscal modificado",
+		"3": "3 - Corrige los montos del NCF modificado",
+	};
+	const options = note_type === "33" ? [choices["3"]] : ["", ...Object.values(choices)];
+	frm.set_df_property("dgii_modification_code", "options", options.join("\n"));
+	const selected_code = String(frm.doc.dgii_modification_code || "").split(" - ")[0];
+	if (note_type === "33" && selected_code !== "3") {
+		frm.set_value("dgii_modification_code", choices["3"]);
+	}
+}
+
+function set_ecf_note_reference_query(frm) {
+	frm.set_query("dgii_modified_ecf_document", () => {
+		const filters = { company: frm.doc.company };
+		if (frm.doc.return_against) {
+			filters.sales_invoice = frm.doc.return_against;
+		}
+		return { filters };
+	});
+}
+
+function populate_modified_ecf_from_return_against(frm) {
+	const note_type = String(frm.doc.dgii_ecf_type || "");
+	const source_name = frm.doc.return_against;
+	if (!["33", "34"].includes(note_type) || !source_name) {
+		return;
+	}
+
+	frappe.db.get_value("ECF Document", { sales_invoice: source_name }, "name").then((response) => {
+		if (frm.doc.return_against !== source_name) {
+			return;
+		}
+		const ecf_name = response.message && response.message.name;
+		if (ecf_name && frm.doc.dgii_modified_ecf_document !== ecf_name) {
+			frm.set_value("dgii_modified_ecf_document", ecf_name);
+		}
+	});
+}
+
 function open_related_ecf_document(frm, source_field) {
 	frappe.db
 		.get_value("ECF Document", { [source_field]: frm.doc.name }, "name")
@@ -84,4 +161,111 @@ function open_related_ecf_document(frm, source_field) {
 			}
 			frappe.set_route("Form", "ECF Document", name);
 		});
+}
+
+function add_ecf_print_and_retry_actions(frm, allow_retry = true) {
+	const invoice_name = frm.doc.name;
+	const pollGeneration = (frm._dgii_ecf_poll_generation || 0) + 1;
+	frm._dgii_ecf_poll_generation = pollGeneration;
+	clearTimeout(frm._dgii_ecf_poll_timer);
+	const startedAt = Date.now();
+
+	const pollStatus = () => {
+		if (
+			frm._dgii_ecf_poll_generation !== pollGeneration ||
+			!frm.doc ||
+			frm.doc.name !== invoice_name
+		) {
+			return;
+		}
+
+		frappe.call({
+			method: "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice.get_sales_invoice_ecf_state",
+			args: { name: invoice_name },
+			callback(response) {
+				if (frm._dgii_ecf_poll_generation !== pollGeneration) {
+					return;
+				}
+				const document = response.message;
+				if (!document) {
+					return;
+				}
+
+				if (document.printable) {
+					frm.add_custom_button(
+						__("Representación impresa e-CF"),
+						() => open_ecf_print(invoice_name),
+						__("Imprimir")
+					);
+					return;
+				}
+				if (!allow_retry) return;
+
+				if (document.dgii_status === "Fallo de red") {
+					frm.add_custom_button(__("Reintentar envío a DGII"), () => retry_ecf_submission(frm));
+					return;
+				}
+
+				const pendingStatuses = ["No enviado", "Envío en curso", "Enviado", "En proceso", "No encontrado"];
+				if (pendingStatuses.includes(document.dgii_status) && Date.now() - startedAt < 1800000) {
+					frm._dgii_ecf_poll_timer = setTimeout(pollStatus, 10000);
+				}
+			},
+			error() {
+				if (
+					allow_retry &&
+					frm._dgii_ecf_poll_generation === pollGeneration &&
+					Date.now() - startedAt < 1800000
+				) {
+					frm._dgii_ecf_poll_timer = setTimeout(pollStatus, 15000);
+				}
+			},
+		});
+	};
+
+	pollStatus();
+}
+
+function open_ecf_print(invoice_name) {
+	const print_window = window.open("", "_blank");
+	if (!print_window) {
+		frappe.msgprint(__("Permite las ventanas emergentes para imprimir el e-CF."));
+		return;
+	}
+	print_window.opener = null;
+	print_window.document.write("<!doctype html><html><head><title>Representación impresa e-CF</title></head><body></body></html>");
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice.get_sales_invoice_ecf_print_html",
+		args: { name: invoice_name },
+		callback(response) {
+			if (!response.message || print_window.closed) {
+				print_window.close();
+				return;
+			}
+			print_window.document.open();
+			print_window.document.write(
+				`<!doctype html><html><head><meta charset="utf-8"><title>Representación impresa e-CF</title></head><body>${response.message}</body></html>`
+			);
+			print_window.onload = () => print_window.print();
+			print_window.document.close();
+			print_window.focus();
+		},
+		error() {
+			if (!print_window.closed) {
+				print_window.close();
+			}
+		},
+	});
+}
+
+function retry_ecf_submission(frm) {
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice.retry_sales_invoice_ecf",
+		args: { name: frm.doc.name },
+		freeze: true,
+		callback(response) {
+			frappe.msgprint(response.message?.message || __("Se encoló el reintento de envío a DGII."));
+			frm.reload_doc();
+		},
+	});
 }

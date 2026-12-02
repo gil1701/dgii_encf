@@ -7,6 +7,24 @@ frappe.ui.form.on("ECF Settings", {
 	},
 
 	refresh(frm) {
+		if (!frm.is_new()) {
+			const electronic_invoicing_enabled =
+				frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled);
+			frm.set_intro(
+				electronic_invoicing_enabled
+					? __("La facturación electrónica está activa para esta empresa.")
+					: __("Facturación electrónica pausada: ERPNext permitirá facturas sin crear comprobantes fiscales. Los e-CF y las secuencias existentes se conservan."),
+				electronic_invoicing_enabled ? "green" : "orange"
+			);
+			frm.add_custom_button(
+				electronic_invoicing_enabled
+					? __("Pausar facturación electrónica")
+					: __("Activar facturación electrónica"),
+				() => toggle_electronic_invoicing(frm),
+				__("Facturación electrónica")
+			);
+		}
+
 		if (["TesteCF", "CerteCF", "eCF"].includes(frm.doc.environment)) {
 			const endpoint_fields = ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"];
 			if (endpoint_fields.some((fieldname) => !frm.doc[fieldname])) {
@@ -15,7 +33,7 @@ frappe.ui.form.on("ECF Settings", {
 			frm.add_custom_button(__("Volver a cargar endpoints oficiales"), () => load_official_endpoints(frm, true));
 		}
 
-		if (!frm.is_new() && frm.doc.environment !== "eCF") {
+		if (!frm.is_new() && cint(frm.doc.electronic_invoicing_enabled) && frm.doc.environment !== "eCF") {
 			frm.add_custom_button(__("Probar autenticación"), () => {
 				frappe.call({
 					method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.test_dgii_connection",
@@ -35,11 +53,32 @@ frappe.ui.form.on("ECF Settings", {
 			});
 		}
 
-		if (!frm.is_new() && frm.doc.environment === "TesteCF") {
+		if (!frm.is_new() && cint(frm.doc.electronic_invoicing_enabled) && frm.doc.environment === "TesteCF") {
 			frm.add_custom_button(__("Simular e-CF 31 de proveedor"), () => open_test_ecf31_dialog(frm), __("Simulador"));
 		}
 	},
 });
+
+function toggle_electronic_invoicing(frm) {
+	const enabled = !cint(frm.doc.electronic_invoicing_enabled);
+	const message = enabled
+		? __("Al activarla, los nuevos comprobantes volverán a usar las secuencias y el flujo DGII configurados. ¿Continuar?")
+		: __("Se pausará la generación, firma y envío de nuevos e-CF. Las facturas, comprobantes y secuencias ya existentes no se eliminarán. ¿Continuar?");
+	frappe.confirm(message, () => {
+		frappe.call({
+			method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.set_electronic_invoicing_status",
+			args: { settings_name: frm.doc.name, enabled },
+			freeze: true,
+			freeze_message: enabled ? __("Activando facturación electrónica...") : __("Pausando facturación electrónica..."),
+		}).then((response) => {
+			frappe.show_alert({
+				message: response.message?.message || __("Estado actualizado."),
+				indicator: enabled ? "green" : "orange",
+			});
+			frm.reload_doc();
+		});
+	});
+}
 
 function open_test_ecf31_dialog(frm) {
 	const dialog = new frappe.ui.Dialog({

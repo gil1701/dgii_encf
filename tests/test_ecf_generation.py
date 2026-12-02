@@ -1,6 +1,7 @@
 import base64
 import unittest
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -18,6 +19,8 @@ from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     build_ecf_xml,
     build_rfce_xml,
     is_rfce_required,
+    _invoice_tax_totals,
+    _validate_additional_tax_item_data,
     validate_credit_note_xml_indicator,
 )
 
@@ -68,6 +71,15 @@ def invoice_data(ecf_type="31"):
         "currency": "DOP",
         "grand_total": "236.00",
         "total_taxes_and_charges": "36.00",
+        "taxes": [
+            {
+                "account_head": "ITBIS - Prueba",
+                "description": "ITBIS",
+                "tax_amount": "36.00",
+                "tax_amount_after_discount_amount": "36.00",
+                "included_in_print_rate": 0,
+            }
+        ],
         "outstanding_amount": "236.00",
         "items": [
             {
@@ -120,6 +132,7 @@ class ECFGenerationTests(unittest.TestCase):
                 invoice["items"][0]["rate"] = "100.00"
                 invoice["grand_total"] = "200.00"
                 invoice["total_taxes_and_charges"] = "0.00"
+                invoice["taxes"] = []
                 invoice["outstanding_amount"] = "200.00"
             elif ecf_type == "44":
                 invoice["items"][0]["dgii_tax_indicator"] = "4"
@@ -127,6 +140,7 @@ class ECFGenerationTests(unittest.TestCase):
                 invoice["items"][0]["rate"] = "100.00"
                 invoice["grand_total"] = "200.00"
                 invoice["total_taxes_and_charges"] = "0.00"
+                invoice["taxes"] = []
                 invoice["outstanding_amount"] = "200.00"
             elif ecf_type == "46":
                 invoice["items"][0]["dgii_tax_indicator"] = "3"
@@ -134,6 +148,7 @@ class ECFGenerationTests(unittest.TestCase):
                 invoice["items"][0]["rate"] = "100.00"
                 invoice["grand_total"] = "200.00"
                 invoice["total_taxes_and_charges"] = "0.00"
+                invoice["taxes"] = []
                 invoice["outstanding_amount"] = "200.00"
                 invoice["buyer"].update({"foreign_id": "EXT-123", "country": "Estados Unidos"})
                 invoice["export"] = {
@@ -162,6 +177,7 @@ class ECFGenerationTests(unittest.TestCase):
                 invoice["items"][0]["isr_withheld"] = "30.00"
                 invoice["grand_total"] = "200.00"
                 invoice["total_taxes_and_charges"] = "0.00"
+                invoice["taxes"] = []
                 invoice["outstanding_amount"] = "200.00"
             cases[ecf_type] = invoice
 
@@ -181,6 +197,7 @@ class ECFGenerationTests(unittest.TestCase):
         invoice["source_doctype"] = "Purchase Invoice"
         invoice["grand_total"] = "200.00"
         invoice["total_taxes_and_charges"] = "0.00"
+        invoice["taxes"] = []
         invoice["outstanding_amount"] = "200.00"
         invoice["items"][0].update(
             {
@@ -326,6 +343,7 @@ class ECFGenerationTests(unittest.TestCase):
         invoice = invoice_data("32")
         invoice["grand_total"] = "250000.00"
         invoice["total_taxes_and_charges"] = "0.00"
+        invoice["taxes"] = []
         invoice["outstanding_amount"] = "250000.00"
         invoice["items"][0].update(
             {"dgii_tax_indicator": "3", "qty": "1", "rate": "250000.00", "net_amount": "250000.00"}
@@ -511,6 +529,7 @@ class ECFGenerationTests(unittest.TestCase):
         )
         invoice["grand_total"] = "200.00"
         invoice["total_taxes_and_charges"] = "0.00"
+        invoice["taxes"] = []
         with self.assertRaisesRegex(ValueError, "ISR retenido"):
             build_ecf_xml(invoice, settings_data())
 
@@ -536,11 +555,396 @@ class ECFGenerationTests(unittest.TestCase):
             }
         ]
         invoice["total_taxes_and_charges"] = "45000.00"
+        invoice["taxes"][0]["tax_amount"] = "45000.00"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "45000.00"
         invoice["grand_total"] = "295000.00"
         invoice["outstanding_amount"] = "295000.00"
 
         with self.assertRaisesRegex(ValueError, "identificación y nombre"):
             build_ecf_xml(invoice, settings_data())
+
+    def test_itbis_only_validation_and_xml_totals_for_31_32_and_45(self):
+        for ecf_type in ("31", "32", "45"):
+            with self.subTest(ecf_type=ecf_type):
+                invoice = invoice_data(ecf_type)
+                root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+
+                self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "36.00")
+                self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "236.00")
+                self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorMontoGravado"), "0")
+
+    def test_itbis_included_in_price_is_not_emitted_as_an_exclusive_line(self):
+        invoice = invoice_data("31")
+        invoice["taxes"][0]["included_in_print_rate"] = 1
+
+        with self.assertRaisesRegex(ValueError, "ITBIS incluido en el precio"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_itbis_comparison_uses_the_post_discount_tax_amount(self):
+        invoice = invoice_data("31")
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "32.40"
+
+        itbis, additional = _invoice_tax_totals(invoice, "31")
+
+        self.assertEqual(itbis, Decimal("32.40"))
+        self.assertEqual(additional, Decimal("0.00"))
+
+    def test_serializes_additional_tax_by_dgii_code_and_line(self):
+        invoice = invoice_data("31")
+        invoice["items"][0]["source_row_name"] = "item-1"
+        invoice["taxes"].append(
+            {
+                "name": "tax-1",
+                "account_head": "Propina Legal - Prueba",
+                "description": "Propina Legal",
+                "rate": "10",
+                "tax_amount": "10.00",
+                "tax_amount_after_discount_amount": "10.00",
+                "included_in_print_rate": 0,
+                "dgii_additional_tax_code": "001 - Propina legal (10%)",
+            }
+        )
+        invoice["item_wise_tax_details"] = [
+            {"item_row": "item-1", "tax_row": "tax-1", "rate": "10", "amount": "10.00"}
+        ]
+        invoice["total_taxes_and_charges"] = "46.00"
+        invoice["grand_total"] = "246.00"
+        invoice["outstanding_amount"] = "246.00"
+
+        xml = build_ecf_xml(invoice, settings_data())
+        root = etree.fromstring(xml)
+        additional = root.find("./Encabezado/Totales/ImpuestosAdicionales/ImpuestoAdicional")
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoImpuestoAdicional"), "10.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "246.00")
+        self.assertEqual(additional.findtext("TipoImpuesto"), "001")
+        self.assertEqual(additional.findtext("TasaImpuestoAdicional"), "10.00")
+        self.assertEqual(additional.findtext("OtrosImpuestosAdicionales"), "10.00")
+        self.assertEqual(
+            root.findtext("./DetallesItems/Item/TablaImpuestoAdicional/ImpuestoAdicional/TipoImpuesto"),
+            "001",
+        )
+
+        signed = sign_xml(xml, *make_test_certificate())
+        validate_ecf_xml(signed, "31", invoice["encf"], expected_total="246.00")
+
+    def test_additional_tax_schema_support_for_types_32_33_34_and_45(self):
+        p12, password = make_test_certificate()
+        for ecf_type in ("32", "33", "34", "45"):
+            with self.subTest(ecf_type=ecf_type):
+                invoice = invoice_data(ecf_type)
+                invoice["items"][0]["source_row_name"] = "item-1"
+                invoice["taxes"].append(
+                    {
+                        "name": "tax-1",
+                        "account_head": "Propina Legal - Prueba",
+                        "description": "Propina Legal",
+                        "rate": "5",
+                        "tax_amount": "10.00",
+                        "tax_amount_after_discount_amount": "10.00",
+                        "dgii_additional_tax_code": "001",
+                    }
+                )
+                invoice["item_wise_tax_details"] = [
+                    {"item_row": "item-1", "tax_row": "tax-1", "amount": "10.00"}
+                ]
+                invoice["total_taxes_and_charges"] = "46.00"
+                invoice["grand_total"] = "246.00"
+                invoice["outstanding_amount"] = "246.00"
+                if ecf_type in {"33", "34"}:
+                    invoice["reference"] = {
+                        "encf": "E3100000000009",
+                        "date": "2026-10-25" if ecf_type == "34" else "2026-11-01",
+                        "modification_code": "3",
+                        "reason": "Ajuste de prueba",
+                        "total": "246.00",
+                    }
+
+                xml = build_ecf_xml(invoice, settings_data())
+                signed = sign_xml(xml, p12, password)
+                result = validate_ecf_xml(signed, ecf_type, invoice["encf"], expected_total="246.00")
+
+                self.assertEqual(result["ecf_type"], ecf_type)
+                root = etree.fromstring(signed)
+                self.assertEqual(
+                    root.findtext("./Encabezado/Totales/MontoImpuestoAdicional"),
+                    "10.00",
+                )
+
+    def test_zero_default_optional_dgii_item_values_are_omitted_from_xml(self):
+        invoice = invoice_data("31")
+        invoice["items"][0].update(
+            {
+                "dgii_reference_quantity": 0.0,
+                "dgii_reference_unit": None,
+                "dgii_subquantity": 0.0,
+                "dgii_subquantity_unit": None,
+                "dgii_alcohol_degrees": 0.0,
+                "dgii_reference_unit_price": 0.0,
+            }
+        )
+
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+        item = root.find("./DetallesItems/Item")
+
+        self.assertIsNone(item.find("CantidadReferencia"))
+        self.assertIsNone(item.find("TablaSubcantidad"))
+        self.assertIsNone(item.find("GradosAlcohol"))
+        self.assertIsNone(item.find("PrecioUnitarioReferencia"))
+
+    def test_zero_default_isc_fields_remain_required_when_applicable(self):
+        line = {
+            "additional_tax_codes": [19],
+            "reference_quantity": 0.0,
+            "reference_unit": None,
+            "subquantity": 0.0,
+            "subquantity_unit": None,
+            "alcohol_degrees": 0.0,
+            "reference_unit_price": 0.0,
+        }
+        with self.assertRaisesRegex(ValueError, "Cantidad de referencia y unidad DGII son obligatorias"):
+            _validate_additional_tax_item_data(line)
+
+        line.update(
+            {
+                "additional_tax_codes": [6],
+                "reference_quantity": 1.0,
+                "reference_unit": "7",
+            }
+        )
+        with self.assertRaisesRegex(ValueError, "grados de alcohol DGII son obligatorios"):
+            _validate_additional_tax_item_data(line)
+
+    def test_serializes_isc_specific_tax_and_validates_its_required_item_fields(self):
+        invoice = invoice_data("31")
+        invoice["items"][0].update(
+            {
+                "source_row_name": "item-1",
+                "dgii_reference_quantity": "1.00",
+                "dgii_reference_unit": "7",
+            }
+        )
+        invoice["taxes"][0]["tax_amount"] = "37.80"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "37.80"
+        invoice["taxes"].append(
+            {
+                "name": "tax-isc",
+                "account_head": "ISC - Prueba",
+                "description": "ISC específico",
+                "rate": "10",
+                "tax_amount": "10.00",
+                "tax_amount_after_discount_amount": "10.00",
+                "included_in_print_rate": 0,
+                "dgii_additional_tax_code": "019",
+            }
+        )
+        invoice["item_wise_tax_details"] = [
+            {"item_row": "item-1", "tax_row": "tax-isc", "rate": "10", "amount": "10.00"}
+        ]
+        invoice["total_taxes_and_charges"] = "47.80"
+        invoice["grand_total"] = "247.80"
+        invoice["outstanding_amount"] = "247.80"
+
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "37.80")
+        self.assertEqual(
+            root.findtext("./Encabezado/Totales/ImpuestosAdicionales/ImpuestoAdicional/MontoImpuestoSelectivoConsumoEspecifico"),
+            "10.00",
+        )
+        self.assertEqual(root.findtext("./DetallesItems/Item/CantidadReferencia"), "1.00")
+        self.assertEqual(root.findtext("./DetallesItems/Item/UnidadReferencia"), "7")
+
+        invoice["items"][0]["dgii_reference_quantity"] = None
+        with self.assertRaisesRegex(ValueError, "Cantidad de referencia"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_additional_tax_requires_known_code_rate_and_item_allocation(self):
+        invoice = invoice_data("31")
+        invoice["items"][0]["source_row_name"] = "item-1"
+        invoice["taxes"].append(
+            {
+                "name": "tax-1",
+                "description": "Cargo adicional",
+                "rate": "2",
+                "tax_amount": "4.00",
+                "dgii_additional_tax_code": "",
+            }
+        )
+        invoice["item_wise_tax_details"] = [
+            {"item_row": "item-1", "tax_row": "tax-1", "amount": "4.00"}
+        ]
+        invoice["total_taxes_and_charges"] = "40.00"
+        invoice["grand_total"] = "240.00"
+        invoice["outstanding_amount"] = "240.00"
+
+        with self.assertRaisesRegex(ValueError, "código de impuesto adicional DGII"):
+            build_ecf_xml(invoice, settings_data())
+
+        invoice["taxes"][1]["dgii_additional_tax_code"] = "040"
+        with self.assertRaisesRegex(ValueError, "entre 001 y 039"):
+            build_ecf_xml(invoice, settings_data())
+
+        invoice["taxes"][1]["dgii_additional_tax_code"] = "001"
+        invoice["taxes"][1]["tax_amount"] = "5.00"
+        invoice["taxes"][1]["tax_amount_after_discount_amount"] = "5.00"
+        with self.assertRaisesRegex(ValueError, "desglose por línea"):
+            build_ecf_xml(invoice, settings_data())
+
+        invoice["taxes"][1]["tax_amount"] = "4.00"
+        invoice["taxes"][1]["tax_amount_after_discount_amount"] = "4.00"
+        invoice["item_wise_tax_details"] = []
+        with self.assertRaisesRegex(ValueError, "desglose por línea"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_serializes_advalorem_tax_and_multiple_codes_in_the_item(self):
+        invoice = invoice_data("31")
+        invoice["items"][0]["source_row_name"] = "item-1"
+        invoice["taxes"][0]["tax_amount"] = "37.80"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "37.80"
+        invoice["taxes"].extend(
+            [
+                {
+                    "name": "tax-tip",
+                    "account_head": "Propina Legal - Prueba",
+                    "description": "Propina Legal",
+                    "rate": "5",
+                    "tax_amount": "10.00",
+                    "tax_amount_after_discount_amount": "10.00",
+                    "dgii_additional_tax_code": "001",
+                },
+                {
+                    "name": "tax-advalorem",
+                    "account_head": "ISC Advalorem - Prueba",
+                    "description": "ISC Advalorem",
+                    "rate": "5",
+                    "tax_amount": "10.00",
+                    "tax_amount_after_discount_amount": "10.00",
+                    "dgii_additional_tax_code": "023",
+                },
+            ]
+        )
+        invoice["item_wise_tax_details"] = [
+            {"item_row": "item-1", "tax_row": "tax-tip", "amount": "10.00"},
+            {"item_row": "item-1", "tax_row": "tax-advalorem", "amount": "10.00"},
+        ]
+        invoice["total_taxes_and_charges"] = "57.80"
+        invoice["grand_total"] = "257.80"
+        invoice["outstanding_amount"] = "257.80"
+
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+        additional_taxes = root.findall("./Encabezado/Totales/ImpuestosAdicionales/ImpuestoAdicional")
+        item_codes = root.findall("./DetallesItems/Item/TablaImpuestoAdicional/ImpuestoAdicional/TipoImpuesto")
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoImpuestoAdicional"), "20.00")
+        self.assertEqual(additional_taxes[0].findtext("TipoImpuesto"), "001")
+        self.assertEqual(additional_taxes[0].findtext("OtrosImpuestosAdicionales"), "10.00")
+        self.assertEqual(additional_taxes[1].findtext("TipoImpuesto"), "023")
+        self.assertEqual(additional_taxes[1].findtext("MontoImpuestoSelectivoConsumoAdvalorem"), "10.00")
+        self.assertEqual([code.text for code in item_codes], ["001", "023"])
+
+    def test_rfce_preserves_additional_tax_totals_without_ecf_rate_field(self):
+        invoice = invoice_data("32")
+        invoice["items"][0]["source_row_name"] = "item-1"
+        invoice["taxes"].append(
+            {
+                "name": "tax-1",
+                "account_head": "Propina Legal - Prueba",
+                "description": "Propina Legal",
+                "rate": "10",
+                "tax_amount": "10.00",
+                "tax_amount_after_discount_amount": "10.00",
+                "dgii_additional_tax_code": "001",
+            }
+        )
+        invoice["item_wise_tax_details"] = [
+            {"item_row": "item-1", "tax_row": "tax-1", "amount": "10.00"}
+        ]
+        invoice["total_taxes_and_charges"] = "46.00"
+        invoice["grand_total"] = "246.00"
+        invoice["outstanding_amount"] = "246.00"
+
+        signed_ecf = sign_xml(build_ecf_xml(invoice, settings_data()), *make_test_certificate())
+        rfce = build_rfce_xml(signed_ecf)
+        signed_rfce = sign_xml(rfce, *make_test_certificate())
+        root = etree.fromstring(signed_rfce)
+        additional = root.find("./Encabezado/Totales/ImpuestosAdicionales/ImpuestoAdicional")
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoImpuestoAdicional"), "10.00")
+        self.assertEqual(additional.findtext("OtrosImpuestosAdicionales"), "10.00")
+        self.assertIsNone(additional.find("TasaImpuestoAdicional"))
+        self.assertEqual(validate_rfce_xml(signed_rfce)["encf"], invoice["encf"])
+
+    def test_missing_itbis_tax_rows_cannot_be_replaced_by_the_aggregate_total(self):
+        invoice = invoice_data("31")
+        invoice["taxes"] = []
+
+        with self.assertRaisesRegex(ValueError, "ITBIS calculado desde los indicadores"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_real_itbis_discrepancy_above_existing_tolerance_is_rejected(self):
+        invoice = invoice_data("31")
+        invoice["taxes"][0]["tax_amount"] = "35.97"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "35.97"
+        invoice["total_taxes_and_charges"] = "35.97"
+        invoice["grand_total"] = "235.97"
+        invoice["outstanding_amount"] = "235.97"
+
+        with self.assertRaisesRegex(ValueError, "ITBIS calculado desde los indicadores"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_itbis_rounding_is_applied_per_line_before_the_total_comparison(self):
+        invoice = invoice_data("31")
+        invoice["items"] = [
+            {
+                "item_name": f"Línea de prueba {index}",
+                "qty": "1",
+                "rate": "0.03",
+                "amount": "0.03",
+                "net_amount": "0.03",
+                "dgii_tax_indicator": "1",
+            }
+            for index in range(1, 4)
+        ]
+        invoice["taxes"][0]["tax_amount"] = "0.03"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "0.03"
+        invoice["total_taxes_and_charges"] = "0.03"
+        invoice["grand_total"] = "0.12"
+        invoice["outstanding_amount"] = "0.12"
+
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "0.03")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoGravadoI1"), "0.09")
+
+    def test_zero_rate_and_exempt_indicators_do_not_create_itbis(self):
+        for indicator, total_field in (("3", "MontoGravadoI3"), ("4", "MontoExento")):
+            with self.subTest(indicator=indicator):
+                invoice = invoice_data("31")
+                invoice["items"][0]["dgii_tax_indicator"] = indicator
+                invoice["taxes"] = []
+                invoice["total_taxes_and_charges"] = "0.00"
+                invoice["grand_total"] = "200.00"
+                invoice["outstanding_amount"] = "200.00"
+
+                root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+                totals = root.find("./Encabezado/Totales")
+
+                self.assertEqual(root.findtext(f"./Encabezado/Totales/{total_field}"), "200.00")
+                self.assertIsNone(totals.find("TotalITBIS"))
+
+    def test_type_44_still_requires_exempt_indicator_and_zero_itbis(self):
+        invoice = invoice_data("44")
+        invoice["items"][0]["dgii_tax_indicator"] = "1"
+        invoice["taxes"] = []
+        invoice["total_taxes_and_charges"] = "0.00"
+        invoice["grand_total"] = "200.00"
+        invoice["outstanding_amount"] = "200.00"
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+
+        self.assertEqual(root.findtext("./DetallesItems/Item/IndicadorFacturacion"), "4")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoExento"), "200.00")
+        self.assertIsNone(root.find("./Encabezado/Totales/TotalITBIS"))
 
 
 if __name__ == "__main__":

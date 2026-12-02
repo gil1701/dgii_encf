@@ -97,6 +97,14 @@ def build_random_ecf31(issuer, buyer, income_type="01"):
         "currency": "DOP",
         "grand_total": str(grand_total),
         "total_taxes_and_charges": str(tax_total),
+        "taxes": [
+            {
+                "account_head": "ITBIS - Prueba",
+                "description": "ITBIS",
+                "tax_amount": str(tax_total),
+                "included_in_print_rate": 0,
+            }
+        ],
         "outstanding_amount": str(grand_total),
         "items": items,
     }

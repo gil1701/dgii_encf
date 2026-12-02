@@ -64,6 +64,52 @@
   "width": null
  },
  {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice",
+  "fieldname": "dgii_modified_ecf_document",
+  "fieldtype": "Link",
+  "label": "e-CF original modificado",
+  "description": "Se completa desde la factura original indicada en la nota o se puede seleccionar manualmente.",
+  "options": "ECF Document",
+  "insert_after": "dgii_ecf_type",
+  "depends_on": "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+  "module": "dgii_encf",
+  "name": "Sales Invoice-dgii_modified_ecf_document",
+  "read_only": 0,
+  "reqd": 0
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice",
+  "fieldname": "dgii_modification_code",
+  "fieldtype": "Select",
+  "label": "Código de modificación e-CF",
+  "options": "\n1 - Anula el NCF modificado (anulación total)\n2 - Corrige el texto del comprobante fiscal modificado\n3 - Corrige los montos del NCF modificado",
+  "insert_after": "dgii_modified_ecf_document",
+  "depends_on": "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+  "mandatory_depends_on": "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+  "module": "dgii_encf",
+  "name": "Sales Invoice-dgii_modification_code",
+  "read_only": 0,
+  "reqd": 0
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice",
+  "fieldname": "dgii_modification_reason",
+  "fieldtype": "Data",
+  "label": "Detalle de la razón de modificación e-CF",
+  "length": 90,
+  "description": "Motivo concreto de la nota de crédito o débito; máximo 90 caracteres.",
+  "insert_after": "dgii_modification_code",
+  "depends_on": "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+  "mandatory_depends_on": "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+  "module": "dgii_encf",
+  "name": "Sales Invoice-dgii_modification_reason",
+  "read_only": 0,
+  "reqd": 0
+ },
+ {
   "alignment": null,
   "allow_bulk_edit": 0,
   "allow_in_quick_entry": 0,
@@ -984,5 +1030,147 @@
   "translatable": 0,
   "unique": 0,
   "width": null
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Taxes and Charges",
+  "fieldname": "dgii_additional_tax_code",
+  "fieldtype": "Select",
+  "insert_after": "description",
+  "label": "Código de impuesto adicional DGII",
+  "module": "dgii_encf",
+  "name": "Sales Taxes and Charges-dgii_additional_tax_code",
+  "options": "\n001 - Propina legal (10%)\n002 - CDT: Contribución al Desarrollo de las Telecomunicaciones (2%)\n003 - ISC: servicios de seguros en general (16%)\n004 - ISC: servicios de telecomunicaciones (10%)\n005 - Impuesto por expedición de primera placa de vehículos (17%)\n006 - ISC específico: cerveza (monto vigente DGII)\n007 - ISC específico: vinos de uva (monto vigente DGII)\n008 - ISC específico: vermut y demás vinos de uvas frescas (monto vigente DGII)\n009 - ISC específico: demás bebidas fermentadas (monto vigente DGII)\n010 - ISC específico: alcohol etílico sin desnaturalizar, 80% o más (monto vigente DGII)\n011 - ISC específico: alcohol etílico sin desnaturalizar, menos de 80% (monto vigente DGII)\n012 - ISC específico: aguardientes de uva (monto vigente DGII)\n013 - ISC específico: whisky (monto vigente DGII)\n014 - ISC específico: ron y demás aguardientes de caña (monto vigente DGII)\n015 - ISC específico: gin y ginebra (monto vigente DGII)\n016 - ISC específico: vodka (monto vigente DGII)\n017 - ISC específico: licores (monto vigente DGII)\n018 - ISC específico: demás bebidas y alcoholes (monto vigente DGII)\n019 - ISC específico: cigarrillos con tabaco, cajetilla de 20 unidades (monto vigente DGII)\n020 - ISC específico: demás cigarrillos, cajetilla de 20 unidades (monto vigente DGII)\n021 - ISC específico: cigarrillos con tabaco, cajetilla de 10 unidades (monto vigente DGII)\n022 - ISC específico: demás cigarrillos, cajetilla de 10 unidades (monto vigente DGII)\n023 - ISC ad valorem: cerveza (10%)\n024 - ISC ad valorem: vinos de uva (10%)\n025 - ISC ad valorem: vermut y demás vinos de uvas frescas (10%)\n026 - ISC ad valorem: demás bebidas fermentadas (10%)\n027 - ISC ad valorem: alcohol etílico sin desnaturalizar, 80% o más (10%)\n028 - ISC ad valorem: alcohol etílico sin desnaturalizar, menos de 80% (10%)\n029 - ISC ad valorem: aguardientes de uva (10%)\n030 - ISC ad valorem: whisky (10%)\n031 - ISC ad valorem: ron y demás aguardientes de caña (10%)\n032 - ISC ad valorem: gin y ginebra (10%)\n033 - ISC ad valorem: vodka (10%)\n034 - ISC ad valorem: licores (10%)\n035 - ISC ad valorem: demás bebidas y alcoholes (10%)\n036 - ISC ad valorem: cigarrillos con tabaco, cajetilla de 20 unidades (20%)\n037 - ISC ad valorem: demás cigarrillos, cajetilla de 20 unidades (20%)\n038 - ISC ad valorem: cigarrillos con tabaco, cajetilla de 10 unidades (20%)\n039 - ISC ad valorem: demás cigarrillos, cajetilla de 10 unidades (20%)"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Taxes and Charges",
+  "fieldname": "dgii_additional_tax_code",
+  "fieldtype": "Select",
+  "insert_after": "description",
+  "label": "Código de impuesto adicional DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Taxes and Charges-dgii_additional_tax_code",
+  "options": "\n001 - Propina legal (10%)\n002 - CDT: Contribución al Desarrollo de las Telecomunicaciones (2%)\n003 - ISC: servicios de seguros en general (16%)\n004 - ISC: servicios de telecomunicaciones (10%)\n005 - Impuesto por expedición de primera placa de vehículos (17%)\n006 - ISC específico: cerveza (monto vigente DGII)\n007 - ISC específico: vinos de uva (monto vigente DGII)\n008 - ISC específico: vermut y demás vinos de uvas frescas (monto vigente DGII)\n009 - ISC específico: demás bebidas fermentadas (monto vigente DGII)\n010 - ISC específico: alcohol etílico sin desnaturalizar, 80% o más (monto vigente DGII)\n011 - ISC específico: alcohol etílico sin desnaturalizar, menos de 80% (monto vigente DGII)\n012 - ISC específico: aguardientes de uva (monto vigente DGII)\n013 - ISC específico: whisky (monto vigente DGII)\n014 - ISC específico: ron y demás aguardientes de caña (monto vigente DGII)\n015 - ISC específico: gin y ginebra (monto vigente DGII)\n016 - ISC específico: vodka (monto vigente DGII)\n017 - ISC específico: licores (monto vigente DGII)\n018 - ISC específico: demás bebidas y alcoholes (monto vigente DGII)\n019 - ISC específico: cigarrillos con tabaco, cajetilla de 20 unidades (monto vigente DGII)\n020 - ISC específico: demás cigarrillos, cajetilla de 20 unidades (monto vigente DGII)\n021 - ISC específico: cigarrillos con tabaco, cajetilla de 10 unidades (monto vigente DGII)\n022 - ISC específico: demás cigarrillos, cajetilla de 10 unidades (monto vigente DGII)\n023 - ISC ad valorem: cerveza (10%)\n024 - ISC ad valorem: vinos de uva (10%)\n025 - ISC ad valorem: vermut y demás vinos de uvas frescas (10%)\n026 - ISC ad valorem: demás bebidas fermentadas (10%)\n027 - ISC ad valorem: alcohol etílico sin desnaturalizar, 80% o más (10%)\n028 - ISC ad valorem: alcohol etílico sin desnaturalizar, menos de 80% (10%)\n029 - ISC ad valorem: aguardientes de uva (10%)\n030 - ISC ad valorem: whisky (10%)\n031 - ISC ad valorem: ron y demás aguardientes de caña (10%)\n032 - ISC ad valorem: gin y ginebra (10%)\n033 - ISC ad valorem: vodka (10%)\n034 - ISC ad valorem: licores (10%)\n035 - ISC ad valorem: demás bebidas y alcoholes (10%)\n036 - ISC ad valorem: cigarrillos con tabaco, cajetilla de 20 unidades (20%)\n037 - ISC ad valorem: demás cigarrillos, cajetilla de 20 unidades (20%)\n038 - ISC ad valorem: cigarrillos con tabaco, cajetilla de 10 unidades (20%)\n039 - ISC ad valorem: demás cigarrillos, cajetilla de 10 unidades (20%)"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_reference_quantity",
+  "fieldtype": "Float",
+  "insert_after": "qty",
+  "label": "Cantidad de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_reference_quantity"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_reference_unit",
+  "fieldtype": "Data",
+  "insert_after": "dgii_reference_quantity",
+  "label": "Unidad de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_reference_unit"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_subquantity",
+  "fieldtype": "Float",
+  "insert_after": "dgii_reference_unit",
+  "label": "Subcantidad DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_subquantity"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_subquantity_unit",
+  "fieldtype": "Data",
+  "insert_after": "dgii_subquantity",
+  "label": "Unidad de subcantidad DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_subquantity_unit"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_alcohol_degrees",
+  "fieldtype": "Float",
+  "insert_after": "dgii_subquantity_unit",
+  "label": "Grados de alcohol DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_alcohol_degrees"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgii_reference_unit_price",
+  "fieldtype": "Currency",
+  "insert_after": "dgii_alcohol_degrees",
+  "label": "Precio unitario de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Sales Invoice Item-dgii_reference_unit_price"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_reference_quantity",
+  "fieldtype": "Float",
+  "insert_after": "dgii_isr_withheld",
+  "label": "Cantidad de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_reference_quantity"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_reference_unit",
+  "fieldtype": "Data",
+  "insert_after": "dgii_reference_quantity",
+  "label": "Unidad de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_reference_unit"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_subquantity",
+  "fieldtype": "Float",
+  "insert_after": "dgii_reference_unit",
+  "label": "Subcantidad DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_subquantity"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_subquantity_unit",
+  "fieldtype": "Data",
+  "insert_after": "dgii_subquantity",
+  "label": "Unidad de subcantidad DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_subquantity_unit"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_alcohol_degrees",
+  "fieldtype": "Float",
+  "insert_after": "dgii_subquantity_unit",
+  "label": "Grados de alcohol DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_alcohol_degrees"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice Item",
+  "fieldname": "dgii_reference_unit_price",
+  "fieldtype": "Currency",
+  "insert_after": "dgii_alcohol_degrees",
+  "label": "Precio unitario de referencia DGII",
+  "module": "dgii_encf",
+  "name": "Purchase Invoice Item-dgii_reference_unit_price"
  }
 ]

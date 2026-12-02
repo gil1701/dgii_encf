@@ -46,6 +46,26 @@ frappe.ui.form.on("ECF Received Document", {
 		if (frm.doc.document_kind !== "e-CF recibido" || frm.doc.acknowledgement_status !== "Recibido") {
 			return;
 		}
+		if (
+			frm.doc.dgii_ecf_status_checked_at &&
+			["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_ecf_status)
+		) {
+			frm.add_custom_button(__("Representación impresa"), () => {
+				const params = new URLSearchParams({
+					doctype: frm.doctype,
+					name: frm.doc.name,
+					format: "DGII e-CF recibido RI",
+					no_letterhead: "1",
+					trigger_print: "1",
+				});
+				window.open(`/printview?${params.toString()}`, "_blank", "noopener");
+			}, __("Imprimir"));
+		}
+		frappe.call({
+			method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_electronic_invoicing_status",
+			args: { company: frm.doc.company },
+		}).then((response) => {
+			if (response.message?.enabled === false) return;
 
 		frm.set_intro(
 			__("Consulta el estado directamente en DGII antes de emitir la aprobación comercial. La consulta en línea no sustituye la revisión contable."),
@@ -67,22 +87,6 @@ frappe.ui.form.on("ECF Received Document", {
 				frm.reload_doc();
 			});
 		}, __("DGII"));
-		if (
-			frm.doc.dgii_ecf_status_checked_at &&
-			["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_ecf_status)
-		) {
-			frm.add_custom_button(__("Representación impresa"), () => {
-				const params = new URLSearchParams({
-					doctype: frm.doctype,
-					name: frm.doc.name,
-					format: "DGII e-CF recibido RI",
-					no_letterhead: "1",
-					trigger_print: "1",
-				});
-				window.open(`/printview?${params.toString()}`, "_blank", "noopener");
-			}, __("Imprimir"));
-		}
-
 		if (
 			!frm.doc.commercial_approval_file &&
 			frm.doc.dgii_ecf_status_checked_at &&
@@ -149,6 +153,7 @@ frappe.ui.form.on("ECF Received Document", {
 				frappe.new_doc("Purchase Invoice", response.message);
 			});
 		}, __("e-CF"));
+		});
 	},
 });
 

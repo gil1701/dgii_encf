@@ -29,5 +29,5 @@ def make_debit_note_from_sales_invoice(source_name, target_doc=None):
         frappe.throw(_(str(error)), frappe.ValidationError)
 
     debit_note = frappe.copy_doc(source, ignore_no_copy=True)
-    prepare_debit_note_document(debit_note, source.name)
+    prepare_debit_note_document(debit_note, source.name, original_ecf.name)
     return debit_note
