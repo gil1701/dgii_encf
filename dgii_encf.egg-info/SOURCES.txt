@@ -33,6 +33,7 @@ dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py
 dgii_encf/dgii_encf/doctype/ecf_document/sales_invoice.py
 dgii_encf/dgii_encf/doctype/ecf_document/schema_validation.py
 dgii_encf/dgii_encf/doctype/ecf_document/signing.py
+dgii_encf/dgii_encf/doctype/ecf_document/source_deletion.py
 dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py
 dgii_encf/dgii_encf/doctype/ecf_document/validation.py
 dgii_encf/dgii_encf/doctype/ecf_document/validation_workflow.py
@@ -74,6 +75,7 @@ dgii_encf/dgii_encf/doctype/ecf_settings/__init__.py
 dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py
+dgii_encf/dgii_encf/doctype/ecf_settings/feature_control.py
 dgii_encf/dgii_encf/fixtures/print_format.json
 dgii_encf/dgii_encf/workspace/dgii/dgii.json
 dgii_encf/fixtures/custom_field.json
@@ -97,6 +99,7 @@ tests/test_dgii_endpoints.py
 tests/test_dgii_mock.py
 tests/test_ecf_company_address.py
 tests/test_ecf_discount_xml.py
+tests/test_ecf_feature_control.py
 tests/test_ecf_generation.py
 tests/test_ecf_printing.py
 tests/test_ecf_submission_policy.py
