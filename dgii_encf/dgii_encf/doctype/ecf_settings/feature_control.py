@@ -1,0 +1,52 @@
+def electronic_invoicing_enabled(value):
+    """Treat only an explicit false value as a pause for backward compatibility."""
+    if value is None:
+        return True
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().casefold() in {"1", "true", "yes"}
+
+
+def is_electronic_invoicing_enabled(company=None):
+    import frappe
+
+    if company:
+        settings = frappe.db.get_value(
+            "ECF Settings",
+            {"company": company},
+            ["name", "electronic_invoicing_enabled"],
+            as_dict=True,
+        )
+        if not settings:
+            return False
+        value = settings.electronic_invoicing_enabled
+        return electronic_invoicing_enabled(value)
+
+    settings = frappe.get_all("ECF Settings", fields=["electronic_invoicing_enabled"])
+    if not settings:
+        return False
+    return any(electronic_invoicing_enabled(row.electronic_invoicing_enabled) for row in settings)
+
+
+def lock_electronic_invoicing_enabled(company):
+    import frappe
+
+    rows = frappe.db.sql(
+        "SELECT electronic_invoicing_enabled FROM `tabECF Settings` WHERE company = %s FOR UPDATE",
+        (company,),
+        as_dict=True,
+    )
+    if not rows:
+        return False
+    return electronic_invoicing_enabled(rows[0].electronic_invoicing_enabled)
+
+
+def ensure_electronic_invoicing_enabled(company=None):
+    import frappe
+    from frappe import _
+
+    if not is_electronic_invoicing_enabled(company):
+        frappe.throw(
+            _("La facturación electrónica está pausada para esta empresa. Actívala en ECF Settings para continuar."),
+            frappe.ValidationError,
+        )
