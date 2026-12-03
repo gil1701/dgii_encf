@@ -42,6 +42,25 @@ bench build --app dgii_encf
 
 Al instalarla, quedan disponibles las funciones incluidas en esta app —generación y validación de e-CF, secuencias, notas, compras, servicios entrantes, consulta y aprobación comercial— y los scripts de interfaz. No se copian datos de otro sitio ni se crean rangos fiscales ficticios. Para habilitar una empresa, configura por separado:
 
+#### Qué se replica al instalar `dgii_encf` en otro sitio
+
+El código de esta app incluye y versiona los DocTypes `ECF Document`, `ECF Received Document`, `ECF Sequence`, `ECF Settings` y `ECF Minor Expense` (incluido su detalle), el espacio de trabajo en español, permisos por rol definidos en los DocTypes, campos personalizados, formatos RI, traducciones, esquemas XSD, hooks de ventas/compras/gastos y la consulta programada de estados pendientes. `after_install` y `after_migrate` crean el usuario técnico entrante sin roles y aseguran ambos formatos de impresión. Por ello, instala la app desde su repositorio/paquete y ejecuta la migración en cada base de datos de sitio; no copies manualmente los DocTypes ni crees esos campos y formatos en Desk.
+
+La instalación del código **no clona el estado ni los datos del sitio de prueba**. Para cada sitio/empresa configura `ECF Settings`, los rangos autorizados y los datos contables/fiscales propios. Certificados privados, contraseñas, tokens, huellas autorizadas, URLs privadas de proveedores, `Company.tax_id`, proveedores, artículos, plantillas de impuestos y cualquier secuencia real deben cargarse o validarse en el destino; no se distribuyen en fixtures ni se inventan durante la instalación. Conserva respaldos y verifica credenciales, ambiente y autorización de cada secuencia antes de emitir.
+
+El flujo base de emisión de `Sales Invoice` vive en `dgii_encf` y se ejecuta también cuando POSNext u otra integración somete el DocType estándar. La experiencia propia de POSNext —captura de tipo e-CF/RNC en su checkout Vue, consulta del padrón DGII local, devoluciones e-CF 34, pausa global por empresa y datos/QR del recibo POS— está versionada en la app complementaria `pos_next`. Para recibir la implementación completa deben desplegarse ambas apps compatibles; `dgii_encf` mantiene POSNext como dependencia opcional para que los sitios ERPNext sin POS puedan instalarla.
+
+El código POSNext debe proceder del repositorio/branch personalizado que contiene esas funciones; no basta con instalar una versión estándar que no las incluya. Mantén ambos checkouts en las revisiones aprobadas y en `apps/dgii_encf` y `apps/pos_next`; el script coordinado comprueba que la API e-CF de POSNext está disponible, migra y compila las dos apps y ejecuta las pruebas Python/JavaScript relacionadas. Para reproducir un despliegue, registra las revisiones de ambos repositorios en el proceso de publicación. No copia los datos del sitio de prueba: certificados, claves, URLs privadas, configuración de empresa y secuencias autorizadas se preparan en cada destino.
+
+Desde la raíz del bench, con ERPNext ya instalado y las dos apps presentes, ejecuta el modo `install` para un sitio nuevo o `update` para un sitio existente (este último crea respaldo de base y archivos antes de migrar):
+
+```bash
+bash apps/dgii_encf/scripts/deploy_pos_next_integration.sh <sitio> install
+bash apps/dgii_encf/scripts/deploy_pos_next_integration.sh <sitio> update
+```
+
+Para validar sin migrar, compilar ni reiniciar servicios, usa el modo `verify`. El script no reinicia workers ni servicios, ya que el procedimiento depende de la infraestructura; hazlo después del despliegue. Instala/actualiza el código POSNext desde la revisión compatible por separado antes de ejecutar el script. Los modos `install` y `update` necesitan el runtime Node requerido por Frappe 16 (Node 24 o superior) y las dependencias de pruebas de `apps/pos_next/POS` disponibles.
+
 1. Crea `ECF Settings` para la empresa; configura el tipo de ingresos, la forma de pago predeterminada y, cuando haga falta, la dirección fiscal.
 2. Carga en `ECF Sequence` únicamente un rango **realmente autorizado por DGII**, su vencimiento y el tipo que vayas a probar.
 3. En cada `Item`, elige el indicador fiscal 1 (18%), 2 (16%), 3 (0%) o 4 (exento) que coincida con sus impuestos en ERPNext. En e-CF 41, la app genera el indicador de retención `1` e incluye `MontoITBISRetenido` en cada línea y `TotalITBISRetenido` en la cabecera, ambos como `0.00` cuando la retención no aplique. Si la operación sí está sujeta a retención, registra el monto fiscal correcto; no asumas que una compra de bienes está exenta de retención por ser mercancía. Para e-CF 47, completa el indicador por línea y el ISR retenido, incluso si es `0.00`.

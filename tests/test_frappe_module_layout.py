@@ -64,6 +64,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "jinja",
                 "after_install",
                 "after_migrate",
+                "doc_events",
+                "scheduler_events",
             }
         }
 
@@ -154,6 +156,45 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(ri_format["doc_type"], "ECF Document")
         self.assertEqual(ri_format["print_format_type"], "Jinja")
         self.assertIn("ecf_print_html(doc.name)", ri_format["html"])
+        received_ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
+        self.assertEqual(received_ri_format["doc_type"], "ECF Received Document")
+        self.assertIn("ecf_received_print_html(doc.name)", received_ri_format["html"])
+
+        module_package = app_package / "dgii_encf"
+        installed_doctypes = {
+            json.loads(path.read_text(encoding="utf-8"))["name"]
+            for path in (module_package / "doctype").glob("*/*.json")
+        }
+        self.assertEqual(
+            installed_doctypes,
+            {
+                "ECF Document",
+                "ECF Minor Expense",
+                "ECF Minor Expense Item",
+                "ECF Received Document",
+                "ECF Sequence",
+                "ECF Settings",
+            },
+        )
+        settings = json.loads(
+            (module_package / "doctype/ecf_settings/ecf_settings.json").read_text(encoding="utf-8")
+        )
+        enabled_field = next(field for field in settings["fields"] if field["fieldname"] == "electronic_invoicing_enabled")
+        self.assertEqual((enabled_field["fieldtype"], enabled_field["default"]), ("Check", "1"))
+        self.assertEqual(enabled_field["read_only"], 1)
+
+        self.assertEqual(
+            set(hook_values["doc_events"]),
+            {"Sales Invoice", "Purchase Invoice", "ECF Minor Expense"},
+        )
+        self.assertIn("on_submit", hook_values["doc_events"]["Sales Invoice"])
+        self.assertIn("on_submit", hook_values["doc_events"]["Purchase Invoice"])
+        self.assertIn("on_submit", hook_values["doc_events"]["ECF Minor Expense"])
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
+            hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
+        )
+
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
         self.assertEqual(hook_values["after_install"], setup_hook)
         self.assertEqual(hook_values["after_migrate"], setup_hook)
@@ -168,11 +209,37 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         manifest = (app_package.parent / "MANIFEST.in").read_text(encoding="utf-8")
         setup = (app_package.parent / "setup.py").read_text(encoding="utf-8")
-        for extension in ("json", "js", "xml", "xsd", "svg"):
+        for extension in ("json", "js", "css", "csv", "html", "md", "txt", "xml", "xsd", "svg"):
             with self.subTest(extension=extension):
                 self.assertIn(f"*.{extension}", manifest)
         self.assertIn("include_package_data=True", setup)
         self.assertIn('"qrcode>=7.4,<9"', setup)
+
+        readme = (app_package.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Qué se replica al instalar `dgii_encf` en otro sitio", readme)
+        self.assertIn("experiencia propia de POSNext", readme)
+        self.assertIn("apps/dgii_encf/scripts/deploy_pos_next_integration.sh", readme)
+        self.assertIn("bench --site <sitio> migrate", readme)
+
+    def test_pos_next_customizations_have_a_coordinated_install_and_verification_flow(self):
+        project_root = Path(__file__).resolve().parents[1]
+        deployment_script = project_root / "scripts/deploy_pos_next_integration.sh"
+        self.assertTrue(deployment_script.is_file())
+        script = deployment_script.read_text(encoding="utf-8")
+        for expected in (
+            "install-app dgii_encf",
+            "install-app pos_next",
+            "backup --with-files",
+            "--app dgii_encf",
+            "--app pos_next",
+            "is_pos_ecf_enabled",
+            "pos_next.test_pos_ecf_toggle",
+            "dgiiEcf.spec.js",
+            "dgiiEcfReceipt.spec.js",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, script)
+        self.assertNotIn("bench restart", script)
 
     def test_ecf_type_labels_are_shown_without_changing_the_stored_codes(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

@@ -14,6 +14,8 @@
   <component name="ChangeListManager">
     <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Agregada interruptor de activar y desactivar facturacion electronica">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -150,7 +152,7 @@
       <workItem from="1795823926325" duration="43016000" />
       <workItem from="1795914970424" duration="15122000" />
       <workItem from="1795976228364" duration="6224000" />
-      <workItem from="1796051894242" duration="71472000" />
+      <workItem from="1796051894242" duration="73929000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -200,7 +202,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796250139408</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="Agregada interruptor de activar y desactivar facturacion electronica">
+      <option name="closed" value="true" />
+      <created>1796264693719</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1796264693719</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -210,7 +220,8 @@
     <MESSAGE value="DGII facturacion electronica" />
     <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora" />
     <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora v2" />
-    <option name="LAST_COMMIT_MESSAGE" value="DGII facturacion electronica implentada con exito hasta ahora v2" />
+    <MESSAGE value="Agregada interruptor de activar y desactivar facturacion electronica" />
+    <option name="LAST_COMMIT_MESSAGE" value="Agregada interruptor de activar y desactivar facturacion electronica" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
