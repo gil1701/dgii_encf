@@ -10,6 +10,7 @@ from frappe.model.document import Document
 from frappe.utils.file_manager import get_content_hash
 
 from dgii_encf.dgii_fiscal_reports.reporting import (
+    CURRENCY_ROUNDING_TOLERANCE,
     ReportValidationError,
     build_606_txt,
     build_607_txt,
@@ -533,6 +534,42 @@ def _get_source_rows(report):
     )
 
 
+def _get_valid_base_rounding_adjustment(invoice, gross_total, rounded_total, conversion_rate):
+    base_adjustment_value = invoice.get("base_rounding_adjustment")
+    transaction_adjustment_value = invoice.get("rounding_adjustment")
+    if base_adjustment_value in (None, "") and transaction_adjustment_value in (None, ""):
+        return None
+
+    conversion_rate = _decimal(conversion_rate)
+    if conversion_rate <= 0:
+        return None
+
+    if transaction_adjustment_value not in (None, ""):
+        if invoice.get("grand_total") in (None, "") or invoice.get("rounded_total") in (None, ""):
+            return None
+        transaction_adjustment = _decimal(transaction_adjustment_value)
+        if _decimal(invoice.get("grand_total")) + transaction_adjustment != _decimal(invoice.get("rounded_total")):
+            return None
+        expected_base_adjustment = (transaction_adjustment * conversion_rate).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if (
+            base_adjustment_value not in (None, "")
+            and _decimal(base_adjustment_value) != expected_base_adjustment
+        ):
+            return None
+        base_adjustment = expected_base_adjustment
+    else:
+        base_adjustment = _decimal(base_adjustment_value)
+
+    if _decimal(gross_total) + base_adjustment != _decimal(rounded_total):
+        return None
+    rounding_limit = CURRENCY_ROUNDING_TOLERANCE * conversion_rate
+    if abs(base_adjustment) > rounding_limit:
+        return None
+    return base_adjustment
+
+
 def _get_purchase_invoice_rows(company, start_date, end_date, environment):
     filters = {"company": company, "docstatus": 1}
     invoices = frappe.get_all(
@@ -635,12 +672,18 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * conversion_rate
+        rounding_adjustment = _get_valid_base_rounding_adjustment(
+            invoice, gross_total, rounded_total, conversion_rate
+        )
         outstanding = get_invoice_outstanding_amount(invoice)
         payment_summary = summarize_payment_entries(
             payment_entries.get(invoice.name, []),
             gross_total,
             outstanding_total=outstanding,
             rounded_total=rounded_total,
+            rounding_adjustment=rounding_adjustment,
+            rounding_tolerance=CURRENCY_ROUNDING_TOLERANCE * conversion_rate,
+            require_valid_rounding_adjustment=True,
         )
         expense_type = invoice.get("dgii_606_expense_type") or get_purchase_invoice_606_expense_type(invoice)
         goods_amount = _decimal(invoice.get("dgii_606_goods_amount"))

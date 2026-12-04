@@ -12,23 +12,12 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado.">
-      <change beforePath="$PROJECT_DIR$/.idea/dgii_encf.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dgii_encf.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/MANIFEST.in" beforeDir="false" afterPath="$PROJECT_DIR$/MANIFEST.in" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/config/desktop.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/config/desktop.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/fixtures/print_format.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/modules.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/modules.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -57,23 +46,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000001651337898" />
-      <entry key="MS500" value="1.0544053996737945" />
-      <entry key="S2" value="2.4797752200991585" />
-      <entry key="S5" value="6.24167253193815" />
-      <entry key="S10" value="12.669820069091418" />
-      <entry key="S30" value="35.11820129257881" />
-      <entry key="S60" value="56.17951123821054" />
-      <entry key="M2" value="75.93785020491863" />
-      <entry key="M5" value="105.34330395475057" />
-      <entry key="M10" value="147.5555917572141" />
-      <entry key="M15" value="187.71702097895687" />
-      <entry key="M30" value="296.2116843939423" />
-      <entry key="H1" value="444.19894181718877" />
-      <entry key="H2" value="587.0408842630642" />
-      <entry key="H4" value="741.4337505059506" />
-      <entry key="D1" value="2190.407412952639" />
-      <entry key="W1" value="6554.16667628354" />
+      <entry key="MS100" value="1.001489911152979" />
+      <entry key="MS500" value="1.3962850193450722" />
+      <entry key="S2" value="2.5958251993795445" />
+      <entry key="S5" value="4.722601082867573" />
+      <entry key="S10" value="8.29031390198869" />
+      <entry key="S30" value="15.990868667945703" />
+      <entry key="S60" value="19.78483344884814" />
+      <entry key="M2" value="22.18137933815783" />
+      <entry key="M5" value="23.817519370179173" />
+      <entry key="M10" value="24.585505123867172" />
+      <entry key="M15" value="25.821777043578816" />
+      <entry key="M30" value="34.3208688739679" />
+      <entry key="H1" value="77.4829330730682" />
+      <entry key="H2" value="215.61938176831757" />
+      <entry key="H4" value="450.92494000130046" />
+      <entry key="D1" value="2038.6164978110185" />
+      <entry key="W1" value="6529.331978416611" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -85,33 +74,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="1.5244088442469286E-168" />
-      <entry key="M15" value="1.668820330548141E-112" />
-      <entry key="M30" value="1.8269181646122292E-56" />
-      <entry key="H1" value="1.9115003023852575E-28" />
-      <entry key="H2" value="1.9552493038315042E-14" />
-      <entry key="H4" value="1.9774980182362376E-7" />
-      <entry key="D1" value="0.13600170021432104" />
-      <entry key="W1" value="1.3622171078296423" />
+      <entry key="M10" value="2.2264134783639992E-175" />
+      <entry key="M15" value="4.6282039687594705E-117" />
+      <entry key="M30" value="9.621007387872E-59" />
+      <entry key="H1" value="1.3871553403066864E-29" />
+      <entry key="H2" value="5.267172036040324E-15" />
+      <entry key="H4" value="1.0263695019502939E-7" />
+      <entry key="D1" value="0.12192018640641797" />
+      <entry key="W1" value="1.3411121112416533" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9659364884335723" />
-      <entry key="MS500" value="1.0471219165543215" />
-      <entry key="S2" value="2.475386306833116" />
-      <entry key="S5" value="6.237142591191928" />
-      <entry key="S10" value="12.665255450339677" />
-      <entry key="S30" value="35.114105391552876" />
-      <entry key="S60" value="56.176232561478315" />
-      <entry key="M2" value="75.93561723819072" />
-      <entry key="M5" value="105.3420373695267" />
-      <entry key="M10" value="147.5546802227233" />
-      <entry key="M15" value="187.71623273599988" />
-      <entry key="M30" value="296.211034453034" />
-      <entry key="H1" value="444.1984315863841" />
-      <entry key="H2" value="587.0405362544398" />
-      <entry key="H4" value="741.4335283590947" />
-      <entry key="D1" value="2190.5433020936093" />
-      <entry key="W1" value="6555.528838571537" />
+      <entry key="MS100" value="0.9540483403936465" />
+      <entry key="MS500" value="1.3829446580882345" />
+      <entry key="S2" value="2.5900150694078574" />
+      <entry key="S5" value="4.7186342093709985" />
+      <entry key="S10" value="8.286988432977793" />
+      <entry key="S30" value="15.98878795023735" />
+      <entry key="S60" value="19.783551026748626" />
+      <entry key="M2" value="22.180661315778273" />
+      <entry key="M5" value="23.817211127792437" />
+      <entry key="M10" value="24.585345930037846" />
+      <entry key="M15" value="25.82166513059064" />
+      <entry key="M30" value="34.32079304328314" />
+      <entry key="H1" value="77.4828450120512" />
+      <entry key="H2" value="215.61925523695703" />
+      <entry key="H4" value="450.92480574854704" />
+      <entry key="D1" value="2038.7383134930067" />
+      <entry key="W1" value="6530.673036031063" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -166,7 +155,7 @@
       <workItem from="1795823926325" duration="43016000" />
       <workItem from="1795914970424" duration="15122000" />
       <workItem from="1795976228364" duration="6224000" />
-      <workItem from="1796051894242" duration="113927000" />
+      <workItem from="1796051894242" duration="119848000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -232,7 +221,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796269279726</updated>
     </task>
-    <option name="localTasksCounter" value="9" />
+    <task id="LOCAL-00009" summary="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`.">
+      <option name="closed" value="true" />
+      <created>1796379973816</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1796379973816</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -244,7 +241,8 @@
     <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora v2" />
     <MESSAGE value="Agregada interruptor de activar y desactivar facturacion electronica" />
     <MESSAGE value="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado." />
-    <option name="LAST_COMMIT_MESSAGE" value="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado." />
+    <MESSAGE value="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`." />
+    <option name="LAST_COMMIT_MESSAGE" value="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

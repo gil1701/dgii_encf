@@ -668,6 +668,203 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["itbis_cost"], "2.00")
         self.assertEqual(rows[0]["isr_retention_type"], "2 - Honorarios por servicios")
 
+    def test_606_paid_invoice_with_valid_rounding_adjustment_passes_txt_validation(self):
+        row, txt, payment_entries, frappe_stub = self._prepare_received_606_txt(
+            gross_total="3857.42",
+            rounded_total="3857.00",
+            rounding_adjustment="-0.42",
+            payment_amount="3857.00",
+            outstanding="0.00",
+            payment_method="Efectivo",
+        )
+
+        self.assertEqual(row["payment_method"], "1 - Efectivo")
+        self.assertEqual(txt.splitlines()[1].split("|")[-1], "01")
+        payment_entries.assert_called_once()
+        frappe_stub.new_doc.assert_not_called()
+
+    def test_606_foreign_currency_rounding_reconciles_using_base_currency_amounts(self):
+        row, txt, _, _ = self._prepare_received_606_txt(
+            gross_total="64.29",
+            rounded_total="64.00",
+            rounding_adjustment="-0.29",
+            payment_amount="3840.00",
+            outstanding="0.00",
+            payment_method="Efectivo",
+            conversion_rate="60.00",
+            base_gross_total="3857.40",
+            base_rounded_total="3840.00",
+            base_rounding_adjustment="-17.40",
+        )
+
+        self.assertEqual(row["payment_method"], "1 - Efectivo")
+        self.assertEqual(txt.splitlines()[1].split("|")[-1], "01")
+
+    def test_606_paid_invoice_without_rounding_keeps_payment_classification(self):
+        row, txt, _, _ = self._prepare_received_606_txt(
+            gross_total="100.00",
+            rounded_total="100.00",
+            rounding_adjustment="0.00",
+            payment_amount="100.00",
+            outstanding="0.00",
+            payment_method="Efectivo",
+        )
+
+        self.assertEqual(row["payment_method"], "1 - Efectivo")
+        self.assertEqual(txt.splitlines()[1].split("|")[-1], "01")
+
+    def test_606_partial_payment_keeps_paid_method_and_credit_classification(self):
+        row, txt, _, _ = self._prepare_received_606_txt(
+            gross_total="100.42",
+            rounded_total="100.00",
+            rounding_adjustment="-0.42",
+            payment_amount="40.00",
+            outstanding="60.00",
+            payment_method="Transferencia",
+        )
+
+        self.assertEqual(row["payment_method"], "7 - Mixto")
+        self.assertEqual(txt.splitlines()[1].split("|")[-1], "07")
+
+    def test_606_rejects_payment_difference_without_coherent_rounding_fields(self):
+        with self.assertRaises(ReportValidationError) as raised:
+            self._prepare_received_606_txt(
+                gross_total="100.42",
+                rounded_total="100.00",
+                rounding_adjustment="-0.30",
+                payment_amount="100.00",
+                outstanding="0.00",
+                payment_method="Efectivo",
+            )
+
+        self.assertTrue(
+            any(error["category"] == "Forma o distribución de pago" for error in raised.exception.diagnostics)
+        )
+
+    def test_606_rejects_coherent_adjustment_larger_than_half_currency_unit(self):
+        with self.assertRaises(ReportValidationError) as raised:
+            self._prepare_received_606_txt(
+                gross_total="100.51",
+                rounded_total="100.00",
+                rounding_adjustment="-0.51",
+                payment_amount="100.00",
+                outstanding="0.00",
+                payment_method="Efectivo",
+            )
+
+        self.assertTrue(
+            any(error["category"] == "Forma o distribución de pago" for error in raised.exception.diagnostics)
+        )
+
+    def test_606_rejects_missing_or_unsupported_payment_classification(self):
+        for payment_method in ("", "Bono o certificado de regalo"):
+            with self.subTest(payment_method=payment_method), self.assertRaises(ReportValidationError) as raised:
+                self._prepare_received_606_txt(
+                    gross_total="3857.42",
+                    rounded_total="3857.00",
+                    rounding_adjustment="-0.42",
+                    payment_amount="3857.00",
+                    outstanding="0.00",
+                    payment_method=payment_method,
+                )
+
+            self.assertTrue(
+                any(error["category"] == "Forma o distribución de pago" for error in raised.exception.diagnostics)
+            )
+
+    def _prepare_received_606_txt(
+        self,
+        *,
+        gross_total,
+        rounded_total,
+        rounding_adjustment,
+        payment_amount,
+        outstanding,
+        payment_method,
+        conversion_rate="1.00",
+        base_gross_total=None,
+        base_rounded_total=None,
+        base_rounding_adjustment=None,
+    ):
+        invoice_name = "PI-TEST-ROUNDED-PAID"
+        invoice_ref = frappe._dict(name=invoice_name, bill_date="2025-01-15", posting_date="2025-01-15")
+        base_gross_total = base_gross_total if base_gross_total is not None else gross_total
+        base_rounded_total = base_rounded_total if base_rounded_total is not None else rounded_total
+        base_rounding_adjustment = (
+            base_rounding_adjustment if base_rounding_adjustment is not None else rounding_adjustment
+        )
+        invoice = frappe._dict(
+            name=invoice_name,
+            supplier="SUPPLIER-TEST",
+            tax_id="123456789",
+            bill_no="E310000009692",
+            dgii_received_document="RECEIVED-TEST-001",
+            bill_date="2025-01-15",
+            posting_date="2025-01-15",
+            is_return=0,
+            base_net_total=base_gross_total,
+            net_total=gross_total,
+            base_grand_total=base_gross_total,
+            grand_total=gross_total,
+            base_rounded_total=base_rounded_total,
+            rounded_total=rounded_total,
+            base_rounding_adjustment=base_rounding_adjustment,
+            rounding_adjustment=rounding_adjustment,
+            base_outstanding_amount=outstanding,
+            outstanding_amount=outstanding,
+            conversion_rate=conversion_rate,
+            taxes=[],
+            items=[],
+            dgii_606_expense_type="2 - Trabajos, suministros y servicios",
+            dgii_606_services_amount=gross_total,
+            dgii_606_goods_amount="0.00",
+        )
+        payment_rows = (
+            [{"payment_method": payment_method, "amount": payment_amount, "posting_date": "2025-01-20"}]
+            if Decimal(payment_amount)
+            else []
+        )
+        payment_entries = Mock(return_value={invoice_name: payment_rows})
+        received_status = frappe._dict(
+            dgii_ecf_status="Aceptado",
+            dgii_ecf_status_checked_at="2025-01-21 12:00:00",
+            dgii_ecf_status_environment="TesteCF",
+        )
+
+        def fake_get_all(doctype, **kwargs):
+            if doctype == "Purchase Invoice":
+                return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+            if doctype == "ECF Document":
+                return []
+            raise AssertionError(f"Consulta inesperada: {doctype}")
+
+        frappe_stub = Mock()
+        frappe_stub.get_all.side_effect = fake_get_all
+        frappe_stub.get_doc.return_value = invoice
+        frappe_stub.db.get_value.return_value = received_status
+
+        with (
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.frappe",
+                frappe_stub,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
+                payment_entries,
+            ),
+        ):
+            rows, ignored, unaccepted = _get_purchase_invoice_rows(
+                "TEST-COMPANY", "2025-01-01", "2025-01-31", "TesteCF"
+            )
+            self.assertEqual((ignored, unaccepted), (0, 0))
+            self.assertEqual(len(rows), 1)
+            try:
+                txt = build_606_txt("101010101", "202501", rows)
+            finally:
+                frappe_stub.new_doc.assert_not_called()
+
+        return rows[0], txt, payment_entries, frappe_stub
+
     def test_606_load_classifies_rounded_unpaid_invoice_as_credit(self):
         invoice_ref = frappe._dict(name="PI-TEST-ROUNDING", bill_date="2025-01-15", posting_date="2025-01-15")
         invoice = frappe._dict(
@@ -680,8 +877,12 @@ class FiscalReportTextTests(unittest.TestCase):
             is_return=0,
             base_net_total="100.00",
             base_grand_total="118.30",
+            grand_total="118.30",
             base_rounded_total="118.00",
             rounded_total="118.00",
+            base_rounding_adjustment="-0.30",
+            rounding_adjustment="-0.30",
+            base_outstanding_amount="118.00",
             outstanding_amount="118.00",
             conversion_rate=1,
             taxes=[
