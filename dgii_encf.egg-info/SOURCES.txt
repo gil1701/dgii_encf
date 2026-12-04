@@ -120,6 +120,7 @@ tests/test_ecf_generation.py
 tests/test_ecf_printing.py
 tests/test_ecf_submission_policy.py
 tests/test_ecf_test_simulator.py
+tests/test_ecf_toggle_isolation.py
 tests/test_ecf_workflow.py
 tests/test_ecf_xml_validation.py
 tests/test_encf_validation.py

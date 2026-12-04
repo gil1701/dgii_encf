@@ -41,6 +41,23 @@ def lock_electronic_invoicing_enabled(company):
     return electronic_invoicing_enabled(rows[0].electronic_invoicing_enabled)
 
 
+def validate_electronic_invoicing_transition(company, currently_enabled, requested_enabled):
+    import frappe
+    from frappe import _
+
+    currently_enabled = electronic_invoicing_enabled(currently_enabled)
+    requested_enabled = electronic_invoicing_enabled(requested_enabled)
+    if currently_enabled and not requested_enabled and frappe.db.exists(
+        "ECF Document",
+        {"company": company, "dgii_status": "Envío en curso"},
+    ):
+        frappe.throw(
+            _("No se puede pausar mientras hay un envío a DGII en curso. Espera el resultado antes de pausar."),
+            frappe.ValidationError,
+        )
+    return requested_enabled
+
+
 def ensure_electronic_invoicing_enabled(company=None):
     import frappe
     from frappe import _

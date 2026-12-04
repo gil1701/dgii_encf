@@ -1,10 +1,11 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
+    validate_electronic_invoicing_transition,
 )
 
 
@@ -64,6 +65,40 @@ class ElectronicInvoicingFeatureControlTests(unittest.TestCase):
         frappe_module = SimpleNamespace(get_all=lambda *args, **kwargs: [])
         with patch.dict("sys.modules", {"frappe": frappe_module}):
             self.assertFalse(is_electronic_invoicing_enabled())
+
+    def test_pausing_is_allowed_when_no_dgii_submission_is_in_progress(self):
+        frappe_module = SimpleNamespace(
+            db=SimpleNamespace(exists=Mock(return_value=False)),
+            _=lambda message: message,
+            ValidationError=ValueError,
+            throw=Mock(side_effect=lambda message, error: (_ for _ in ()).throw(error(message))),
+        )
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            enabled = validate_electronic_invoicing_transition("Company A", True, False)
+
+        self.assertFalse(enabled)
+        frappe_module.db.exists.assert_called_once_with(
+            "ECF Document", {"company": "Company A", "dgii_status": "Envío en curso"}
+        )
+
+    def test_pausing_is_rejected_while_dgii_submission_is_in_progress(self):
+        frappe_module = SimpleNamespace(
+            db=SimpleNamespace(exists=Mock(return_value=True)),
+            _=lambda message: message,
+            ValidationError=ValueError,
+            throw=Mock(side_effect=lambda message, error: (_ for _ in ()).throw(error(message))),
+        )
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            with self.assertRaisesRegex(ValueError, "envío a DGII en curso"):
+                validate_electronic_invoicing_transition("Company A", True, False)
+
+    def test_activation_does_not_run_pause_checks(self):
+        frappe_module = SimpleNamespace(db=SimpleNamespace(exists=Mock()), _=lambda message: message)
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            enabled = validate_electronic_invoicing_transition("Company A", False, True)
+
+        self.assertTrue(enabled)
+        frappe_module.db.exists.assert_not_called()
 
 
 if __name__ == "__main__":

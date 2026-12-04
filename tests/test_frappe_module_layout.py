@@ -195,7 +195,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         enabled_field = next(field for field in settings["fields"] if field["fieldname"] == "electronic_invoicing_enabled")
         self.assertEqual((enabled_field["fieldtype"], enabled_field["default"]), ("Check", "1"))
-        self.assertEqual(enabled_field["read_only"], 1)
+        self.assertFalse(enabled_field.get("read_only", 0))
         settings_fieldnames = {field["fieldname"] for field in settings["fields"]}
         self.assertTrue(
             {
@@ -551,16 +551,23 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         toggle_field = settings_fields["electronic_invoicing_enabled"]
         self.assertEqual(toggle_field["fieldtype"], "Check")
         self.assertEqual(toggle_field["default"], "1")
-        self.assertEqual(toggle_field["read_only"], 1)
+        self.assertFalse(toggle_field.get("read_only", 0))
 
         settings_controller = (
             module_package / "doctype" / "ecf_settings" / "ecf_settings.py"
         ).read_text(encoding="utf-8")
         self.assertIn("def set_electronic_invoicing_status(settings_name, enabled):", settings_controller)
-        self.assertIn('"dgii_status": "Envío en curso"', settings_controller)
+        self.assertIn("def _validate_electronic_invoicing_toggle(self):", settings_controller)
+        self.assertIn("lock_electronic_invoicing_enabled(self.company)", settings_controller)
+        feature_control = (module_package / "doctype" / "ecf_settings" / "feature_control.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"dgii_status": "Envío en curso"', feature_control)
         settings_script = (app_package / "public" / "js" / "ecf_settings.js").read_text(encoding="utf-8")
-        self.assertIn("Pausar facturación electrónica", settings_script)
-        self.assertIn("Activar facturación electrónica", settings_script)
+        self.assertIn("electronic_invoicing_enabled(frm)", settings_script)
+        self.assertIn("frm.reload_doc()", settings_script)
+        self.assertNotIn("Pausar facturación electrónica", settings_script)
+        self.assertNotIn("Activar facturación electrónica", settings_script)
         self.assertIn("set_electronic_invoicing_status", settings_script)
 
         hooks_tree = ast.parse((app_package / "hooks.py").read_text(encoding="utf-8"))
@@ -581,8 +588,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         source_deletion = (
             module_package / "doctype" / "ecf_document" / "source_deletion.py"
         ).read_text(encoding="utf-8")
-        self.assertIn('if doc.doctype in {"Sales Invoice", "Purchase Invoice"}:', source_deletion)
-        self.assertIn("Las facturas de venta y compra se conservan y no se pueden eliminar", source_deletion)
+        self.assertIn('frappe.db.exists("ECF Document", {source_field: doc.name})', source_deletion)
+        self.assertIn('doc.get("dgii_received_document")', source_deletion)
+        self.assertNotIn('if doc.doctype in {"Sales Invoice", "Purchase Invoice"}', source_deletion)
         ecf_document_controller = (
             module_package / "doctype" / "ecf_document" / "ecf_document.py"
         ).read_text(encoding="utf-8")

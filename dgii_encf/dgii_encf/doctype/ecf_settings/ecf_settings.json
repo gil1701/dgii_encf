@@ -41,12 +41,11 @@
  ],
  "fields": [
   {
-   "default": "1",
-   "description": "Pausarla permite usar el flujo normal de ERPNext sin crear nuevos e-CF. Los comprobantes y las secuencias existentes se conservan.",
-   "fieldname": "electronic_invoicing_enabled",
-   "fieldtype": "Check",
-   "label": "Facturación electrónica activa",
-   "read_only": 1
+    "default": "1",
+    "description": "Activa o pausa la emisión electrónica. Apagada, las facturas siguen el flujo estándar de ERPNext; los e-CF, facturas vinculadas y secuencias existentes se conservan.",
+    "fieldname": "electronic_invoicing_enabled",
+    "fieldtype": "Check",
+    "label": "Facturación electrónica activa"
   },
   {
    "fieldname": "company",

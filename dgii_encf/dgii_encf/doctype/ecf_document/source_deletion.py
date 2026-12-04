@@ -10,12 +10,6 @@ SOURCE_FIELDS = {
 
 
 def prevent_deleting_ecf_source(doc, method=None):
-    if doc.doctype in {"Sales Invoice", "Purchase Invoice"}:
-        frappe.throw(
-            _("Las facturas de venta y compra se conservan y no se pueden eliminar. Anúlalas según el flujo contable."),
-            frappe.ValidationError,
-        )
-
     source_field = SOURCE_FIELDS.get(doc.doctype)
     has_ecf_record = bool(source_field and frappe.db.exists("ECF Document", {source_field: doc.name}))
     has_ecf_reference = bool(

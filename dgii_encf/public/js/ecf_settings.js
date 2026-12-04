@@ -5,23 +5,70 @@ frappe.ui.form.on("ECF Settings", {
 		});
 		load_official_endpoints(frm, true);
 	},
+	electronic_invoicing_enabled(frm) {
+		if (frm._dgii_toggle_reverting) return;
 
+		const requested = cint(frm.doc.electronic_invoicing_enabled) === 1;
+		if (frm._dgii_saved_electronic_invoicing_enabled === undefined) {
+			frm._dgii_saved_electronic_invoicing_enabled = !requested;
+		}
+		const previous = frm._dgii_saved_electronic_invoicing_enabled;
+		if (requested === previous) return;
+
+		const message = requested
+			? __("Al activar esta casilla, las nuevas facturas volverán a usar las secuencias y el flujo DGII configurados. ¿Continuar?")
+			: __("Al apagar esta casilla, las nuevas facturas seguirán el flujo estándar de ERPNext y no generarán e-CF. Los comprobantes y las secuencias existentes se conservarán. ¿Continuar?");
+
+		frappe.confirm(
+			message,
+			() => {
+				if (frm.is_new()) {
+					frm._dgii_saved_electronic_invoicing_enabled = requested;
+					frappe.show_alert({ message: __("Guarda la configuración para aplicar el estado seleccionado."), indicator: "blue" });
+					return;
+				}
+				frm._dgii_toggle_update_pending = true;
+				frappe.call({
+					method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.set_electronic_invoicing_status",
+					args: { settings_name: frm.doc.name, enabled: requested },
+					freeze: true,
+					freeze_message: requested ? __("Activando facturación electrónica...") : __("Pausando facturación electrónica..."),
+				}).then((response) => {
+					frm._dgii_saved_electronic_invoicing_enabled = requested;
+					frappe.show_alert({
+						message: response.message?.message || __("Estado actualizado."),
+						indicator: requested ? "green" : "orange",
+					});
+					frm.reload_doc();
+				}).catch(() => {
+					frm._dgii_toggle_reverting = true;
+					frm.set_value("electronic_invoicing_enabled", previous).then(() => {
+						frm._dgii_toggle_reverting = false;
+					});
+				}).finally(() => {
+					frm._dgii_toggle_update_pending = false;
+				});
+			},
+			() => {
+				frm._dgii_toggle_reverting = true;
+				frm.set_value("electronic_invoicing_enabled", previous).then(() => {
+					frm._dgii_toggle_reverting = false;
+				});
+			}
+		);
+	},
 	refresh(frm) {
 		if (!frm.is_new()) {
 			const electronic_invoicing_enabled =
 				frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled);
+			if (frm._dgii_saved_electronic_invoicing_enabled === undefined || !frm.is_dirty()) {
+				frm._dgii_saved_electronic_invoicing_enabled = Boolean(electronic_invoicing_enabled);
+			}
 			frm.set_intro(
 				electronic_invoicing_enabled
 					? __("La facturación electrónica está activa para esta empresa.")
 					: __("Facturación electrónica pausada: ERPNext permitirá facturas sin crear comprobantes fiscales. Los e-CF y las secuencias existentes se conservan."),
 				electronic_invoicing_enabled ? "green" : "orange"
-			);
-			frm.add_custom_button(
-				electronic_invoicing_enabled
-					? __("Pausar facturación electrónica")
-					: __("Activar facturación electrónica"),
-				() => toggle_electronic_invoicing(frm),
-				__("Facturación electrónica")
 			);
 		}
 
@@ -58,27 +105,6 @@ frappe.ui.form.on("ECF Settings", {
 		}
 	},
 });
-
-function toggle_electronic_invoicing(frm) {
-	const enabled = !cint(frm.doc.electronic_invoicing_enabled);
-	const message = enabled
-		? __("Al activarla, los nuevos comprobantes volverán a usar las secuencias y el flujo DGII configurados. ¿Continuar?")
-		: __("Se pausará la generación, firma y envío de nuevos e-CF. Las facturas, comprobantes y secuencias ya existentes no se eliminarán. ¿Continuar?");
-	frappe.confirm(message, () => {
-		frappe.call({
-			method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.set_electronic_invoicing_status",
-			args: { settings_name: frm.doc.name, enabled },
-			freeze: true,
-			freeze_message: enabled ? __("Activando facturación electrónica...") : __("Pausando facturación electrónica..."),
-		}).then((response) => {
-			frappe.show_alert({
-				message: response.message?.message || __("Estado actualizado."),
-				indicator: enabled ? "green" : "orange",
-			});
-			frm.reload_doc();
-		});
-	});
-}
 
 function open_test_ecf31_dialog(frm) {
 	const dialog = new frappe.ui.Dialog({

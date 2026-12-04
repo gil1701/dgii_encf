@@ -18,6 +18,8 @@ from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificat
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
+    lock_electronic_invoicing_enabled,
+    validate_electronic_invoicing_transition,
 )
 from dgii_encf.dgii_fiscal_reports.payment_entries import validate_payment_accounts
 
@@ -30,6 +32,7 @@ class ECFSettings(Document):
         )
 
     def validate(self):
+        self._validate_electronic_invoicing_toggle()
         validate_payment_accounts(self)
         previous = self.get_doc_before_save()
         clear_stale_dgii_endpoints(self, previous)
@@ -80,6 +83,24 @@ class ECFSettings(Document):
                 certificate_file.is_private = 1
                 certificate_file.save(ignore_permissions=True)
 
+    def _validate_electronic_invoicing_toggle(self):
+        previous = self.get_doc_before_save()
+        if not previous:
+            return
+
+        previously_enabled = electronic_invoicing_enabled(previous.get("electronic_invoicing_enabled"))
+        requested_enabled = electronic_invoicing_enabled(self.get("electronic_invoicing_enabled"))
+        if previously_enabled == requested_enabled:
+            return
+
+        current_enabled = lock_electronic_invoicing_enabled(self.company)
+        if current_enabled != previously_enabled:
+            frappe.throw(
+                _("El estado de facturación electrónica cambió en otra sesión. Recarga la configuración e intenta nuevamente."),
+                frappe.ValidationError,
+            )
+        validate_electronic_invoicing_transition(self.company, current_enabled, requested_enabled)
+
 
 @frappe.whitelist()
 def get_official_service_urls(environment):
@@ -107,14 +128,7 @@ def set_electronic_invoicing_status(settings_name, enabled):
     currently_enabled = electronic_invoicing_enabled(
         settings_rows[0].electronic_invoicing_enabled if settings_rows else None
     )
-    if not enabled and currently_enabled and frappe.db.exists(
-        "ECF Document",
-        {"company": settings.company, "dgii_status": "Envío en curso"},
-    ):
-        frappe.throw(
-            _("No se puede pausar mientras hay un envío a DGII en curso. Espera el resultado antes de pausar."),
-            frappe.ValidationError,
-        )
+    validate_electronic_invoicing_transition(settings.company, currently_enabled, enabled)
     settings.db_set("electronic_invoicing_enabled", int(enabled), update_modified=True)
     return {
         "enabled": enabled,
