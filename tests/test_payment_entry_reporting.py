@@ -1,0 +1,306 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import dgii_encf.dgii_fiscal_reports.payment_entries as pe_module
+from dgii_encf.dgii_fiscal_reports.reporting import summarize_payment_entries
+
+
+class AttrDict(dict):
+    __getattr__ = dict.get
+
+
+class PaymentEntryFiscalReportingTests(unittest.TestCase):
+    def test_invoice_allocations_are_filtered_by_posted_parent_and_direction(self):
+        references = [
+            SimpleNamespace(parent="PE-001", reference_name="SINV-001", allocated_amount="40.00"),
+        ]
+        entries = [
+            SimpleNamespace(
+                name="PE-001",
+                payment_type="Receive",
+                posting_date="2025-01-20",
+                dgii_payment_method="Transferencia",
+            )
+        ]
+
+        get_all = Mock(side_effect=[[], references, entries])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"SINV-001": "2.5"}
+            )
+
+        self.assertEqual(result["SINV-001"][0]["payment_method"], "Transferencia")
+        self.assertEqual(result["SINV-001"][0]["amount"], "100.000")
+        self.assertEqual(result["SINV-001"][0]["posting_date"], "2025-01-20")
+        self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["payment_type"], "Receive")
+        self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["docstatus"], 1)
+
+    def test_posted_pos_invoice_payment_uses_base_amount_and_is_grouped_once(self):
+        pos_invoice = AttrDict(name="POS-SINV-001", posting_date="2025-01-20")
+        payment = AttrDict(
+            parent="POS-SINV-001",
+            amount="100.00",
+            base_amount="100.00",
+            dgii_payment_method="Efectivo",
+            idx=1,
+        )
+        get_all = Mock(side_effect=[[pos_invoice], [payment], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"POS-SINV-001": "1"}
+            )
+
+        self.assertEqual(
+            result,
+            {
+                "POS-SINV-001": [
+                    {"payment_method": "Efectivo", "amount": "100.00", "posting_date": "2025-01-20"}
+                ]
+            },
+        )
+        invoice_filters = get_all.call_args_list[0].kwargs["filters"]
+        self.assertEqual(invoice_filters["company"], "TEST-COMPANY")
+        self.assertEqual(invoice_filters["docstatus"], 1)
+        self.assertEqual(invoice_filters["is_pos"], 1)
+        self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["parentfield"], "payments")
+
+    def test_pos_initial_and_later_payment_entry_rows_reconcile_without_duplication(self):
+        pos_invoice = AttrDict(name="POS-SINV-002", posting_date="2025-01-20")
+        initial_payments = [
+            AttrDict(
+                parent="POS-SINV-002",
+                amount="80.00",
+                base_amount="100.00",
+                dgii_payment_method="Efectivo",
+                idx=1,
+            ),
+            AttrDict(
+                parent="POS-SINV-002",
+                amount="25.00",
+                base_amount=None,
+                dgii_payment_method="Tarjeta de crédito",
+                idx=2,
+            ),
+        ]
+        references = [
+            AttrDict(parent="PE-002", reference_name="POS-SINV-002", allocated_amount="10.00")
+        ]
+        entries = [
+            AttrDict(
+                name="PE-002",
+                payment_type="Receive",
+                posting_date="2025-01-21",
+                dgii_payment_method="Transferencia",
+            )
+        ]
+        get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"POS-SINV-002": "2"}
+            )
+
+        payments = result["POS-SINV-002"]
+        self.assertEqual(len(payments), 3)
+        summary = summarize_payment_entries(payments, "200.00", outstanding_total="30.00")
+        self.assertEqual(summary["cash_amount"], 100)
+        self.assertEqual(summary["card_amount"], 50)
+        self.assertEqual(summary["bank_amount"], 20)
+        self.assertEqual(summary["credit_amount"], 30)
+        self.assertEqual(summary["unclassified_amount"], 0)
+
+    def test_missing_pos_classification_is_unclassified_not_inferred(self):
+        pos_invoice = AttrDict(name="POS-SINV-003", posting_date="2025-01-20")
+        payment = AttrDict(parent="POS-SINV-003", amount="40.00", base_amount="40.00", idx=1)
+        get_all = Mock(side_effect=[[pos_invoice], [payment], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: False)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"POS-SINV-003": "1"}
+            )
+
+        summary = summarize_payment_entries(result["POS-SINV-003"], "100.00", outstanding_total="60.00")
+        self.assertEqual(summary["unclassified_amount"], 40)
+        self.assertEqual(summary["cash_amount"], 0)
+        self.assertEqual(summary["credit_amount"], 60)
+        self.assertEqual(summary["payment_method"], "")
+        queried_fields = get_all.call_args_list[1].kwargs["fields"]
+        self.assertNotIn("dgii_payment_method", queried_fields)
+
+    def test_pos_invoice_without_payment_rows_does_not_invent_a_method(self):
+        pos_invoice = AttrDict(name="POS-SINV-004", posting_date="2025-01-20")
+        get_all = Mock(side_effect=[[pos_invoice], [], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"POS-SINV-004": "1"}
+            )
+
+        self.assertEqual(result, {})
+        summary = summarize_payment_entries([], "100.00", outstanding_total="100.00")
+        self.assertEqual(summary["cash_amount"], 0)
+        self.assertEqual(summary["credit_amount"], 100)
+
+    def test_unposted_or_non_pos_sales_invoices_are_not_read_as_pos_payments(self):
+        get_all = Mock(side_effect=[[], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"SINV-DRAFT-OR-CANCELLED": "1"}
+            )
+
+        self.assertEqual(result, {})
+        self.assertEqual(get_all.call_count, 2)
+        self.assertEqual(get_all.call_args_list[0].kwargs["filters"]["docstatus"], 1)
+        self.assertEqual(get_all.call_args_list[0].kwargs["filters"]["is_pos"], 1)
+        self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["docstatus"], 1)
+
+    def test_purchase_invoice_reader_does_not_query_sales_invoice_payment_rows(self):
+        get_all = Mock(return_value=[])
+        frappe_stub = SimpleNamespace(get_all=get_all)
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Purchase Invoice", {"PI-001": "1"}
+            )
+
+        self.assertEqual(result, {})
+        get_all.assert_called_once()
+        self.assertEqual(get_all.call_args.kwargs["filters"]["reference_doctype"], "Purchase Invoice")
+        self.assertEqual(get_all.call_args.args[0], "Payment Entry Reference")
+
+    def test_payment_reporting_module_imports_cleanly(self):
+        self.assertTrue(callable(pe_module.get_invoice_payment_entries))
+
+    def test_ecf_payment_entry_requires_explicit_payment_method(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
+        frappe_stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=ValueError("payment method required")))
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=True),
+        ):
+            with self.assertRaisesRegex(ValueError, "payment method required"):
+                pe_module.validate_payment_entry_dgii_method(doc)
+
+    def test_payment_entry_without_ecf_reference_keeps_standard_flow(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            throw=Mock(),
+            db=SimpleNamespace(
+                get_value=Mock(return_value=AttrDict(dgii_ecf_type="", dgii_607_ncf="B0100000001"))
+            ),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_reference_is_ecf", return_value=False),
+        ):
+            pe_module.validate_payment_entry_dgii_method(doc)
+
+        frappe_stub.throw.assert_not_called()
+
+    def test_b02_payment_entry_requires_explicit_dgii_method(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-B02")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("payment method required")),
+            db=SimpleNamespace(
+                get_value=Mock(return_value=AttrDict(dgii_ecf_type="", dgii_607_ncf="B0200000001"))
+            ),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=False),
+        ):
+            with self.assertRaisesRegex(ValueError, "payment method required"):
+                pe_module.validate_payment_entry_dgii_method(doc)
+
+    def test_configured_payment_account_must_match_payment_entry_account(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            paid_to="Cash - TEST",
+            dgii_payment_method="Transferencia",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
+        get_value = Mock(return_value="Bank - TEST")
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("account mismatch")),
+            db=SimpleNamespace(get_value=get_value),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=True),
+        ):
+            with self.assertRaisesRegex(ValueError, "account mismatch"):
+                pe_module.validate_payment_entry_dgii_method(doc)
+
+    def test_unconfigured_payment_accounts_remain_optional(self):
+        settings = AttrDict(company="TEST-COMPANY")
+        pe_module.validate_payment_accounts(settings)
+
+    def test_configured_accounts_must_belong_to_company_and_be_posting_accounts(self):
+        settings = AttrDict(company="TEST-COMPANY", dgii_cash_payment_account="Cash - TEST")
+        invalid_account = AttrDict(company="OTHER-COMPANY", is_group=0)
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("invalid account")),
+            db=SimpleNamespace(get_value=Mock(return_value=invalid_account)),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+        ):
+            with self.assertRaisesRegex(ValueError, "invalid account"):
+                pe_module.validate_payment_accounts(settings)
+
+
+if __name__ == "__main__":
+    unittest.main()

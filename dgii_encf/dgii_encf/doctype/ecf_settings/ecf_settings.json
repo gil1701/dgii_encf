@@ -13,6 +13,11 @@
   "issuer_address",
   "income_type",
   "default_payment_form",
+  "payment_accounts_section",
+  "dgii_cash_payment_account",
+  "dgii_check_payment_account",
+  "dgii_transfer_payment_account",
+  "dgii_card_payment_account",
   "section_break_api",
   "seed_url",
   "validate_seed_url",
@@ -86,6 +91,36 @@
    "label": "Forma de pago DGII por defecto",
    "options": "1\n2\n3\n4\n5\n6\n7\n8",
    "reqd": 1
+  },
+  {
+   "fieldname": "payment_accounts_section",
+   "fieldtype": "Section Break",
+   "label": "Cuentas contables para formas de pago DGII",
+   "description": "Configura las cuentas reales del catálogo de esta empresa. Se usan para verificar que el método declarado en Payment Entry coincida con la cuenta contabilizada; no se asignan cuentas predeterminadas."
+  },
+  {
+   "fieldname": "dgii_cash_payment_account",
+   "fieldtype": "Link",
+   "label": "Cuenta de efectivo",
+   "options": "Account"
+  },
+  {
+   "fieldname": "dgii_check_payment_account",
+   "fieldtype": "Link",
+   "label": "Cuenta para cheques",
+   "options": "Account"
+  },
+  {
+   "fieldname": "dgii_transfer_payment_account",
+   "fieldtype": "Link",
+   "label": "Cuenta para transferencias y depósitos",
+   "options": "Account"
+  },
+  {
+   "fieldname": "dgii_card_payment_account",
+   "fieldtype": "Link",
+   "label": "Cuenta para tarjetas de débito/crédito",
+   "options": "Account"
   },
   {
    "fieldname": "section_break_api",

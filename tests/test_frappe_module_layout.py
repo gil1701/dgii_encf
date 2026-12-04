@@ -28,6 +28,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "ECF Settings",
                     "ECF Minor Expense",
                     "ECF Received Document",
+                    "dgii_fiscal_reports",
+                    "DGII Fiscal Reports",
+                    "DGII Fiscal Report",
+                    "DGII Fiscal Report Line",
                 )
             },
             {
@@ -42,6 +46,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Settings": "Configuración e-CF",
                 "ECF Minor Expense": "Gastos menores",
                 "ECF Received Document": "Comprobantes e-CF recibidos",
+                "dgii_fiscal_reports": "Reportes Fiscales",
+                "DGII Fiscal Reports": "Reportes Fiscales",
+                "DGII Fiscal Report": "Reporte Fiscal DGII",
+                "DGII Fiscal Report Line": "Detalle de reporte fiscal",
             },
         )
 
@@ -150,8 +158,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
             hook_values["jinja"]["methods"],
         )
-        print_format_path = app_package / "dgii_encf" / "fixtures" / "print_format.json"
+        print_format_path = app_package / "fixtures" / "print_format.json"
         print_formats = json.loads(print_format_path.read_text(encoding="utf-8"))
+        print_format_fixture = next(item for item in hook_values["fixtures"] if item["dt"] == "Print Format")
+        self.assertEqual(
+            {item["name"] for item in print_formats},
+            set(print_format_fixture["filters"][0][2]),
+        )
+        self.assertFalse((app_package / "dgii_encf" / "fixtures" / "print_format.json").exists())
         ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF RI")
         self.assertEqual(ri_format["doc_type"], "ECF Document")
         self.assertEqual(ri_format["print_format_type"], "Jinja")
@@ -182,14 +196,27 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         enabled_field = next(field for field in settings["fields"] if field["fieldname"] == "electronic_invoicing_enabled")
         self.assertEqual((enabled_field["fieldtype"], enabled_field["default"]), ("Check", "1"))
         self.assertEqual(enabled_field["read_only"], 1)
+        settings_fieldnames = {field["fieldname"] for field in settings["fields"]}
+        self.assertTrue(
+            {
+                "dgii_cash_payment_account",
+                "dgii_check_payment_account",
+                "dgii_transfer_payment_account",
+                "dgii_card_payment_account",
+            }.issubset(settings_fieldnames)
+        )
 
         self.assertEqual(
             set(hook_values["doc_events"]),
-            {"Sales Invoice", "Purchase Invoice", "ECF Minor Expense"},
+            {"Sales Invoice", "Purchase Invoice", "Payment Entry", "ECF Minor Expense"},
         )
         self.assertIn("on_submit", hook_values["doc_events"]["Sales Invoice"])
         self.assertIn("on_submit", hook_values["doc_events"]["Purchase Invoice"])
         self.assertIn("on_submit", hook_values["doc_events"]["ECF Minor Expense"])
+        self.assertEqual(
+            hook_values["doc_events"]["Payment Entry"]["validate"],
+            "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
+        )
         self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
             hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
@@ -209,11 +236,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         manifest = (app_package.parent / "MANIFEST.in").read_text(encoding="utf-8")
         setup = (app_package.parent / "setup.py").read_text(encoding="utf-8")
+        self.assertIn("include README.md", manifest)
+        self.assertIn("include scripts/deploy_pos_next_integration.sh", manifest)
         for extension in ("json", "js", "css", "csv", "html", "md", "txt", "xml", "xsd", "svg"):
             with self.subTest(extension=extension):
                 self.assertIn(f"*.{extension}", manifest)
         self.assertIn("include_package_data=True", setup)
         self.assertIn('"qrcode>=7.4,<9"', setup)
+        self.assertEqual({fixture["dt"] for fixture in hook_values["fixtures"]}, {"Custom Field", "Print Format"})
 
         readme = (app_package.parent / "README.md").read_text(encoding="utf-8")
         self.assertIn("Qué se replica al instalar `dgii_encf` en otro sitio", readme)
@@ -240,6 +270,73 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected, script)
         self.assertNotIn("bench restart", script)
+
+    def test_dgii_fiscal_reports_are_installed_as_an_extendable_submodule(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_path = app_package / "dgii_fiscal_reports"
+        self.assertIn("dgii_fiscal_reports", (app_package / "modules.txt").read_text(encoding="utf-8"))
+
+        report_doctype = json.loads(
+            (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.json").read_text(encoding="utf-8")
+        )
+        line_doctype = json.loads(
+            (module_path / "doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(report_doctype["name"], "DGII Fiscal Report")
+        self.assertEqual(report_doctype["module"], "dgii_fiscal_reports")
+        self.assertEqual(line_doctype["name"], "DGII Fiscal Report Line")
+        self.assertEqual(line_doctype["istable"], 1)
+        report_fields = {field["fieldname"]: field for field in report_doctype["fields"]}
+        self.assertEqual(report_fields["report_environment"]["options"].splitlines(), ["TesteCF", "CerteCF", "eCF"])
+        self.assertEqual(report_fields["report_environment"]["default"], "eCF")
+        self.assertIn("No presentar este archivo", report_fields["include_ecf_for_audit"]["description"])
+
+        hooks_tree = ast.parse((app_package / "hooks.py").read_text(encoding="utf-8"))
+        hooks = {
+            node.targets[0].id: ast.literal_eval(node.value)
+            for node in hooks_tree.body
+            if isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id in {"doctype_js", "doc_events", "fixtures"}
+        }
+        self.assertEqual(hooks["doctype_js"]["DGII Fiscal Report"], "public/js/dgii_fiscal_report.js")
+        self.assertEqual(
+            hooks["doc_events"]["Purchase Invoice"]["before_validate"],
+            "dgii_encf.dgii_fiscal_reports.purchase_invoice.apply_purchase_invoice_606_defaults",
+        )
+        self.assertEqual(
+            hooks["doc_events"]["Purchase Invoice"]["validate"][1],
+            "dgii_encf.dgii_fiscal_reports.purchase_invoice.apply_purchase_invoice_606_amount_defaults",
+        )
+        custom_field_names = next(fixture["filters"][0][2] for fixture in hooks["fixtures"] if fixture["dt"] == "Custom Field")
+        for field in (
+            "Sales Invoice-dgii_607_ncf",
+            "Sales Invoice-dgii_607_modified_ncf",
+            "Sales Invoice-dgii_607_income_type",
+            "Purchase Invoice-dgii_606_expense_type_auto",
+            "Purchase Invoice-dgii_606_amounts_auto",
+            "Purchase Invoice-dgii_606_report_overrides",
+            "Sales Invoice-dgii_607_report_overrides",
+        ):
+            self.assertIn(field, custom_field_names)
+        self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
+
+        workspace = json.loads(
+            (module_path / "workspace/fiscal_reports/fiscal_reports.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(workspace["label"], "Reportes Fiscales")
+        self.assertEqual(workspace["links"][0]["link_to"], "DGII Fiscal Report")
+
+        report_module = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(encoding="utf-8")
+        self.assertIn("def load_report_documents", report_module)
+        self.assertIn("def generate_report_txt", report_module)
+        self.assertIn("_validate_audit_ecf_rows", report_module)
+        self.assertIn("is_accepted_ecf", report_module)
+        self.assertIn("report_file.is_private = 1", report_module)
+        report_script = (app_package / "public/js/dgii_fiscal_report.js").read_text(encoding="utf-8")
+        self.assertIn("Este TXT 607 incluye e-CF y es solo para auditoría interna", report_script)
+        self.assertIn("No debe presentarse a DGII", report_script)
 
     def test_ecf_type_labels_are_shown_without_changing_the_stored_codes(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -289,27 +386,39 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
     def test_declared_module_matches_doctype_package(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
-        module_name = (app_package / "modules.txt").read_text(encoding="utf-8").strip()
-        module_package_name = module_name.lower().replace(" ", "_")
-        module_package = app_package / module_package_name
-        doctype_path = module_package / "doctype" / "ecf_document" / "ecf_document.json"
+        module_names = [
+            line.strip()
+            for line in (app_package / "modules.txt").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(module_names, ["dgii_encf", "dgii_fiscal_reports"])
 
-        self.assertTrue((module_package / "__init__.py").is_file())
-        self.assertTrue(doctype_path.is_file())
-        self.assertEqual(json.loads(doctype_path.read_text(encoding="utf-8"))["module"], module_name)
+        for module_name in module_names:
+            module_package = app_package / module_name.lower().replace(" ", "_")
+            self.assertTrue((module_package / "__init__.py").is_file())
+            doctype_definitions = list((module_package / "doctype").glob("*/*.json"))
+            self.assertTrue(doctype_definitions)
+            for doctype_path in doctype_definitions:
+                with self.subTest(module=module_name, doctype=doctype_path.stem):
+                    self.assertEqual(json.loads(doctype_path.read_text(encoding="utf-8"))["module"], module_name)
 
     def test_every_doctype_has_a_python_controller_module(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
-        module_name = (app_package / "modules.txt").read_text(encoding="utf-8").strip()
-        doctype_root = app_package / module_name.lower().replace(" ", "_") / "doctype"
+        module_names = [
+            line.strip()
+            for line in (app_package / "modules.txt").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
 
-        for doctype_directory in doctype_root.iterdir():
-            if not doctype_directory.is_dir():
-                continue
-            for definition in doctype_directory.glob("*.json"):
-                with self.subTest(doctype=definition.stem):
-                    self.assertTrue(definition.with_suffix(".py").is_file())
-                    self.assertEqual(json.loads(definition.read_text(encoding="utf-8"))["module"], module_name)
+        for module_name in module_names:
+            doctype_root = app_package / module_name.lower().replace(" ", "_") / "doctype"
+            for doctype_directory in doctype_root.iterdir():
+                if not doctype_directory.is_dir():
+                    continue
+                for definition in doctype_directory.glob("*.json"):
+                    with self.subTest(module=module_name, doctype=definition.stem):
+                        self.assertTrue(definition.with_suffix(".py").is_file())
+                        self.assertEqual(json.loads(definition.read_text(encoding="utf-8"))["module"], module_name)
 
     def test_invoice_navigation_and_ecf_list_scripts_are_registered(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -583,7 +692,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             hook_values["jinja"]["methods"],
         )
         print_formats = json.loads(
-            (app_package / "dgii_encf" / "fixtures" / "print_format.json").read_text(encoding="utf-8")
+            (app_package / "fixtures" / "print_format.json").read_text(encoding="utf-8")
         )
         received_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
         self.assertEqual(received_format["doc_type"], "ECF Received Document")
@@ -716,7 +825,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
         invoice_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(encoding="utf-8")
         print_formats = json.loads(
-            (module_package / "fixtures" / "print_format.json").read_text(encoding="utf-8")
+            (app_package / "fixtures" / "print_format.json").read_text(encoding="utf-8")
         )
         ecf_print_format = next(item for item in print_formats if item["name"] == "DGII e-CF RI")
 

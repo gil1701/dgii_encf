@@ -1,0 +1,32 @@
+{
+ "app": "dgii_encf",
+ "charts": [],
+ "content": "[{\"id\":\"fiscal-reporting\",\"type\":\"card\",\"data\":{\"card_name\":\"Reportes 606 y 607\",\"col\":4}}]",
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "table",
+ "is_hidden": 0,
+ "label": "Reportes Fiscales",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Reportes 606 y 607",
+   "link_count": 0,
+   "link_to": "DGII Fiscal Report",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "module": "dgii_fiscal_reports",
+ "name": "DGII Fiscal Reports",
+ "public": 1,
+ "roles": [],
+ "sequence_id": 20,
+ "shortcuts": [],
+ "standard": 1,
+ "title": "Reportes Fiscales",
+ "type": "Workspace"
+}

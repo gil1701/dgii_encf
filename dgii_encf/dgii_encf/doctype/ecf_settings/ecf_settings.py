@@ -19,6 +19,7 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
 )
+from dgii_encf.dgii_fiscal_reports.payment_entries import validate_payment_accounts
 
 
 class ECFSettings(Document):
@@ -29,6 +30,7 @@ class ECFSettings(Document):
         )
 
     def validate(self):
+        validate_payment_accounts(self)
         previous = self.get_doc_before_save()
         clear_stale_dgii_endpoints(self, previous)
 
