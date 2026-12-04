@@ -238,7 +238,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         setup = (app_package.parent / "setup.py").read_text(encoding="utf-8")
         self.assertIn("include README.md", manifest)
         self.assertIn("include scripts/deploy_pos_next_integration.sh", manifest)
-        for extension in ("json", "js", "css", "csv", "html", "md", "txt", "xml", "xsd", "svg"):
+        for extension in ("py", "json", "js", "css", "csv", "html", "md", "txt", "xml", "xsd", "svg"):
             with self.subTest(extension=extension):
                 self.assertIn(f"*.{extension}", manifest)
         self.assertIn("include_package_data=True", setup)
@@ -250,6 +250,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("experiencia propia de POSNext", readme)
         self.assertIn("apps/dgii_encf/scripts/deploy_pos_next_integration.sh", readme)
         self.assertIn("bench --site <sitio> migrate", readme)
+        self.assertIn("ajuste de redondeo coherente de ERPNext", readme)
 
     def test_pos_next_customizations_have_a_coordinated_install_and_verification_flow(self):
         project_root = Path(__file__).resolve().parents[1]
@@ -321,6 +322,19 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ):
             self.assertIn(field, custom_field_names)
         self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
+
+        report_logic = (module_path / "reporting.py").read_text(encoding="utf-8")
+        report_controller = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(
+            encoding="utf-8"
+        )
+        fiscal_tests = (app_package.parent / "tests/test_fiscal_reports.py").read_text(encoding="utf-8")
+        deployment_script = (app_package.parent / "scripts/deploy_pos_next_integration.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("require_valid_rounding_adjustment", report_logic)
+        self.assertIn("def _get_valid_base_rounding_adjustment", report_controller)
+        self.assertIn("test_606_paid_invoice_with_valid_rounding_adjustment_passes_txt_validation", fiscal_tests)
+        self.assertIn("unittest discover -s apps/dgii_encf/tests", deployment_script)
 
         workspace = json.loads(
             (module_path / "workspace/fiscal_reports/fiscal_reports.json").read_text(encoding="utf-8")

@@ -76,7 +76,6 @@ dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json
 dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py
 dgii_encf/dgii_encf/doctype/ecf_settings/feature_control.py
-dgii_encf/dgii_encf/fixtures/print_format.json
 dgii_encf/dgii_encf/workspace/dgii/dgii.json
 dgii_encf/dgii_fiscal_reports/__init__.py
 dgii_encf/dgii_fiscal_reports/payment_entries.py
@@ -107,6 +106,7 @@ dgii_encf/public/js/ecf_type_labels.js
 dgii_encf/public/js/purchase_invoice.js
 dgii_encf/public/js/sales_invoice.js
 dgii_encf/translations/es.csv
+scripts/deploy_pos_next_integration.sh
 tests/__init__.py
 tests/test_commercial_approval_retry.py
 tests/test_credit_note_totals.py

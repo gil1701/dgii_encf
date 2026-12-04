@@ -40,7 +40,15 @@ PAYMENT_METHOD_LABELS_606 = {
 }
 
 
-def summarize_payment_entries(payments, gross_total, outstanding_total=None, rounded_total=None):
+def summarize_payment_entries(
+    payments,
+    gross_total,
+    outstanding_total=None,
+    rounded_total=None,
+    rounding_adjustment=None,
+    rounding_tolerance=None,
+    require_valid_rounding_adjustment=False,
+):
     """Aggregate posted Payment Entry allocations into DGII 606/607 categories."""
     fields = (
         "cash_amount",
@@ -53,6 +61,25 @@ def summarize_payment_entries(payments, gross_total, outstanding_total=None, rou
     )
     amounts = {field: Decimal("0.00") for field in fields}
     gross = _as_decimal(gross_total).quantize(CENT, rounding=ROUND_HALF_UP)
+    rounded = _as_decimal(rounded_total).quantize(CENT, rounding=ROUND_HALF_UP)
+    adjustment = (
+        _as_decimal(rounding_adjustment).quantize(CENT, rounding=ROUND_HALF_UP)
+        if rounding_adjustment not in (None, "")
+        else None
+    )
+    rounding_limit = (
+        _as_decimal(rounding_tolerance).quantize(CENT, rounding=ROUND_HALF_UP)
+        if rounding_tolerance not in (None, "")
+        else CURRENCY_ROUNDING_TOLERANCE
+    )
+    has_valid_rounding = bool(
+        adjustment is not None
+        and gross > 0
+        and rounded > 0
+        and abs(adjustment) <= rounding_limit
+        and gross + adjustment == rounded
+    )
+    reconciliation_total = rounded if has_valid_rounding else gross
     allocated_total = Decimal("0.00")
     unclassified_total = Decimal("0.00")
     unsupported_606_total = Decimal("0.00")
@@ -86,9 +113,9 @@ def summarize_payment_entries(payments, gross_total, outstanding_total=None, rou
     if outstanding_total is not None:
         outstanding = _as_decimal(outstanding_total).quantize(CENT, rounding=ROUND_HALF_UP)
         amounts["credit_amount"] = max(outstanding, Decimal("0.00")) if gross >= 0 else outstanding
-        rounded = _as_decimal(rounded_total).quantize(CENT, rounding=ROUND_HALF_UP)
         if (
             not allocated_total
+            and not require_valid_rounding_adjustment
             and gross > 0
             and rounded > 0
             and outstanding == rounded
@@ -96,8 +123,8 @@ def summarize_payment_entries(payments, gross_total, outstanding_total=None, rou
         ):
             amounts["credit_amount"] = gross
     else:
-        amounts["credit_amount"] = max(gross - allocated_total, Decimal("0.00"))
-    reconciled = abs(allocated_total + amounts["credit_amount"] - gross) <= CENT
+        amounts["credit_amount"] = max(reconciliation_total - allocated_total, Decimal("0.00"))
+    reconciled = abs(allocated_total + amounts["credit_amount"] - reconciliation_total) <= CENT
     if unclassified_total or unsupported_606_total or not reconciled:
         payment_method = ""
     elif not allocated_total:
