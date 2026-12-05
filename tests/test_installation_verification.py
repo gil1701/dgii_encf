@@ -21,16 +21,18 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 12)
+        self.assertEqual(result["doctypes"], 15)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 2)
-        self.assertGreaterEqual(database.exists.call_count, 12 + result["custom_fields"] + 2)
+        self.assertEqual(result["print_formats"], 3)
+        self.assertGreaterEqual(database.exists.call_count, 15 + result["custom_fields"] + 3)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
             ("DocType", "DGII Fiscal Report 607"),
+            ("DocType", "DGII Fiscal Report IR17"),
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
             ("Print Format", "DGII e-CF RI"),
+            ("Print Format", "DGII IR-17 Papel de Trabajo"),
         }
         database = SimpleNamespace(
             exists=Mock(side_effect=lambda doctype, name: (doctype, name) not in missing)
@@ -46,10 +48,14 @@ class InstallationVerificationTests(unittest.TestCase):
         )
 
         with patch.object(installation, "frappe", fake_frappe):
-            with self.assertRaisesRegex(RuntimeError, "DGII Fiscal Report 607") as error:
+            with self.assertRaisesRegex(RuntimeError, "DGII Fiscal Report IR17") as error:
                 installation.verify_app_installation()
 
-        for name in ("Sales Invoice-dgii_ecf_type", "DGII e-CF RI"):
+        for name in (
+            "Sales Invoice-dgii_ecf_type",
+            "DGII e-CF RI",
+            "DGII IR-17 Papel de Trabajo",
+        ):
             self.assertIn(name, str(error.exception))
 
 

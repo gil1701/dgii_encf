@@ -1,0 +1,25 @@
+{
+ "doctype":"DocType",
+ "engine":"InnoDB",
+ "field_order":["source_document","supplier_name","supplier_tax_id","beneficiary_address","ncf","issue_date","retention_category","source_amount","gross_total","taxable_amount","rate","isr_withheld"],
+ "fields":[
+  {"fieldname":"source_document","fieldtype":"Link","label":"Factura de compra","options":"Purchase Invoice","read_only":1,"in_list_view":1},
+  {"fieldname":"supplier_name","fieldtype":"Data","label":"Proveedor","read_only":1,"in_list_view":1},
+  {"fieldname":"supplier_tax_id","fieldtype":"Data","label":"RNC/Cédula","read_only":1,"in_list_view":1},
+  {"fieldname":"beneficiary_address","fieldtype":"Data","label":"Dirección del beneficiario","read_only":1},
+  {"fieldname":"ncf","fieldtype":"Data","label":"NCF/e-CF","read_only":1,"in_list_view":1},
+  {"fieldname":"issue_date","fieldtype":"Date","label":"Fecha del comprobante","read_only":1,"in_list_view":1},
+  {"fieldname":"retention_category","fieldtype":"Select","label":"Concepto IR-17/IR-6","options":"\n1 - Alquileres\n2 - Honorarios por servicios independientes\n3 - Premios\n4 - Transferencia de título y propiedades\n5 - Dividendos\n6 - Intereses a personas jurídicas o entidades no residentes (Ley 253-12)\n7 - Intereses a personas jurídicas o entidades no residentes (Ley 57-2007)\n8 - Intereses a personas físicas no residentes (Ley 253-12)\n9 - Intereses a personas físicas no residentes (Leyes 57-2007 y 253-12)\n10 - Remesas al exterior (Ley 253-12)\n11 - Intereses pagados por entidades no financieras a personas físicas residentes\n12 - Pagos a proveedores del Estado (Ley 253-12)\n13 - Juegos telefónicos\n14 - Ganancia de capital\n15 - Juegos vía internet\n16 - Otras rentas (Ley 11-92, Art. 309 lit. f, modificado por Ley 30-26)\n17 - Otras rentas (Decreto 139-98, Art. 70 lit. a y b)\n18 - Otras retenciones (Norma 07-2007, modificada por Ley 30-26)\n19 - Intereses de entidades financieras a personas jurídicas residentes\n20 - Intereses de entidades financieras a personas físicas residentes\n21 - Compra de ganado bovino a proveedores informales\n22 - Regalías o derechos pagados a no residentes\n23 - Software, publicidad en línea y almacenamiento pagados a no residentes\n24 - Remesas al exterior mayores a RD$1,000 millones","read_only":1,"in_list_view":1},
+  {"fieldname":"source_amount","fieldtype":"Currency","label":"Base de factura sin impuestos","options":"currency","read_only":1},
+  {"fieldname":"gross_total","fieldtype":"Currency","label":"Total factura","options":"currency","read_only":1},
+  {"fieldname":"taxable_amount","fieldtype":"Currency","label":"Monto sujeto a retención","options":"currency","read_only":1},
+  {"fieldname":"rate","fieldtype":"Percent","label":"Tasa IR-6","read_only":1},
+  {"fieldname":"isr_withheld","fieldtype":"Currency","label":"ISR retenido registrado en factura","options":"currency","read_only":1,"in_list_view":1}
+ ],
+ "istable":1,
+ "module":"dgii_fiscal_reports",
+ "name":"DGII Fiscal Report IR17 Invoice",
+ "permissions":[],
+ "sort_field":"idx",
+ "sort_order":"ASC"
+}

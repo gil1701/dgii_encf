@@ -5,7 +5,7 @@ from pathlib import Path
 import frappe
 
 
-PRINT_FORMATS = ("DGII e-CF RI", "DGII e-CF recibido RI")
+PRINT_FORMATS = ("DGII e-CF RI", "DGII e-CF recibido RI", "DGII IR-17 Papel de Trabajo")
 REQUIRED_DOCTYPES = {
     "ECF Document",
     "ECF Minor Expense",
@@ -19,6 +19,9 @@ REQUIRED_DOCTYPES = {
     "DGII Fiscal Report 606 Line",
     "DGII Fiscal Report 607",
     "DGII Fiscal Report 607 Line",
+    "DGII Fiscal Report IR17",
+    "DGII Fiscal Report IR17 Invoice",
+    "DGII Fiscal Report IR17 Payment",
 }
 
 

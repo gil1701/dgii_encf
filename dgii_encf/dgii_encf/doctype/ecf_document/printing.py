@@ -646,7 +646,7 @@ def ecf_print_html(name):
 
 
 def ensure_ecf_print_formats():
-    """Create or repair the named print formats used by the DGII print buttons."""
+    """Create or repair the named print formats used by DGII documents and reports."""
     import frappe
 
     formats = (
@@ -674,6 +674,19 @@ def ensure_ecf_print_formats():
             "raw_printing": 0,
             "disabled": 0,
             "html": "{{ ecf_received_print_html(doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII IR-17 Papel de Trabajo",
+            "doc_type": "DGII Fiscal Report IR17",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ir17_workpaper_print_html(doc.name) }}",
             "css": "",
         },
     )

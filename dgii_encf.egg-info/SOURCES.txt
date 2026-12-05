@@ -79,6 +79,8 @@ dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py
 dgii_encf/dgii_encf/doctype/ecf_settings/feature_control.py
 dgii_encf/dgii_encf/workspace/dgii/dgii.json
 dgii_encf/dgii_fiscal_reports/__init__.py
+dgii_encf/dgii_fiscal_reports/ir17_printing.py
+dgii_encf/dgii_fiscal_reports/ir17_reporting.py
 dgii_encf/dgii_fiscal_reports/migration.py
 dgii_encf/dgii_fiscal_reports/payment_entries.py
 dgii_encf/dgii_fiscal_reports/payment_repair.py
@@ -100,6 +102,15 @@ dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607_line/__init__.py
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607_line/dgii_fiscal_report_607_line.json
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607_line/dgii_fiscal_report_607_line.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/__init__.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.json
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_invoice/__init__.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_invoice/dgii_fiscal_report_ir17_invoice.json
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_invoice/dgii_fiscal_report_ir17_invoice.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/__init__.py
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.json
+dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.py
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/__init__.py
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json
 dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.py
@@ -115,6 +126,7 @@ dgii_encf/public/js/dgii_fiscal_report_606.js
 dgii_encf/public/js/dgii_fiscal_report_606_list.js
 dgii_encf/public/js/dgii_fiscal_report_607.js
 dgii_encf/public/js/dgii_fiscal_report_607_list.js
+dgii_encf/public/js/dgii_fiscal_report_ir17.js
 dgii_encf/public/js/dgii_fiscal_report_list.js
 dgii_encf/public/js/ecf_document.js
 dgii_encf/public/js/ecf_document_list.js
@@ -153,6 +165,8 @@ tests/test_inbound_provider_mock.py
 tests/test_inbound_services.py
 tests/test_installation_verification.py
 tests/test_invoice_balance.py
+tests/test_ir17_workpaper.py
+tests/test_ir17_workpaper_print.py
 tests/test_minor_expense_accounting.py
 tests/test_payment_classification_repair.py
 tests/test_payment_entry_reporting.py

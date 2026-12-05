@@ -1522,5 +1522,73 @@
   "allow_on_submit": 1,
   "module": "dgii_encf",
   "name": "Payment Entry-dgii_payment_method"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice",
+  "fieldname": "dgii_ir17_retention_category",
+  "fieldtype": "Select",
+  "insert_after": "dgii_606_isr_retention_type",
+  "label": "Clasificación de retención IR-17 (IR-6)",
+  "description": "Concepto oficial 1-24 de la hoja IR-6 vigente desde julio de 2026. No sustituye la clasificación 606.",
+  "options": "\n1 - Alquileres\n2 - Honorarios por servicios independientes\n3 - Premios\n4 - Transferencia de título y propiedades\n5 - Dividendos\n6 - Intereses a personas jurídicas o entidades no residentes (Ley 253-12)\n7 - Intereses a personas jurídicas o entidades no residentes (Ley 57-2007)\n8 - Intereses a personas físicas no residentes (Ley 253-12)\n9 - Intereses a personas físicas no residentes (Leyes 57-2007 y 253-12)\n10 - Remesas al exterior (Ley 253-12)\n11 - Intereses pagados por entidades no financieras a personas físicas residentes\n12 - Pagos a proveedores del Estado (Ley 253-12)\n13 - Juegos telefónicos\n14 - Ganancia de capital\n15 - Juegos vía internet\n16 - Otras rentas (Ley 11-92, Art. 309 lit. f, modificado por Ley 30-26)\n17 - Otras rentas (Decreto 139-98, Art. 70 lit. a y b)\n18 - Otras retenciones (Norma 07-2007, modificada por Ley 30-26)\n19 - Intereses de entidades financieras a personas jurídicas residentes\n20 - Intereses de entidades financieras a personas físicas residentes\n21 - Compra de ganado bovino a proveedores informales\n22 - Regalías o derechos pagados a no residentes\n23 - Software, publicidad en línea y almacenamiento pagados a no residentes\n24 - Remesas al exterior mayores a RD$1,000 millones",
+  "allow_on_submit": 1,
+  "module": "dgii_encf",
+  "name": "Purchase Invoice-dgii_ir17_retention_category"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Invoice",
+  "fieldname": "dgii_ir17_taxable_amount",
+  "fieldtype": "Currency",
+  "options": "currency",
+  "insert_after": "dgii_ir17_retention_category",
+  "label": "Monto sujeto a retención IR-17",
+  "description": "Base gravada según la factura o la operación; no se infiere automáticamente del total de la factura.",
+  "non_negative": 1,
+  "allow_on_submit": 1,
+  "module": "dgii_encf",
+  "name": "Purchase Invoice-dgii_ir17_taxable_amount"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Payment Entry Reference",
+  "fieldname": "dgii_ir17_retention_category",
+  "fieldtype": "Select",
+  "insert_after": "allocated_amount",
+  "label": "Clasificación de retención IR-17 (IR-6)",
+  "description": "Debe corresponder a la clasificación IR-17 de la factura vinculada.",
+  "options": "\n1 - Alquileres\n2 - Honorarios por servicios independientes\n3 - Premios\n4 - Transferencia de título y propiedades\n5 - Dividendos\n6 - Intereses a personas jurídicas o entidades no residentes (Ley 253-12)\n7 - Intereses a personas jurídicas o entidades no residentes (Ley 57-2007)\n8 - Intereses a personas físicas no residentes (Ley 253-12)\n9 - Intereses a personas físicas no residentes (Leyes 57-2007 y 253-12)\n10 - Remesas al exterior (Ley 253-12)\n11 - Intereses pagados por entidades no financieras a personas físicas residentes\n12 - Pagos a proveedores del Estado (Ley 253-12)\n13 - Juegos telefónicos\n14 - Ganancia de capital\n15 - Juegos vía internet\n16 - Otras rentas (Ley 11-92, Art. 309 lit. f, modificado por Ley 30-26)\n17 - Otras rentas (Decreto 139-98, Art. 70 lit. a y b)\n18 - Otras retenciones (Norma 07-2007, modificada por Ley 30-26)\n19 - Intereses de entidades financieras a personas jurídicas residentes\n20 - Intereses de entidades financieras a personas físicas residentes\n21 - Compra de ganado bovino a proveedores informales\n22 - Regalías o derechos pagados a no residentes\n23 - Software, publicidad en línea y almacenamiento pagados a no residentes\n24 - Remesas al exterior mayores a RD$1,000 millones",
+  "allow_on_submit": 1,
+  "module": "dgii_encf",
+  "name": "Payment Entry Reference-dgii_ir17_retention_category"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Payment Entry Reference",
+  "fieldname": "dgii_ir17_taxable_amount",
+  "fieldtype": "Currency",
+  "options": "currency",
+  "insert_after": "dgii_ir17_retention_category",
+  "label": "Monto sujeto a retención IR-17 (moneda de factura)",
+  "description": "Base retenida atribuible a este pago; debe registrarse explícitamente, no prorratearse por la app.",
+  "non_negative": 1,
+  "allow_on_submit": 1,
+  "module": "dgii_encf",
+  "name": "Payment Entry Reference-dgii_ir17_taxable_amount"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Payment Entry Reference",
+  "fieldname": "dgii_ir17_withheld_amount",
+  "fieldtype": "Currency",
+  "options": "currency",
+  "insert_after": "dgii_ir17_taxable_amount",
+  "label": "ISR retenido en este pago (moneda de factura)",
+  "description": "Importe efectivamente retenido y respaldado por la constancia de retención.",
+  "non_negative": 1,
+  "allow_on_submit": 1,
+  "module": "dgii_encf",
+  "name": "Payment Entry Reference-dgii_ir17_withheld_amount"
  }
 ]

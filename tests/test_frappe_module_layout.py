@@ -159,6 +159,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
             hook_values["jinja"]["methods"],
         )
+        self.assertIn(
+            "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
+            hook_values["jinja"]["methods"],
+        )
         printing_path = app_package / "dgii_encf" / "doctype" / "ecf_document" / "printing.py"
         self.assertTrue(printing_path.is_file())
         printing = printing_path.read_text(encoding="utf-8")
@@ -181,6 +185,36 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         received_ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
         self.assertEqual(received_ri_format["doc_type"], "ECF Received Document")
         self.assertIn("ecf_received_print_html(doc.name)", received_ri_format["html"])
+        ir17_format = next(item for item in print_formats if item["name"] == "DGII IR-17 Papel de Trabajo")
+        self.assertEqual(ir17_format["doc_type"], "DGII Fiscal Report IR17")
+        self.assertIn("ir17_workpaper_print_html(doc.name)", ir17_format["html"])
+
+        ir17_doctypes = app_package / "dgii_fiscal_reports" / "doctype"
+        self.assertEqual(
+            {
+                json.loads((ir17_doctypes / folder / f"{folder}.json").read_text(encoding="utf-8"))["name"]
+                for folder in (
+                    "dgii_fiscal_report_ir17",
+                    "dgii_fiscal_report_ir17_invoice",
+                    "dgii_fiscal_report_ir17_payment",
+                )
+            },
+            {
+                "DGII Fiscal Report IR17",
+                "DGII Fiscal Report IR17 Invoice",
+                "DGII Fiscal Report IR17 Payment",
+            },
+        )
+        ir17_sidebar = json.loads(
+            (app_package / "dgii_fiscal_reports/sidebar/reportes_fiscales/reportes_fiscales.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertIn(
+            "DGII Fiscal Report IR17",
+            {item.get("link_to") for item in ir17_sidebar["items"]},
+        )
+        self.assertTrue((app_package / "public/js/dgii_fiscal_report_ir17.js").is_file())
 
         module_package = app_package / "dgii_encf"
         installed_doctypes = {
@@ -223,7 +257,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("on_submit", hook_values["doc_events"]["ECF Minor Expense"])
         self.assertEqual(
             hook_values["doc_events"]["Payment Entry"]["validate"],
-            "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
+            [
+                "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
+                "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+            ],
         )
         self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
@@ -253,6 +290,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("recursive-include dgii_encf *.json", manifest)
         sources = (app_package.parent / "dgii_encf.egg-info" / "SOURCES.txt").read_text(encoding="utf-8")
         self.assertIn("dgii_encf/installation.py", sources)
+        self.assertIn("dgii_encf/dgii_fiscal_reports/ir17_printing.py", sources)
+        self.assertIn("tests/test_ir17_workpaper_print.py", sources)
         self.assertIn("tests/test_installation_verification.py", sources)
         for extension in ("py", "json", "js", "css", "csv", "html", "md", "txt", "xml", "xsd", "svg"):
             with self.subTest(extension=extension):
@@ -433,13 +472,45 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             if item.get("type") == "Section Break" and item.get("label") == "Envío de Datos"
         )
         fiscal_links = sidebar_items[data_section_index + 1 :]
-        self.assertEqual([item["label"] for item in fiscal_links], ["Formato 606", "Formato 607"])
+        self.assertEqual(
+            [item["label"] for item in fiscal_links],
+            ["Formato 606", "Formato 607", "Papel de trabajo IR-17"],
+        )
         self.assertNotIn("Reportes 606 y 607", [item["label"] for item in sidebar_items])
-        for item, report_type in zip(fiscal_links, ("606", "607")):
+        for item, report_type in zip(fiscal_links[:2], ("606", "607")):
             self.assertEqual(item["link_type"], "DocType")
             self.assertEqual(item["link_to"], f"DGII Fiscal Report {report_type}")
             self.assertEqual(item["child"], 1)
             self.assertNotIn("filters", item)
+        self.assertEqual(fiscal_links[2]["link_to"], "DGII Fiscal Report IR17")
+        self.assertEqual(fiscal_links[2]["link_type"], "DocType")
+
+        ir17_reporting = (module_path / "ir17_reporting.py").read_text(encoding="utf-8")
+        self.assertIn("def build_ir17_workpaper", ir17_reporting)
+        self.assertIn("def normalize_ir6_payment_form", ir17_reporting)
+        ir17_controller = (
+            module_path / "doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def load_period_sources", ir17_controller)
+        self.assertIn("def generate_pdf", ir17_controller)
+        self.assertIn("def _validate_declaration_type", ir17_controller)
+        self.assertIn("is_private=1", ir17_controller)
+        self.assertIn('"payment_type": "Pay"', ir17_controller)
+        self.assertIn('"docstatus": 1', ir17_controller)
+        self.assertIn("unclassified_payment_count", ir17_controller)
+        ir17_doctypes = module_path / "doctype"
+        ir17_schema = json.loads(
+            (ir17_doctypes / "dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        declaration_type = next(
+            field for field in ir17_schema["fields"] if field["fieldname"] == "declaration_type"
+        )
+        self.assertEqual(declaration_type["options"].splitlines()[1:], ["Normal", "Rectificativa", "Informativa"])
+        ir17_printing = module_path / "ir17_printing.py"
+        self.assertTrue(ir17_printing.is_file())
+        self.assertIn("def render_ir17_workpaper_html", ir17_printing.read_text(encoding="utf-8"))
 
         report_module = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(encoding="utf-8")
         self.assertIn("def load_report_documents", report_module)

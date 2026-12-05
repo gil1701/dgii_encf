@@ -26,6 +26,7 @@ jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
+        "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
     ],
 }
 
@@ -40,6 +41,7 @@ doctype_js = {
     "ECF Minor Expense": "public/js/ecf_minor_expense.js",
     "DGII Fiscal Report 606": "public/js/dgii_fiscal_report_606.js",
     "DGII Fiscal Report 607": "public/js/dgii_fiscal_report_607.js",
+    "DGII Fiscal Report IR17": "public/js/dgii_fiscal_report_ir17.js",
 }
 
 doctype_list_js = {
@@ -69,7 +71,10 @@ doc_events = {
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
     },
     "Payment Entry": {
-        "validate": "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
+        "validate": [
+            "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
+            "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+        ],
     },
     "ECF Minor Expense": {
         "before_submit": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.validate_minor_expense_accounting",
@@ -158,12 +163,17 @@ fixtures = [
                     "Purchase Invoice-dgii_606_report_overrides",
                     "Sales Invoice-dgii_607_report_overrides",
                     "Payment Entry-dgii_payment_method",
+                    "Purchase Invoice-dgii_ir17_retention_category",
+                    "Purchase Invoice-dgii_ir17_taxable_amount",
+                    "Payment Entry Reference-dgii_ir17_retention_category",
+                    "Payment Entry Reference-dgii_ir17_taxable_amount",
+                    "Payment Entry Reference-dgii_ir17_withheld_amount",
                 ],
             ]
         ],
     },
     {
         "dt": "Print Format",
-        "filters": [["name", "in", ["DGII e-CF RI", "DGII e-CF recibido RI"]]],
+        "filters": [["name", "in", ["DGII e-CF RI", "DGII e-CF recibido RI", "DGII IR-17 Papel de Trabajo"]]],
     },
 ]

@@ -2,6 +2,11 @@ import frappe
 from frappe import _
 
 from dgii_encf.dgii_fiscal_reports.reporting import _as_decimal
+from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
+    RETENTION_RATES,
+    normalize_ir6_payment_form,
+    normalize_retention_category,
+)
 
 
 PAYMENT_ACCOUNT_FIELDS = {
@@ -164,6 +169,7 @@ def validate_payment_entry_dgii_method(doc, method=None):
             _("Selecciona la forma de pago DGII en Payment Entry para los e-CF o B02 asociados."),
             frappe.ValidationError,
         )
+
     if payment_method not in VALID_PAYMENT_METHODS:
         frappe.throw(_("Selecciona una forma de pago DGII válida en Payment Entry."), frappe.ValidationError)
 
@@ -182,6 +188,50 @@ def validate_payment_entry_dgii_method(doc, method=None):
             ),
             frappe.ValidationError,
         )
+
+
+def validate_payment_entry_ir17_references(doc, method=None):
+    """Validate IR-6 data entered on each invoice allocation; do not infer or apportion it."""
+    for reference in doc.get("references") or []:
+        if reference.get("reference_doctype") != "Purchase Invoice":
+            continue
+
+        category_value = reference.get("dgii_ir17_retention_category")
+        taxable_value = reference.get("dgii_ir17_taxable_amount")
+        withheld_value = reference.get("dgii_ir17_withheld_amount")
+        if not any(value not in (None, "", 0, 0.0) for value in (category_value, taxable_value, withheld_value)):
+            continue
+
+        category = normalize_retention_category(category_value)
+        taxable = _as_decimal(taxable_value)
+        withheld = _as_decimal(withheld_value)
+        if not category or taxable <= 0 or withheld <= 0:
+            frappe.throw(
+                _("Completa concepto IR-17, monto sujeto y retención en la referencia de factura."),
+                frappe.ValidationError,
+            )
+
+        invoice_category = frappe.db.get_value(
+            "Purchase Invoice", reference.reference_name, "dgii_ir17_retention_category"
+        )
+        if normalize_retention_category(invoice_category) != category:
+            frappe.throw(
+                _("El concepto IR-17 del pago debe coincidir con la clasificación registrada en la factura."),
+                frappe.ValidationError,
+            )
+
+        if not normalize_ir6_payment_form(doc.get("dgii_payment_method")):
+            frappe.throw(
+                _("Selecciona una forma de pago admitida por IR-6 para registrar una retención en esta referencia."),
+                frappe.ValidationError,
+            )
+
+        expected = (taxable * RETENTION_RATES[category]).quantize(_as_decimal("0.01"))
+        if abs(expected - withheld) > _as_decimal("0.02"):
+            frappe.throw(
+                _("La retención de la referencia no concuerda con la base y la tasa del concepto IR-17 seleccionado."),
+                frappe.ValidationError,
+            )
 
 
 def validate_payment_accounts(settings):
