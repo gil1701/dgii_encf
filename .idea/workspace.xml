@@ -12,34 +12,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`.">
-      <change beforePath="$PROJECT_DIR$/.dockerignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.env.isolated.example" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Dockerfile" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/compose.isolated.yaml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/purchase_invoice.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_fiscal_classification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_fiscal_classification.py" afterDir="false" />
-    </list>
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -179,7 +152,7 @@
       <workItem from="1796051894242" duration="124792000" />
       <workItem from="1796413877308" duration="5784000" />
       <workItem from="1796426246531" duration="47000" />
-      <workItem from="1796426307519" duration="10937000" />
+      <workItem from="1796426307519" duration="11597000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -285,7 +258,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796406437507</updated>
     </task>
-    <option name="localTasksCounter" value="14" />
+    <task id="LOCAL-00014" summary="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración.">
+      <option name="closed" value="true" />
+      <created>1796464606367</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1796464606367</updated>
+    </task>
+    <option name="localTasksCounter" value="15" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -301,7 +282,8 @@
     <MESSAGE value="Corrige la conciliación de pagos redondeados en reportes 606&#10;&#10;Valida los ajustes de redondeo de ERPNext y concilia los pagos con el total redondeado en el 606, sin alterar el 607.&#10;&#10;Incluye módulos Python en la distribución del paquete y documenta la regla; agrega pruebas para ajustes válidos, inválidos y moneda extranjera.  &#10;Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Actualiza `.idea/workspace.xml`" />
     <MESSAGE value="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`." />
-    <option name="LAST_COMMIT_MESSAGE" value="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`." />
+    <MESSAGE value="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración." />
+    <option name="LAST_COMMIT_MESSAGE" value="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
