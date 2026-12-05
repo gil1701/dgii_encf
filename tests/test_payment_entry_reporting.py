@@ -258,6 +258,47 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "payment method required"):
                 pe_module.validate_payment_entry_dgii_method(doc)
 
+    def test_payment_entry_cannot_allocate_more_than_purchase_invoice_balance(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            references=[
+                AttrDict(
+                    reference_doctype="Purchase Invoice",
+                    reference_name="PI-001",
+                    allocated_amount="100.01",
+                )
+            ],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("allocated amount exceeds invoice balance")),
+            db=SimpleNamespace(get_value=Mock(return_value="100.00")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+        ):
+            with self.assertRaisesRegex(ValueError, "exceeds invoice balance"):
+                pe_module.validate_payment_entry_ir17_references(doc)
+
+    def test_construction_payment_without_purchase_reference_is_not_a_606_invoice_payment(self):
+        payment = AttrDict(name="PE-CONSTRUCTION", posting_date="2026-07-14", dgii_construction_withholding=1)
+        get_all = Mock(side_effect=[[payment], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_purchase_invoice_payment_entries_for_period(
+                "TEST-COMPANY", "2026-07-01", "2026-07-31", frappe_module=frappe_stub
+            )
+
+        self.assertEqual(result, {})
+        self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["reference_doctype"], "Purchase Invoice")
+
     def test_configured_payment_account_must_match_payment_entry_account(self):
         doc = AttrDict(
             company="TEST-COMPANY",

@@ -4,6 +4,7 @@ from frappe import _
 from dgii_encf.dgii_fiscal_reports.reporting import _as_decimal
 from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     RETENTION_RATES,
+    is_valid_retention_rate,
     normalize_ir6_payment_form,
     normalize_retention_category,
 )
@@ -31,7 +32,7 @@ VALID_PAYMENT_METHODS = {
 }
 
 
-def get_invoice_payment_entries(company, reference_doctype, invoice_rates):
+def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payment_date_to=None):
     """Return posted payment sources grouped by invoice name."""
     invoice_names = list(invoice_rates)
     if not invoice_names:
@@ -70,6 +71,7 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates):
                     "company": company,
                     "docstatus": 1,
                     "payment_type": expected_type,
+                    **({"posting_date": ["<=", payment_date_to]} if payment_date_to else {}),
                 },
                 fields=["name", "payment_type", "posting_date", "dgii_payment_method"],
             )
@@ -85,6 +87,137 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates):
                 "payment_method": entry.dgii_payment_method,
                 "amount": str(amount),
                 "posting_date": entry.posting_date,
+            }
+        )
+    return grouped
+
+
+def lock_purchase_invoice_state(invoice_name):
+    """Lock a purchase invoice while validating its outstanding amount and retention caps."""
+    if hasattr(frappe.db, "sql"):
+        rows = frappe.db.sql(
+            """
+            SELECT name, company, docstatus, is_return, outstanding_amount
+            FROM `tabPurchase Invoice`
+            WHERE name = %s
+            FOR UPDATE
+            """,
+            (invoice_name,),
+            as_dict=True,
+        )
+        return rows[0] if rows else None
+
+    state = frappe.db.get_value(
+        "Purchase Invoice",
+        invoice_name,
+        ["name", "company", "docstatus", "is_return", "outstanding_amount"],
+        as_dict=True,
+    )
+    if state is not None and not hasattr(state, "get"):
+        return {"outstanding_amount": state}
+    return state
+
+
+def lock_purchase_invoice_state(invoice_name):
+    """Lock a purchase invoice while validating allocations/retentions in this transaction."""
+    if hasattr(frappe.db, "sql"):
+        rows = frappe.db.sql(
+            """
+            SELECT name, company, docstatus, is_return, outstanding_amount
+            FROM `tabPurchase Invoice`
+            WHERE name = %s
+            FOR UPDATE
+            """,
+            (invoice_name,),
+            as_dict=True,
+        )
+        return rows[0] if rows else None
+    state = frappe.db.get_value(
+        "Purchase Invoice",
+        invoice_name,
+        ["name", "company", "docstatus", "is_return", "outstanding_amount"],
+        as_dict=True,
+    )
+    if state is not None and not hasattr(state, "get"):
+        return {"outstanding_amount": state}
+    return state
+
+
+def get_purchase_invoice_payment_entries_for_period(company, start_date, end_date, frappe_module=None):
+    """Return submitted purchase-invoice allocations and tax withholding for one payment period."""
+    frappe_api = frappe_module or frappe
+    payments = frappe_api.get_all(
+        "Payment Entry",
+        filters={
+            "company": company,
+            "docstatus": 1,
+            "payment_type": "Pay",
+            "posting_date": ["between", [start_date, end_date]],
+        },
+        fields=["name", "posting_date", "dgii_payment_method"],
+    )
+    payment_names = [payment.name for payment in payments]
+    if not payment_names:
+        return {}
+
+    reference_fields = ["parent", "reference_name", "allocated_amount"]
+    for fieldname in (
+        "dgii_itbis_withheld_amount",
+        "dgii_ir17_retention_category",
+        "dgii_ir17_taxable_amount",
+        "dgii_ir17_withheld_amount",
+        "dgii_ir17_rate",
+    ):
+        if frappe_api.get_meta("Payment Entry Reference").has_field(fieldname):
+            reference_fields.append(fieldname)
+
+    references = []
+    for offset in range(0, len(payment_names), 500):
+        references.extend(
+            frappe_api.get_all(
+                "Payment Entry Reference",
+                filters={
+                    "parenttype": "Payment Entry",
+                    "docstatus": 1,
+                    "parent": ["in", payment_names[offset : offset + 500]],
+                    "reference_doctype": "Purchase Invoice",
+                },
+                fields=reference_fields,
+            )
+        )
+    if not references:
+        return {}
+
+    invoice_names = list({reference.reference_name for reference in references})
+    invoices = frappe_api.get_all(
+        "Purchase Invoice",
+        filters={"name": ["in", invoice_names], "company": company, "docstatus": 1, "is_return": 0},
+        fields=["name", "conversion_rate"],
+    )
+    invoice_rates = {invoice.name: _as_decimal(invoice.get("conversion_rate") or 1) for invoice in invoices}
+    payments_by_name = {payment.name: payment for payment in payments}
+    grouped = {}
+    for reference in references:
+        payment = payments_by_name.get(reference.parent)
+        invoice_rate = invoice_rates.get(reference.reference_name)
+        if not payment or invoice_rate is None:
+            continue
+        retention_rate = _as_decimal(reference.get("dgii_ir17_rate"))
+        grouped.setdefault(reference.reference_name, []).append(
+            {
+                "payment_entry": payment.name,
+                "payment_method": payment.get("dgii_payment_method") or "",
+                "amount": str(_as_decimal(reference.get("allocated_amount")) * invoice_rate),
+                "posting_date": payment.posting_date,
+                "itbis_withheld_amount": str(
+                    _as_decimal(reference.get("dgii_itbis_withheld_amount")) * invoice_rate
+                ),
+                "retention_category": reference.get("dgii_ir17_retention_category") or "",
+                "taxable_amount": str(_as_decimal(reference.get("dgii_ir17_taxable_amount")) * invoice_rate),
+                "retention_rate": str(retention_rate / 100) if retention_rate > 0 else None,
+                "isr_withheld_amount": str(
+                    _as_decimal(reference.get("dgii_ir17_withheld_amount")) * invoice_rate
+                ),
             }
         )
     return grouped
@@ -191,7 +324,26 @@ def validate_payment_entry_dgii_method(doc, method=None):
 
 
 def validate_payment_entry_ir17_references(doc, method=None):
-    """Validate IR-6 data entered on each invoice allocation; do not infer or apportion it."""
+    """Validate invoice balances and prevent payment retentions from exceeding configured caps."""
+    allocated_by_invoice = {}
+    for reference in doc.get("references") or []:
+        if reference.get("reference_doctype") != "Purchase Invoice":
+            continue
+        invoice_name = reference.get("reference_name")
+        allocated = _as_decimal(reference.get("allocated_amount"))
+        if invoice_name and allocated > 0:
+            allocated_by_invoice[invoice_name] = allocated_by_invoice.get(invoice_name, _as_decimal(0)) + allocated
+
+    for invoice_name in sorted(allocated_by_invoice):
+        allocated = allocated_by_invoice[invoice_name]
+        state = lock_purchase_invoice_state(invoice_name)
+        outstanding = _as_decimal(state.get("outstanding_amount") if state else 0)
+        if allocated > outstanding:
+            frappe.throw(
+                _("La suma asignada excede el saldo pendiente de la factura de compra {0}.").format(invoice_name),
+                frappe.ValidationError,
+            )
+
     for reference in doc.get("references") or []:
         if reference.get("reference_doctype") != "Purchase Invoice":
             continue
@@ -199,7 +351,7 @@ def validate_payment_entry_ir17_references(doc, method=None):
         category_value = reference.get("dgii_ir17_retention_category")
         taxable_value = reference.get("dgii_ir17_taxable_amount")
         withheld_value = reference.get("dgii_ir17_withheld_amount")
-        if not any(value not in (None, "", 0, 0.0) for value in (category_value, taxable_value, withheld_value)):
+        if not any(value not in (None, "", 0, 0.0) for value in (taxable_value, withheld_value)):
             continue
 
         category = normalize_retention_category(category_value)
@@ -226,7 +378,14 @@ def validate_payment_entry_ir17_references(doc, method=None):
                 frappe.ValidationError,
             )
 
-        expected = (taxable * RETENTION_RATES[category]).quantize(_as_decimal("0.01"))
+        rate_percent = _as_decimal(reference.get("dgii_ir17_rate"))
+        rate = rate_percent / 100 if rate_percent > 0 else RETENTION_RATES[category]
+        if not is_valid_retention_rate(category, rate):
+            frappe.throw(
+                _("La tasa IR-17 no corresponde a la clasificación seleccionada."),
+                frappe.ValidationError,
+            )
+        expected = (taxable * rate).quantize(_as_decimal("0.01"))
         if abs(expected - withheld) > _as_decimal("0.02"):
             frappe.throw(
                 _("La retención de la referencia no concuerda con la base y la tasa del concepto IR-17 seleccionado."),

@@ -722,7 +722,7 @@ class FiscalReportTextTests(unittest.TestCase):
                     base_tax_amount_after_discount_amount="18.00",
                 )
             ],
-            items=[],
+            items=[frappe._dict(dgii_isr_withheld="5.00")],
             dgii_606_expense_type="2 - Trabajos, suministros y servicios",
             dgii_606_services_amount="20.00",
             dgii_606_goods_amount="30.00",
@@ -734,6 +734,8 @@ class FiscalReportTextTests(unittest.TestCase):
         def fake_get_all(doctype, **kwargs):
             if doctype == "Purchase Invoice":
                 return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+            if doctype == "Payment Entry":
+                return []
             if doctype == "ECF Document":
                 return []
             raise AssertionError(f"Consulta inesperada: {doctype}")
@@ -746,6 +748,20 @@ class FiscalReportTextTests(unittest.TestCase):
                 return_value={
                     "PI-TEST-0001": [
                         {"payment_method": "Cheque", "amount": "118.00", "posting_date": "2025-01-20"}
+                    ]
+                },
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_purchase_invoice_payment_entries_for_period",
+                return_value={
+                    "PI-TEST-0001": [
+                        {
+                            "payment_method": "Cheque",
+                            "amount": "118.00",
+                            "posting_date": "2025-01-20",
+                            "itbis_withheld_amount": "0.00",
+                            "isr_withheld_amount": "5.00",
+                        }
                     ]
                 },
             ),
@@ -767,6 +783,7 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["payment_method"], "2 - Cheques/transferencias/depósito")
         self.assertEqual(rows[0]["itbis_proportionality"], "1.00")
         self.assertEqual(rows[0]["itbis_cost"], "2.00")
+        self.assertEqual(rows[0]["isr_withheld"], "5.00")
         self.assertEqual(rows[0]["isr_retention_type"], "2 - Honorarios por servicios")
         txt_fields = build_606_txt("101010101", "202501", rows).splitlines()[1].split("|")
         self.assertEqual(len(txt_fields), 23)
@@ -974,6 +991,8 @@ class FiscalReportTextTests(unittest.TestCase):
         def fake_get_all(doctype, **kwargs):
             if doctype == "Purchase Invoice":
                 return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+            if doctype == "Payment Entry":
+                return []
             if doctype == "ECF Document":
                 return []
             raise AssertionError(f"Consulta inesperada: {doctype}")
@@ -1041,6 +1060,8 @@ class FiscalReportTextTests(unittest.TestCase):
         def fake_get_all(doctype, **kwargs):
             if doctype == "Purchase Invoice":
                 return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+            if doctype == "Payment Entry":
+                return []
             if doctype == "ECF Document":
                 return []
             raise AssertionError(f"Consulta inesperada: {doctype}")
@@ -1088,6 +1109,8 @@ class FiscalReportTextTests(unittest.TestCase):
         def fake_get_all(doctype, **kwargs):
             if doctype == "Purchase Invoice":
                 return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+            if doctype == "Payment Entry":
+                return []
             if doctype == "ECF Document":
                 return []
             raise AssertionError(f"Consulta inesperada: {doctype}")

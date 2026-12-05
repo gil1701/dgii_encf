@@ -86,6 +86,145 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
         self.assertEqual(reloaded_row.goods_amount, "60.00")
         self.assertEqual(reloaded_row.services_amount, "40.00")
 
+    def test_606_does_not_report_configured_invoice_withholding_before_payment(self):
+        purchase = frappe._dict(
+            name="PI-UNPAID-RETENTION",
+            supplier="SUPPLIER-TEST",
+            tax_id="123456789",
+            bill_no="B0100000003",
+            bill_date="2025-01-15",
+            posting_date="2025-01-15",
+            is_return=0,
+            base_net_total="100.00",
+            base_grand_total="118.00",
+            outstanding_amount="118.00",
+            rounded_total="118.00",
+            conversion_rate=1,
+            taxes=[],
+            items=[frappe._dict(dgii_isr_withheld="15.00", dgii_itbis_withheld="18.00")],
+            dgii_606_expense_type="2 - Trabajos, suministros y servicios",
+            dgii_606_services_amount="100.00",
+            dgii_606_goods_amount="0.00",
+            dgii_606_isr_retention_type="2 - Honorarios por servicios",
+            dgii_606_report_overrides=json.dumps(
+                {
+                    "606": {
+                        "itbis_withheld": "18.00",
+                        "isr_withheld": "15.00",
+                        "isr_retention_type": "2 - Honorarios por servicios",
+                        "payment_date": "2025-01-20",
+                    }
+                }
+            ),
+        )
+
+        def fake_get_all(doctype, **kwargs):
+            if doctype == "Purchase Invoice":
+                if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"]:
+                    return []
+                return [frappe._dict(name=purchase.name, bill_date=purchase.bill_date, posting_date=purchase.posting_date)]
+            if doctype == "Payment Entry":
+                return []
+            if doctype == "ECF Document":
+                return []
+            raise AssertionError(f"Consulta inesperada: {doctype}")
+
+        with (
+            patch.object(frappe, "get_all", side_effect=fake_get_all),
+            patch.object(frappe, "get_doc", return_value=purchase),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_purchase_invoice_payment_entries_for_period",
+                return_value={},
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
+                return_value={},
+            ),
+        ):
+            rows, *_ = _get_purchase_invoice_rows(
+                "TEST-COMPANY", "2025-01-01", "2025-01-31", "TesteCF"
+            )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["itbis_withheld"], "0.00")
+        self.assertEqual(rows[0]["isr_withheld"], "0.00")
+        self.assertFalse(rows[0]["payment_date"])
+        self.assertFalse(rows[0]["isr_retention_type"])
+
+    def test_606_includes_original_invoice_and_payment_period_retention_after_payment(self):
+        purchase = frappe._dict(
+            name="PI-PAID-IN-FEBRUARY",
+            supplier="SUPPLIER-TEST",
+            supplier_name="Proveedor de prueba",
+            tax_id="123456789",
+            bill_no="B0100000004",
+            bill_date="2025-01-15",
+            posting_date="2025-01-15",
+            is_return=0,
+            base_net_total="1000.00",
+            base_grand_total="1180.00",
+            grand_total="1180.00",
+            outstanding_amount="0.00",
+            rounded_total="1180.00",
+            base_rounded_total="1180.00",
+            rounding_adjustment="0.00",
+            base_rounding_adjustment="0.00",
+            conversion_rate=1,
+            currency="DOP",
+            taxes=[],
+            items=[],
+            dgii_606_expense_type="2 - Trabajos, suministros y servicios",
+            dgii_606_services_amount="1000.00",
+            dgii_606_goods_amount="0.00",
+            dgii_606_report_overrides="",
+        )
+
+        def fake_get_all(doctype, **kwargs):
+            if doctype == "Purchase Invoice":
+                filters = kwargs.get("filters", {})
+                if filters.get("name") == ["in", [purchase.name]]:
+                    return [frappe._dict(name=purchase.name, bill_date=purchase.bill_date, posting_date=purchase.posting_date)]
+                return []
+            if doctype == "Payment Entry":
+                return []
+            if doctype == "ECF Document":
+                return []
+            raise AssertionError(f"Consulta inesperada: {doctype}")
+
+        paid = {
+            purchase.name: [
+                {
+                    "payment_method": "Efectivo",
+                    "amount": "1180.00",
+                    "posting_date": "2025-02-05",
+                    "itbis_withheld_amount": "30.00",
+                    "isr_withheld_amount": "75.00",
+                }
+            ]
+        }
+        with (
+            patch.object(frappe, "get_all", side_effect=fake_get_all),
+            patch.object(frappe, "get_doc", return_value=purchase),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_purchase_invoice_payment_entries_for_period",
+                return_value=paid,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
+                return_value={purchase.name: [{"payment_method": "Efectivo", "amount": "1180.00", "posting_date": "2025-02-05"}]},
+            ),
+        ):
+            rows, *_ = _get_purchase_invoice_rows(
+                "TEST-COMPANY", "2025-02-01", "2025-02-28", "TesteCF"
+            )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["issue_date"], "2025-01-15")
+        self.assertEqual(rows[0]["payment_date"], "2025-02-05")
+        self.assertEqual(rows[0]["payment_amount"], "1180.00")
+        self.assertEqual(rows[0]["itbis_withheld"], "30.00")
+        self.assertEqual(rows[0]["isr_withheld"], "75.00")
+
     def test_607_report_edit_persists_income_type_and_payment_distribution(self):
         previous = frappe._dict(
             report_type="607",
@@ -203,6 +342,8 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
                 return [frappe._dict(name=purchase.name, bill_date=purchase.bill_date, posting_date=purchase.posting_date)]
             if doctype == "Sales Invoice":
                 return [frappe._dict(name=sales.name, conversion_rate=1)]
+            if doctype == "Payment Entry":
+                return []
             if doctype == "ECF Document":
                 return []
             raise AssertionError(f"Consulta inesperada: {doctype}")

@@ -84,6 +84,7 @@ dgii_encf/dgii_fiscal_reports/ir17_reporting.py
 dgii_encf/dgii_fiscal_reports/migration.py
 dgii_encf/dgii_fiscal_reports/payment_entries.py
 dgii_encf/dgii_fiscal_reports/payment_repair.py
+dgii_encf/dgii_fiscal_reports/payment_withholding.py
 dgii_encf/dgii_fiscal_reports/purchase_invoice.py
 dgii_encf/dgii_fiscal_reports/reporting.py
 dgii_encf/dgii_fiscal_reports/doctype/__init__.py
@@ -170,6 +171,7 @@ tests/test_ir17_workpaper_print.py
 tests/test_minor_expense_accounting.py
 tests/test_payment_classification_repair.py
 tests/test_payment_entry_reporting.py
+tests/test_payment_withholding.py
 tests/test_purchase_invoice_fiscal_classification.py
 tests/test_purchase_invoice_totals.py
 tests/test_sales_debit_note.py

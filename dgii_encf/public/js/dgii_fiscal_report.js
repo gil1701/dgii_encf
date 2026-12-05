@@ -1,7 +1,7 @@
 const reportLineListColumnsByType = {
 	"606": [
 		"source_document", "supplier_tax_id", "expense_type", "ncf", "issue_date", "payment_date",
-		"goods_amount", "services_amount", "source_amount", "gross_total", "itbis_amount", "payment_method",
+		"goods_amount", "services_amount", "source_amount", "gross_total", "payment_amount", "itbis_amount", "payment_method",
 	],
 	"607": [
 		"source_document", "buyer_tax_id", "income_type", "ncf", "modified_ncf", "issue_date", "payment_date",
@@ -26,6 +26,7 @@ const reportLineListFields = [
 	"gross_total",
 	"services_amount",
 	"goods_amount",
+	"payment_amount",
 	"amount",
 	"itbis_amount",
 	"itbis_withheld",

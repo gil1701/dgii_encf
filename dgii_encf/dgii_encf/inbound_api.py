@@ -131,11 +131,13 @@ def ensure_app_configuration():
     """Ensure app configuration and migrate legacy fiscal reports after migration."""
     ensure_inbound_service_user()
     from dgii_encf.dgii_encf.doctype.ecf_document.printing import ensure_ecf_print_formats
+    from dgii_encf.dgii_fiscal_reports.payment_withholding import ensure_withholding_accounts_for_all_settings
     from dgii_encf.dgii_fiscal_reports.migration import migrate_legacy_fiscal_reports
     from dgii_encf.installation import verify_app_installation
 
     ensure_ecf_print_formats()
     migrate_legacy_fiscal_reports()
+    ensure_withholding_accounts_for_all_settings()
     if not getattr(frappe.flags, "in_install", False):
         verify_app_installation()
 

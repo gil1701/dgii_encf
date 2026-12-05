@@ -15,6 +15,7 @@ from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     build_ir17_workpaper,
     calculate_ir17_liquidation,
     get_ir17_form_version,
+    resolve_retention_rate,
 )
 from dgii_encf.dgii_fiscal_reports.ir17_printing import render_ir17_workpaper_html
 from dgii_encf.dgii_fiscal_reports.reporting import is_accepted_ecf, is_accepted_received_ecf
@@ -135,6 +136,7 @@ class DGIIFiscalReportIR17(Document):
         for payment in payment_sources:
             invoice_source = invoice_sources.get(payment["source_document"], {})
             conversion_rate = _decimal(invoice_source.get("conversion_rate") or 1)
+            conversion_rate = _decimal(payment.get("conversion_rate") or conversion_rate)
             for fieldname in ("payment_amount", "taxable_amount", "withheld_amount"):
                 payment[fieldname] = _decimal(payment[fieldname]) * conversion_rate
 
@@ -151,6 +153,10 @@ class DGIIFiscalReportIR17(Document):
         for row in workpaper["payment_rows"]:
             payment_row = dict(row)
             payment_row["retention_category"] = payment_row.pop("retention_category_label")
+            payment_row.pop("retention_category_code", None)
+            payment_row.pop("payment_method", None)
+            payment_row.pop("retention_rate", None)
+            payment_row.pop("conversion_rate", None)
             self.append("payment_rows", payment_row)
 
         self.form_version = get_ir17_form_version(self.fiscal_period)
@@ -261,6 +267,9 @@ def _invoice_source(invoice, include_invoice):
         "gross_total": _invoice_base_amount(invoice_dict, "base_grand_total", "grand_total"),
         "taxable_amount": taxable_amount,
         "isr_withheld": isr_withheld,
+        "retention_rate": resolve_retention_rate(category, taxable_amount, isr_withheld)
+        if taxable_amount > 0 and isr_withheld > 0
+        else None,
         "conversion_rate": conversion_rate,
         "include_invoice": bool(include_invoice),
     }
@@ -308,7 +317,20 @@ def _get_payment_sources(company, start_date, end_date):
             "payment_type": "Pay",
             "posting_date": ["between", [start_date, end_date]],
         },
-        fields=["name", "posting_date", "dgii_payment_method"],
+        fields=[
+            "name",
+            "posting_date",
+            "dgii_payment_method",
+            "dgii_construction_withholding",
+            "dgii_construction_payment_type",
+            "dgii_construction_beneficiary_name",
+            "dgii_construction_beneficiary_id",
+            "dgii_construction_gross_amount",
+            "dgii_construction_isr_withheld",
+            "dgii_construction_rate",
+            "source_exchange_rate",
+            "dgii_construction_project",
+        ],
         order_by="posting_date asc, name asc",
     )
     entry_by_name = {entry.name: entry for entry in entries}
@@ -334,6 +356,7 @@ def _get_payment_sources(company, start_date, end_date):
                     "dgii_ir17_retention_category",
                     "dgii_ir17_taxable_amount",
                     "dgii_ir17_withheld_amount",
+                    "dgii_ir17_rate",
                 ],
             )
         )
@@ -353,7 +376,33 @@ def _get_payment_sources(company, start_date, end_date):
                 "retention_category": reference.dgii_ir17_retention_category,
                 "payment_amount": reference.allocated_amount,
                 "taxable_amount": reference.dgii_ir17_taxable_amount,
+                "retention_rate": _decimal(reference.dgii_ir17_rate or 0) / 100,
                 "withheld_amount": reference.dgii_ir17_withheld_amount,
+            }
+        )
+    for entry in entries:
+        if not entry.get("dgii_construction_withholding"):
+            continue
+        if any(reference.parent == entry.name for reference in references):
+            continue
+        payment_sources.append(
+            {
+                "source_document": "",
+                "payment_entry": entry.name,
+                "posting_date": entry.posting_date,
+                "payment_method": entry.dgii_payment_method,
+                "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                "payment_amount": entry.dgii_construction_gross_amount,
+                "taxable_amount": entry.dgii_construction_gross_amount,
+                "withheld_amount": entry.dgii_construction_isr_withheld,
+                "supplier_name": entry.dgii_construction_beneficiary_name,
+                "supplier_tax_id": entry.dgii_construction_beneficiary_id,
+                "construction_payment_type": entry.dgii_construction_payment_type,
+                "ncf": "",
+                "construction_payment": 1,
+                "construction_project": entry.dgii_construction_project or "",
+                "retention_rate": _decimal(entry.dgii_construction_rate or 0) / 100,
+                "conversion_rate": entry.source_exchange_rate or 1,
             }
         )
     return payment_sources, invoice_names

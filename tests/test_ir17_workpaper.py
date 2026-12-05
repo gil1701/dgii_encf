@@ -62,6 +62,79 @@ class IR17WorkpaperTests(unittest.TestCase):
         })
         self.assertEqual(result["ir17_other_retention_total"], "100.00")
 
+    def test_construction_payment_without_invoice_is_classified_as_other_retention(self):
+        result = build_ir17_workpaper(
+            [],
+            [
+                {
+                    "source_document": "",
+                    "payment_entry": "PAY-CONSTRUCTION-001",
+                    "posting_date": "2026-07-14",
+                    "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                    "payment_method": "Transferencia",
+                    "payment_amount": "10000.00",
+                    "taxable_amount": "10000.00",
+                    "withheld_amount": "200.00",
+                    "supplier_name": "Maestro Ejemplo",
+                    "supplier_tax_id": "00112345674",
+                    "construction_payment": 1,
+                    "construction_project": "Obra de prueba",
+                    "retention_rate": "0.02",
+                }
+            ],
+        )
+
+        self.assertEqual(len(result["payment_rows"]), 1)
+        self.assertEqual(result["payment_rows"][0]["retention_category_code"], "18")
+        self.assertEqual(result["ir17_other_retention_total"], "200.00")
+        self.assertEqual(result["payment_rows"][0]["supplier_tax_id"], "00112345674")
+
+    def test_construction_worker_distribution_uses_its_explicit_snapshot_rate(self):
+        result = build_ir17_workpaper(
+            [],
+            [
+                {
+                    "source_document": "",
+                    "payment_entry": "PAY-DISTRIBUTION-001",
+                    "posting_date": "2026-07-14",
+                    "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                    "payment_method": "Efectivo",
+                    "payment_amount": "10000.00",
+                    "taxable_amount": "10000.00",
+                    "withheld_amount": "200.00",
+                    "supplier_name": "Maestro Ejemplo",
+                    "supplier_tax_id": "00112345674",
+                    "construction_payment": 1,
+                    "retention_rate": "0.02",
+                }
+            ],
+        )
+
+        self.assertEqual(len(result["payment_rows"]), 1)
+        self.assertEqual(result["payment_rows"][0]["rate"], "2.00")
+        self.assertEqual(result["ir17_other_retention_total"], "200.00")
+
+    def test_saved_construction_detail_round_trips_its_rate_without_invoice(self):
+        result = build_ir17_workpaper(
+            [],
+            [
+                {
+                    "source_document": "",
+                    "payment_entry": "PAY-DISTRIBUTION-002",
+                    "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                    "payment_method": "Efectivo",
+                    "payment_amount": "10000.00",
+                    "taxable_amount": "10000.00",
+                    "withheld_amount": "200.00",
+                    "rate": "2.00",
+                    "construction_payment": 1,
+                }
+            ],
+        )
+
+        self.assertEqual(result["payment_rows"][0]["rate"], "2.00")
+        self.assertEqual(result["ir17_other_retention_total"], "200.00")
+
     def test_unclassified_invoice_and_payment_are_omitted_and_counted(self):
         result = build_ir17_workpaper(
             [

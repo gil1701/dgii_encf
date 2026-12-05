@@ -90,7 +90,9 @@ def render_ir17_workpaper_html(report, company):
         f"<td>{text(row.get('supplier_tax_id'))}</td>"
         f"<td>{text(row.get('beneficiary_address'))}</td>"
         f"<td>{text(_payment_category_code(row))}</td>"
-        f"<td>{text(row.get('ncf'))}</td>"
+        f"<td>{text(row.get('ncf') or ('No aplica — pago de construcción sin NCF' if row.get('construction_payment') else ''))}</td>"
+        f"<td>{text(row.get('construction_payment_type'))}</td>"
+        f"<td>{text(row.get('construction_project'))}</td>"
         f"<td>{text(row.get('source_document'))} / {text(row.get('payment_entry'))}</td>"
         f"<td class='number'>{money(row.get('payment_amount'))}</td>"
         f"<td class='number'>{money(row.get('taxable_amount'))}</td>"
@@ -98,7 +100,7 @@ def render_ir17_workpaper_html(report, company):
         f"<td class='number'>{money(row.get('withheld_amount'))}</td>"
         "</tr>"
         for row in payment_rows
-    ) or '<tr><td colspan="12">No hay asignaciones de pago clasificadas para este período.</td></tr>'
+    ) or '<tr><td colspan="14">No hay asignaciones de pago clasificadas para este período.</td></tr>'
 
     invoice_html = "".join(
         "<tr>"
@@ -123,7 +125,7 @@ def render_ir17_workpaper_html(report, company):
     declaration_label = text(declaration_type, "No indicado; confirmar en OFV")
     warnings = [
         "Papel de trabajo generado desde las fuentes registradas. No es el formulario oficial ni se presenta automáticamente ante DGII.",
-        "El detalle IR-6 usa pagos contabilizados con clasificación, base y retención explícitas; no se inventan ni prorratean retenciones.",
+        "El detalle IR-6 usa pagos contabilizados; los fondos de construcción para distribuir se registran aparte sin NCF, con cédula, proyecto, base bruta y tasa del 2%.",
         "Los valores de R9C e IR-9 se transcriben de anexos revisados; no se calculan con las facturas listadas.",
         "No incluye retenciones de nómina/IR-3 ni ITBIS retenido.",
     ]
@@ -254,11 +256,11 @@ def render_ir17_workpaper_html(report, company):
       <p class="subtle">Detalle basado en asignaciones de pago contabilizadas y clasificadas que se registraron para este papel de trabajo.</p>
       <table class="annex"><thead><tr>
         <th>Fecha</th><th>Forma de pago</th><th>Beneficiario</th><th>RNC/Cédula o pasaporte</th>
-        <th>Dirección</th><th>Código concepto</th><th>NCF/e-CF</th><th>Factura / Pago</th>
+        <th>Dirección</th><th>Código concepto</th><th>NCF/e-CF</th><th>Supuesto de construcción</th><th>Proyecto</th><th>Factura / Pago</th>
         <th class="number">Monto pago</th><th class="number">Monto sujeto</th><th class="number">Tasa</th>
         <th class="number">Impuesto retenido</th>
       </tr></thead><tbody>{payment_html}</tbody>
-      <tfoot><tr class="section-title"><td colspan="8">Totales incluidos en el anexo</td>
+      <tfoot><tr class="section-title"><td colspan="10">Totales incluidos en el anexo</td>
         <td class="number">{money(sum((_decimal(row.get('payment_amount')) for row in payment_rows), Decimal('0.00')))}</td>
         <td class="number">{money(sum((_decimal(row.get('taxable_amount')) for row in payment_rows), Decimal('0.00')))}</td>
         <td></td><td class="number">{money(ir6_total)}</td>
@@ -302,6 +304,8 @@ def _invoice_category_code(row):
 
 
 def _payment_rate(row):
+    if row.get("rate") not in (None, ""):
+        return _decimal(row.get("rate"))
     code = _payment_category_code(row)
     return RETENTION_RATES.get(code, Decimal("0.00")) * 100
 

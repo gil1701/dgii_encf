@@ -14,6 +14,7 @@ class InstallationVerificationTests(unittest.TestCase):
         database = SimpleNamespace(exists=Mock(return_value=True))
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[]),
             db=database,
         )
 
@@ -43,6 +44,7 @@ class InstallationVerificationTests(unittest.TestCase):
 
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[]),
             db=database,
             throw=throw,
         )
@@ -57,6 +59,66 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII IR-17 Papel de Trabajo",
         ):
             self.assertIn(name, str(error.exception))
+
+    def test_verifies_retention_accounts_are_company_liabilities(self):
+        settings = SimpleNamespace(
+            company="COMPANY-TEST",
+            dgii_itbis_withholding_account="ITBIS-PAYABLE",
+            dgii_isr_withholding_account="ISR-PAYABLE",
+            dgii_construction_withholding_account="CONSTRUCTION-ISR-PAYABLE",
+            get=lambda fieldname: getattr(settings, fieldname),
+        )
+        account = SimpleNamespace(
+            company="COMPANY-TEST", is_group=0, root_type="Liability", account_currency="DOP"
+        )
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            get_value=Mock(side_effect=lambda doctype, name, *args, **kwargs: "DOP" if doctype == "Company" else account),
+        )
+        fake_frappe = SimpleNamespace(
+            get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[settings]),
+            db=database,
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.verify_app_installation()
+
+        self.assertEqual(result["retention_accounts"], 3)
+        account_lookups = [call for call in database.get_value.call_args_list if call.args[0] == "Account"]
+        company_lookups = [call for call in database.get_value.call_args_list if call.args[0] == "Company"]
+        self.assertEqual(len(account_lookups), 3)
+        self.assertEqual(len(company_lookups), 3)
+
+    def test_reports_retention_account_with_wrong_root_type(self):
+        settings = SimpleNamespace(
+            company="COMPANY-TEST",
+            dgii_itbis_withholding_account="ITBIS-PAYABLE",
+            dgii_isr_withholding_account="ISR-PAYABLE",
+            dgii_construction_withholding_account="CONSTRUCTION-ISR-PAYABLE",
+            get=lambda fieldname: getattr(settings, fieldname),
+        )
+        account = SimpleNamespace(
+            company="COMPANY-TEST", is_group=0, root_type="Expense", account_currency="DOP"
+        )
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            get_value=Mock(side_effect=lambda doctype, name, *args, **kwargs: "DOP" if doctype == "Company" else account),
+        )
+
+        def throw(message, title=None):
+            raise RuntimeError(message)
+
+        fake_frappe = SimpleNamespace(
+            get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[settings]),
+            db=database,
+            throw=throw,
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            with self.assertRaisesRegex(RuntimeError, "Cuentas pasivas de retención"):
+                installation.verify_app_installation()
 
 
 if __name__ == "__main__":

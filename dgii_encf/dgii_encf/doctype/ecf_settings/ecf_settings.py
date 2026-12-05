@@ -22,6 +22,10 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     validate_electronic_invoicing_transition,
 )
 from dgii_encf.dgii_fiscal_reports.payment_entries import validate_payment_accounts
+from dgii_encf.dgii_fiscal_reports.payment_withholding import (
+    ensure_withholding_accounts_for_settings,
+    validate_payment_withholding_accounts,
+)
 
 
 class ECFSettings(Document):
@@ -34,6 +38,7 @@ class ECFSettings(Document):
     def validate(self):
         self._validate_electronic_invoicing_toggle()
         validate_payment_accounts(self)
+        validate_payment_withholding_accounts(self)
         previous = self.get_doc_before_save()
         clear_stale_dgii_endpoints(self, previous)
 
@@ -82,6 +87,9 @@ class ECFSettings(Document):
             if not certificate_file.is_private:
                 certificate_file.is_private = 1
                 certificate_file.save(ignore_permissions=True)
+
+    def on_update(self):
+        ensure_withholding_accounts_for_settings(self)
 
     def _validate_electronic_invoicing_toggle(self):
         previous = self.get_doc_before_save()

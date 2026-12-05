@@ -18,6 +18,10 @@
   "dgii_check_payment_account",
   "dgii_transfer_payment_account",
   "dgii_card_payment_account",
+  "retention_accounts_section",
+  "dgii_itbis_withholding_account",
+  "dgii_isr_withholding_account",
+  "dgii_construction_withholding_account",
   "section_break_api",
   "seed_url",
   "validate_seed_url",
@@ -119,6 +123,30 @@
    "fieldname": "dgii_card_payment_account",
    "fieldtype": "Link",
    "label": "Cuenta para tarjetas de débito/crédito",
+   "options": "Account"
+  },
+  {
+   "fieldname": "retention_accounts_section",
+   "fieldtype": "Section Break",
+   "label": "Cuentas de pasivo para retenciones",
+   "description": "Se crean automáticamente por empresa y aumentan con cada retención contabilizada en Payment Entry. Puedes reemplazarlas por cuentas de pasivo equivalentes."
+  },
+  {
+   "fieldname": "dgii_itbis_withholding_account",
+   "fieldtype": "Link",
+   "label": "ITBIS retenido por pagar",
+   "options": "Account"
+  },
+  {
+   "fieldname": "dgii_isr_withholding_account",
+   "fieldtype": "Link",
+   "label": "ISR retenido por pagar",
+   "options": "Account"
+  },
+  {
+   "fieldname": "dgii_construction_withholding_account",
+   "fieldtype": "Link",
+   "label": "ISR construcción retenido por pagar",
    "options": "Account"
   },
   {

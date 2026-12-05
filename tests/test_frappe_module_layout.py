@@ -260,6 +260,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             [
                 "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
                 "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+                "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
             ],
         )
         self.assertIn(

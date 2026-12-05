@@ -12,20 +12,30 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega reportes para facturas con retención ISR y pagos clasificados del período, con resúmenes separados y generación de PDF privado.&#10;&#10;Añade tipos de documento, interfaz y acceso desde Reportes Fiscales; integra el formato de impresión, instalación, traducciones, documentación y pruebas. Actualiza `.idea/workspace.xml`.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_reporting.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/sidebar/reportes_fiscales/reportes_fiscales.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/sidebar/reportes_fiscales/reportes_fiscales.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir17_workpaper.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_workpaper.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -54,23 +64,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000006875394005" />
-      <entry key="MS500" value="1.082750685412108" />
-      <entry key="S2" value="2.0702745596564927" />
-      <entry key="S5" value="4.210563002550128" />
-      <entry key="S10" value="7.041899872619008" />
-      <entry key="S30" value="11.319740178006898" />
-      <entry key="S60" value="12.98192930875981" />
-      <entry key="M2" value="13.941589226342908" />
-      <entry key="M5" value="14.747707844079212" />
-      <entry key="M10" value="17.01046531180298" />
-      <entry key="M15" value="20.097385195847227" />
-      <entry key="M30" value="30.992220172430777" />
-      <entry key="H1" value="64.31376642372946" />
-      <entry key="H2" value="143.82207501820426" />
-      <entry key="H4" value="327.71668649135916" />
-      <entry key="D1" value="2224.3416359953967" />
-      <entry key="W1" value="7442.587478447204" />
+      <entry key="MS100" value="1.0000000024920843" />
+      <entry key="MS500" value="1.0190244690416093" />
+      <entry key="S2" value="1.3713882301652072" />
+      <entry key="S5" value="1.6728701376178896" />
+      <entry key="S10" value="1.820289194235149" />
+      <entry key="S30" value="1.97145858315797" />
+      <entry key="S60" value="2.3899277045441614" />
+      <entry key="M2" value="3.6009454661385782" />
+      <entry key="M5" value="5.949420421117546" />
+      <entry key="M10" value="7.523619187373154" />
+      <entry key="M15" value="8.239337439502485" />
+      <entry key="M30" value="11.088221559620083" />
+      <entry key="H1" value="47.330749389448975" />
+      <entry key="H2" value="192.14515037726753" />
+      <entry key="H4" value="477.50885963804177" />
+      <entry key="D1" value="2548.322135425294" />
+      <entry key="W1" value="7989.214570016581" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -82,33 +92,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="1.2866083560532123E-211" />
-      <entry key="M15" value="3.2109941957719594E-141" />
-      <entry key="M30" value="8.013718138482205E-71" />
-      <entry key="H1" value="1.2659946071929552E-35" />
-      <entry key="H2" value="5.031887029697365E-18" />
-      <entry key="H4" value="3.172345119336792E-9" />
-      <entry key="D1" value="0.0683001618611057" />
-      <entry key="W1" value="1.2345666174615493" />
+      <entry key="M10" value="5.299564880763577E-221" />
+      <entry key="M15" value="1.7776056325892974E-147" />
+      <entry key="M30" value="5.962549696243156E-74" />
+      <entry key="H1" value="3.4532723396745307E-37" />
+      <entry key="H2" value="8.310561532155049E-19" />
+      <entry key="H4" value="1.2892293137068587E-9" />
+      <entry key="D1" value="0.05878231560114811" />
+      <entry key="W1" value="1.208380780491697" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526386138986106" />
-      <entry key="MS500" value="1.071577470330096" />
-      <entry key="S2" value="2.063811345327448" />
-      <entry key="S5" value="4.205758358901069" />
-      <entry key="S10" value="7.038157210918837" />
-      <entry key="S30" value="11.31782311587055" />
-      <entry key="S60" value="12.980840364702923" />
-      <entry key="M2" value="13.941007042477784" />
-      <entry key="M5" value="14.747462108815116" />
-      <entry key="M10" value="17.010323618337516" />
-      <entry key="M15" value="20.09727360185216" />
-      <entry key="M30" value="30.992135218369746" />
-      <entry key="H1" value="64.31368017204827" />
-      <entry key="H2" value="143.82197689624923" />
-      <entry key="H4" value="327.7165664976179" />
-      <entry key="D1" value="2224.4098013584107" />
-      <entry key="W1" value="7443.821980157743" />
+      <entry key="MS100" value="0.9526380004179915" />
+      <entry key="MS500" value="1.0091836192406929" />
+      <entry key="S2" value="1.3680652539920692" />
+      <entry key="S5" value="1.671247561716892" />
+      <entry key="S10" value="1.8194061988770072" />
+      <entry key="S30" value="1.9711407113460155" />
+      <entry key="S60" value="2.3897381146111236" />
+      <entry key="M2" value="3.6008018138614823" />
+      <entry key="M5" value="5.9493209112315215" />
+      <entry key="M10" value="7.52355425594019" />
+      <entry key="M15" value="8.239289388737276" />
+      <entry key="M30" value="11.08818972649938" />
+      <entry key="H1" value="47.33069083279253" />
+      <entry key="H2" value="192.14503524447198" />
+      <entry key="H4" value="477.508710731768" />
+      <entry key="D1" value="2548.380771124792" />
+      <entry key="W1" value="7990.422882410886" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -120,24 +130,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu-26.04/home/odalis/dgii_encf/DGII&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "master",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "//wsl.localhost/Ubuntu-26.04/home/odalis/dgii_encf/DGII",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
@@ -166,7 +176,7 @@
       <workItem from="1796051894242" duration="124792000" />
       <workItem from="1796413877308" duration="5784000" />
       <workItem from="1796426246531" duration="47000" />
-      <workItem from="1796426307519" duration="20737000" />
+      <workItem from="1796426307519" duration="31842000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -288,7 +298,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796465188200</updated>
     </task>
-    <option name="localTasksCounter" value="16" />
+    <task id="LOCAL-00016" summary="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`.">
+      <option name="closed" value="true" />
+      <created>1796481036427</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1796481036427</updated>
+    </task>
+    <option name="localTasksCounter" value="17" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -305,7 +323,9 @@
     <MESSAGE value="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`." />
     <MESSAGE value="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración." />
     <MESSAGE value="Actualiza `.idea/workspace.xml`" />
-    <option name="LAST_COMMIT_MESSAGE" value="Actualiza `.idea/workspace.xml`" />
+    <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega reportes para facturas con retención ISR y pagos clasificados del período, con resúmenes separados y generación de PDF privado.&#10;&#10;Añade tipos de documento, interfaz y acceso desde Reportes Fiscales; integra el formato de impresión, instalación, traducciones, documentación y pruebas. Actualiza `.idea/workspace.xml`." />
+    <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
+    <option name="LAST_COMMIT_MESSAGE" value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

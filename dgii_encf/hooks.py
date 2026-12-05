@@ -71,9 +71,11 @@ doc_events = {
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
     },
     "Payment Entry": {
+        "before_validate": "dgii_encf.dgii_fiscal_reports.payment_withholding.prepare_payment_entry_withholdings",
         "validate": [
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+            "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
         ],
     },
     "ECF Minor Expense": {
@@ -168,6 +170,19 @@ fixtures = [
                     "Payment Entry Reference-dgii_ir17_retention_category",
                     "Payment Entry Reference-dgii_ir17_taxable_amount",
                     "Payment Entry Reference-dgii_ir17_withheld_amount",
+                    "Payment Entry Reference-dgii_ir17_rate",
+                    "Payment Entry Reference-dgii_withholding_manual",
+                    "Payment Entry Reference-dgii_itbis_withheld_amount",
+                    "Payment Entry-dgii_construction_withholding",
+                    "Payment Entry-dgii_construction_beneficiary_name",
+                    "Payment Entry-dgii_construction_beneficiary_id",
+                    "Payment Entry-dgii_construction_payment_type",
+                    "Payment Entry-dgii_construction_gross_amount",
+                    "Payment Entry-dgii_construction_isr_withheld",
+                    "Payment Entry-dgii_construction_rate",
+                    "Payment Entry-dgii_construction_project",
+                    "Advance Taxes and Charges-dgii_withholding_generated",
+                    "Advance Taxes and Charges-dgii_withholding_type",
                 ],
             ]
         ],

@@ -26,7 +26,10 @@ from dgii_encf.dgii_fiscal_reports.reporting import (
     report_validation_diagnostic,
     summarize_payment_entries,
 )
-from dgii_encf.dgii_fiscal_reports.payment_entries import get_invoice_payment_entries
+from dgii_encf.dgii_fiscal_reports.payment_entries import (
+    get_invoice_payment_entries,
+    get_purchase_invoice_payment_entries_for_period,
+)
 from dgii_encf.dgii_fiscal_reports.purchase_invoice import (
     get_purchase_invoice_606_amounts,
     get_purchase_invoice_606_expense_type,
@@ -56,9 +59,8 @@ REPORT_OVERRIDE_FIELDNAMES = {"606": "dgii_606_report_overrides", "607": "dgii_6
 REPORT_ROW_OVERRIDE_FIELDS = {
     "606": {
         "supplier_tax_id", "identification_type", "ncf", "modified_ncf", "issue_date", "expense_type",
-        "payment_date", "services_amount", "goods_amount", "itbis_amount", "itbis_withheld",
-        "itbis_proportionality", "itbis_cost", "isr_retention_type", "isr_withheld", "isc_amount",
-        "other_taxes", "legal_tip", "payment_method",
+        "services_amount", "goods_amount", "itbis_amount", "itbis_proportionality", "itbis_cost",
+        "isr_retention_type", "isc_amount", "other_taxes", "legal_tip",
     },
     "607": {
         "buyer_tax_id", "identification_type", "ncf", "modified_ncf", "income_type", "issue_date",
@@ -72,8 +74,6 @@ REPORT_SOURCE_FIELD_MAP = {
         "expense_type": "dgii_606_expense_type",
         "services_amount": "dgii_606_services_amount",
         "goods_amount": "dgii_606_goods_amount",
-        "payment_date": "dgii_606_payment_date",
-        "payment_method": "dgii_606_payment_method",
         "itbis_proportionality": "dgii_606_itbis_proportionality",
         "itbis_cost": "dgii_606_itbis_cost",
         "isr_retention_type": "dgii_606_isr_retention_type",
@@ -222,6 +222,11 @@ def apply_report_source_overrides(row, source, report_type):
             (fieldname, value)
             for fieldname, value in overrides.items()
             if fieldname in REPORT_ROW_OVERRIDE_FIELDS[report_type]
+            and not (
+                report_type == "606"
+                and fieldname == "isr_retention_type"
+                and _decimal(row.get("isr_withheld")) <= 0
+            )
             and not (
                 report_type == "607"
                 and fieldname == "amount"
@@ -608,6 +613,9 @@ def _get_valid_base_rounding_adjustment(invoice, gross_total, rounded_total, con
 
 def _get_purchase_invoice_rows(company, start_date, end_date, environment):
     filters = {"company": company, "docstatus": 1}
+    payments_in_period = get_purchase_invoice_payment_entries_for_period(
+        company, start_date, end_date, frappe_module=frappe
+    )
     invoices = frappe.get_all(
         "Purchase Invoice",
         filters={**filters, "bill_date": ["between", [start_date, end_date]]},
@@ -624,10 +632,21 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
     )
     invoice_names_in_period = {invoice.name for invoice in invoices}
     invoices.extend(invoice for invoice in missing_bill_date if invoice.name not in invoice_names_in_period)
+    invoice_names_in_period.update(invoice.name for invoice in invoices)
+    paid_invoice_names = set(payments_in_period) - invoice_names_in_period
+    if paid_invoice_names:
+        paid_invoices = frappe.get_all(
+            "Purchase Invoice",
+            filters={**filters, "name": ["in", sorted(paid_invoice_names)]},
+            fields=["name", "bill_date", "posting_date", "conversion_rate"],
+        )
+        invoices.extend(paid_invoices)
     invoices.sort(key=lambda invoice: (invoice.bill_date or invoice.posting_date or "", invoice.name))
     invoice_names = [invoice.name for invoice in invoices]
     invoice_rates = {invoice.name: invoice.get("conversion_rate") or 1 for invoice in invoices}
-    payment_entries = get_invoice_payment_entries(company, "Purchase Invoice", invoice_rates)
+    payment_entries = get_invoice_payment_entries(
+        company, "Purchase Invoice", invoice_rates, payment_date_to=end_date
+    )
     generated_ecfs = {}
     if invoice_names:
         for ecf_document in frappe.get_all(
@@ -692,18 +711,20 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
         identification_type, supplier_tax_id = _identification(supplier_tax_id)
         taxes = _tax_totals(invoice)
         conversion_rate = _decimal(invoice.get("conversion_rate") or 1)
+        current_period_payments = payments_in_period.get(invoice.name, [])
         item_itbis_withheld = sum(
-            (_decimal(item.get("dgii_itbis_withheld")) * conversion_rate for item in (invoice.get("items") or [])),
+            (_decimal(payment.get("itbis_withheld_amount")) for payment in current_period_payments),
             Decimal("0.00"),
         )
         item_isr_withheld = sum(
-            (_decimal(item.get("dgii_isr_withheld")) * conversion_rate for item in (invoice.get("items") or [])),
+            (_decimal(payment.get("isr_withheld_amount")) for payment in current_period_payments),
             Decimal("0.00"),
         )
-        if not item_itbis_withheld:
-            item_itbis_withheld = taxes["itbis_withheld"]
-        if not item_isr_withheld:
-            item_isr_withheld = taxes["isr_withheld"]
+        payment_amount = sum(
+            (_decimal(payment.get("amount")) for payment in current_period_payments),
+            Decimal("0.00"),
+        )
+        payment_dates = [payment.get("posting_date") for payment in current_period_payments if payment.get("posting_date")]
         gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
@@ -712,6 +733,12 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             invoice, gross_total, rounded_total, conversion_rate
         )
         outstanding = get_invoice_outstanding_amount(invoice)
+        if not invoice.get("is_return"):
+            paid_to_date = sum(
+                (_decimal(payment.get("amount")) for payment in payment_entries.get(invoice.name, [])),
+                Decimal("0.00"),
+            )
+            outstanding = max(rounded_total - paid_to_date, Decimal("0.00"))
         payment_summary = summarize_payment_entries(
             payment_entries.get(invoice.name, []),
             gross_total,
@@ -743,7 +770,8 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             "expense_type": expense_type,
             "services_amount": _money_string(services_amount * conversion_rate),
             "goods_amount": _money_string(goods_amount * conversion_rate),
-            "payment_date": payment_summary["payment_date"],
+            "payment_date": max(payment_dates) if payment_dates else "",
+            "payment_amount": _money_string(payment_amount),
             "itbis_amount": _money_string(taxes["itbis"]),
             "itbis_withheld": _money_string(item_itbis_withheld),
             "itbis_proportionality": _money_string(
@@ -752,7 +780,11 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             "itbis_cost": _money_string(_decimal(invoice.get("dgii_606_itbis_cost")) * conversion_rate),
             "itbis_advance": _money_string(taxes["itbis"]),
             "itbis_perceived": "0.00",
-            "isr_retention_type": invoice.get("dgii_606_isr_retention_type") or "",
+            "isr_retention_type": (
+                invoice.get("dgii_606_isr_retention_type") or ""
+                if item_isr_withheld > 0
+                else ""
+            ),
             "isr_withheld": _money_string(item_isr_withheld),
             "isr_perceived": "0.00",
             "isc_amount": _money_string(taxes["isc"]),

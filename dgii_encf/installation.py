@@ -6,6 +6,11 @@ import frappe
 
 
 PRINT_FORMATS = ("DGII e-CF RI", "DGII e-CF recibido RI", "DGII IR-17 Papel de Trabajo")
+RETENTION_ACCOUNT_FIELDS = (
+    "dgii_itbis_withholding_account",
+    "dgii_isr_withholding_account",
+    "dgii_construction_withholding_account",
+)
 REQUIRED_DOCTYPES = {
     "ECF Document",
     "ECF Minor Expense",
@@ -74,6 +79,23 @@ def verify_app_installation():
     missing_print_formats = sorted(
         name for name in PRINT_FORMATS if not frappe.db.exists("Print Format", name)
     )
+    missing_retention_accounts = []
+    retention_settings = frappe.get_all("ECF Settings", fields=["name", "company", *RETENTION_ACCOUNT_FIELDS])
+    for settings in retention_settings:
+        for fieldname in RETENTION_ACCOUNT_FIELDS:
+            account_name = settings.get(fieldname)
+            account = frappe.db.get_value(
+                "Account", account_name, ["company", "is_group", "root_type", "account_currency"], as_dict=True
+            ) if account_name else None
+            company_currency = frappe.db.get_value("Company", settings.company, "default_currency")
+            if (
+                not account
+                or account.company != settings.company
+                or account.is_group
+                or account.root_type != "Liability"
+                or account.account_currency != company_currency
+            ):
+                missing_retention_accounts.append(f"{settings.company}:{fieldname}")
 
     missing = []
     if missing_definitions:
@@ -88,6 +110,8 @@ def verify_app_installation():
         missing.append("Custom Fields: " + ", ".join(missing_custom_fields))
     if missing_print_formats:
         missing.append("Print Formats: " + ", ".join(missing_print_formats))
+    if missing_retention_accounts:
+        missing.append("Cuentas pasivas de retención: " + ", ".join(missing_retention_accounts))
     if missing:
         frappe.throw(
             "La instalación de dgii_encf quedó incompleta. Elementos faltantes: "
@@ -100,4 +124,9 @@ def verify_app_installation():
         "doctypes": len(doctype_names),
         "custom_fields": len(custom_field_names),
         "print_formats": len(PRINT_FORMATS),
+        "retention_accounts": sum(
+            bool(settings.get(fieldname))
+            for settings in retention_settings
+            for fieldname in RETENTION_ACCOUNT_FIELDS
+        ),
     }

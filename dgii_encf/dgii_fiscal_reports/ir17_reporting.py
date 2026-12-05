@@ -88,6 +88,35 @@ PAYMENT_METHOD_TO_IR6_FORM = {
 CENT = Decimal("0.01")
 
 
+def is_valid_retention_rate(category, rate):
+    """Check a rate against the current IR-6 table, including the two documented code-18 cases."""
+    category = normalize_retention_category(category)
+    rate = _decimal(rate)
+    return any(abs(rate - allowed_rate) <= Decimal("0.0001") for allowed_rate in allowed_retention_rates(category))
+
+
+def allowed_retention_rates(category):
+    category = normalize_retention_category(category)
+    if category == "18":
+        return {Decimal("0.02"), Decimal("0.03")}
+    return {RETENTION_RATES.get(category, Decimal("0.00"))}
+
+
+def resolve_retention_rate(category, taxable_amount, withheld_amount):
+    """Resolve an allowed percentage from a rounded configured withholding amount."""
+    taxable = _decimal(taxable_amount)
+    withheld = _decimal(withheld_amount)
+    allowed = allowed_retention_rates(category)
+    matches = [
+        (abs((taxable * rate).quantize(CENT, rounding=ROUND_HALF_UP) - withheld), rate)
+        for rate in allowed
+        if abs((taxable * rate).quantize(CENT, rounding=ROUND_HALF_UP) - withheld) <= Decimal("0.02")
+    ]
+    if matches:
+        return min(matches, key=lambda match: (match[0], -match[1]))[1]
+    return RETENTION_RATES.get(normalize_retention_category(category), Decimal("0.00"))
+
+
 def build_ir17_workpaper(invoice_sources, payment_sources):
     """Build IR-6 rows only from explicit IR-17 classifications and reconciled payment data."""
     invoices = []
@@ -116,16 +145,24 @@ def build_ir17_workpaper(invoice_sources, payment_sources):
                 unclassified_invoices += 1
             continue
 
+        rate = (
+            _decimal(source.get("retention_rate"))
+            if source.get("retention_rate") not in (None, "")
+            else resolve_retention_rate(category, taxable, withheld)
+        )
+        if not is_valid_retention_rate(category, rate):
+            invoice_rate_mismatches += 1
+            continue
         include_invoice = source.get("include_invoice", True)
         if include_invoice and withheld > 0:
-            expected_withheld = (taxable * RETENTION_RATES[category]).quantize(CENT, rounding=ROUND_HALF_UP)
+            expected_withheld = (taxable * rate).quantize(CENT, rounding=ROUND_HALF_UP)
             if abs(expected_withheld - withheld) > Decimal("0.02"):
                 invoice_rate_mismatches += 1
                 continue
 
         source["retention_category_code"] = category
         source["retention_category_label"] = RETENTION_CATEGORY_LABELS[category]
-        source["rate"] = _format_money(RETENTION_RATES[category] * 100)
+        source["rate"] = _format_money(rate * 100)
         source["taxable_amount"] = _format_money(taxable)
         source["isr_withheld"] = _format_money(withheld)
         source["source_amount"] = _format_money(source.get("source_amount"))
@@ -146,16 +183,18 @@ def build_ir17_workpaper(invoice_sources, payment_sources):
         source = dict(source)
         invoice_name = str(source.get("source_document") or "").strip()
         invoice = invoice_by_name.get(invoice_name)
+        is_construction_payment = bool(source.get("construction_payment"))
         payment_amount = _decimal(source.get("payment_amount"))
         taxable = _decimal(source.get("taxable_amount"))
         withheld = _decimal(source.get("withheld_amount"))
-        if not invoice or payment_amount <= 0:
+        if (not invoice and not is_construction_payment) or payment_amount <= 0:
             continue
 
         category = normalize_retention_category(source.get("retention_category"))
         if (
             not category
-            or category != invoice["retention_category_code"]
+            or (invoice and category != invoice["retention_category_code"])
+            or (is_construction_payment and category != "18")
             or taxable <= 0
             or withheld <= 0
         ):
@@ -167,16 +206,27 @@ def build_ir17_workpaper(invoice_sources, payment_sources):
             unsupported_payment_forms += 1
             continue
 
-        rate = RETENTION_RATES[category]
+        if source.get("retention_rate") not in (None, ""):
+            rate = _decimal(source.get("retention_rate"))
+        elif is_construction_payment and source.get("rate") not in (None, ""):
+            rate = _decimal(source.get("rate")) / 100
+        else:
+            rate = RETENTION_RATES[category]
+        if rate <= 0 or rate > 1:
+            unclassified_payments += 1
+            continue
+        if not is_valid_retention_rate(category, rate):
+            rate_mismatches += 1
+            continue
         expected_withheld = (taxable * rate).quantize(CENT, rounding=ROUND_HALF_UP)
         if abs(expected_withheld - withheld) > Decimal("0.02"):
             rate_mismatches += 1
             continue
 
-        source["supplier_name"] = source.get("supplier_name") or invoice.get("supplier_name") or ""
-        source["supplier_tax_id"] = source.get("supplier_tax_id") or invoice.get("supplier_tax_id") or ""
-        source["beneficiary_address"] = source.get("beneficiary_address") or invoice.get("beneficiary_address") or ""
-        source["ncf"] = source.get("ncf") or invoice.get("ncf") or ""
+        source["supplier_name"] = source.get("supplier_name") or (invoice.get("supplier_name") if invoice else "") or ""
+        source["supplier_tax_id"] = source.get("supplier_tax_id") or (invoice.get("supplier_tax_id") if invoice else "") or ""
+        source["beneficiary_address"] = source.get("beneficiary_address") or (invoice.get("beneficiary_address") if invoice else "") or ""
+        source["ncf"] = source.get("ncf") or (invoice.get("ncf") if invoice else "") or ""
         source["retention_category_code"] = category
         source["retention_category_label"] = RETENTION_CATEGORY_LABELS[category]
         source["ir6_payment_form"] = payment_form
