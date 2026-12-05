@@ -180,8 +180,24 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn('<td class="money">50.00</td>', html)
         self.assertIn('<td class="money">100.00</td>', html)
         self.assertIn("<td>Unidad</td>", html)
-        self.assertIn("position: fixed; left: 0; right: auto; bottom: 20mm", html)
+        self.assertNotIn("position: fixed", html)
         self.assertIn("counter(page)", html)
+
+    def test_html_item_description_is_normalized_and_not_repeated_with_item_name(self):
+        xml = SAMPLE_ECF.replace(
+            b"<NombreItem>Servicio</NombreItem>",
+            b"<NombreItem>ACEITE REPSOL 20W50</NombreItem>",
+        ).replace(
+            b"<DescripcionItem>Trabajo de prueba</DescripcionItem>",
+            b"<DescripcionItem>&lt;div&gt;&lt;p&gt;ACEITE REPSOL 20W50&lt;/p&gt;&lt;/div&gt;</DescripcionItem>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["items"][0]["description"], "ACEITE REPSOL 20W50")
+        self.assertEqual(html.count("ACEITE REPSOL 20W50"), 1)
+        self.assertNotIn("&lt;div&gt;", html)
 
     def test_header_orders_sequence_expiry_after_encf_and_issue_date_below(self):
         data = extract_ecf_print_data(SAMPLE_ECF)
@@ -219,9 +235,15 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn("Monto total", html)
         self.assertIn(".totals .grand-total td { font-weight: bold; font-size: 11pt; }", html)
         self.assertIn(
-            ".verification { position: fixed; left: 0; right: auto; bottom: 20mm; width: 90mm; page-break-inside: avoid; text-align: left; }",
+            ".summary-layout .verification { position: static; width: 42%; page-break-inside: avoid; text-align: left; }",
             html,
         )
+        root = etree.HTML(html)
+        summary_rows = root.xpath("//table[@class='summary-layout']/tbody/tr")
+        self.assertEqual(len(summary_rows), 1)
+        self.assertTrue(summary_rows[0].xpath("./td[@class='verification']//img[@class='qr']"))
+        self.assertTrue(summary_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
+        self.assertNotIn("position: fixed", html)
         self.assertIn(
             ".qr-block { display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }",
             html,

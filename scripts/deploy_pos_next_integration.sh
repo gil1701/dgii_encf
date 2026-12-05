@@ -11,6 +11,10 @@ SITE="$1"
 ACTION="$2"
 BENCH_COMMAND="${BENCH_COMMAND:-bench}"
 BENCH_PYTHON="${BENCH_PYTHON:-env/bin/python}"
+NODE_COMMAND="${NODE_COMMAND:-node}"
+NPM_COMMAND="${NPM_COMMAND:-npm}"
+YARN_COMMAND="${YARN_COMMAND:-yarn}"
+POS_APP_PATH="apps/pos_next/POS"
 
 case "$ACTION" in
 	install|update|verify) ;;
@@ -32,38 +36,34 @@ if ! command -v "$BENCH_COMMAND" >/dev/null 2>&1 || [[ ! -x "$BENCH_PYTHON" ]]; 
 	exit 1
 fi
 
-require_site_apps() {
-	local installed_apps
-	installed_apps="$("$BENCH_COMMAND" --site "$SITE" list-apps)"
-	for app in dgii_encf pos_next; do
-		if ! awk -v app="$app" '$1 == app { found = 1 } END { exit !found }' <<< "$installed_apps"; then
-			printf 'La app %s no está instalada en %s.\n' "$app" "$SITE" >&2
-			exit 1
-		fi
-	done
-}
+if ! command -v "$NODE_COMMAND" >/dev/null 2>&1 || ! command -v "$NPM_COMMAND" >/dev/null 2>&1 || ! command -v "$YARN_COMMAND" >/dev/null 2>&1; then
+	printf 'Se requieren Node.js, npm y Yarn para compilar y verificar las apps antes de modificar el sitio.\n' >&2
+	exit 1
+fi
 
-case "$ACTION" in
-	install)
-		"$BENCH_COMMAND" --site "$SITE" install-app dgii_encf
-		"$BENCH_COMMAND" --site "$SITE" install-app pos_next
-		;;
-	update)
-		require_site_apps
-		"$BENCH_COMMAND" --site "$SITE" backup --with-files
-		;;
-	verify)
-		require_site_apps
-		;;
-esac
+node_version="$("$NODE_COMMAND" -p 'process.versions.node')"
+node_major="${node_version%%.*}"
+if [[ ! "$node_major" =~ ^[0-9]+$ ]] || (( node_major < 24 )); then
+	printf 'Frappe 16 requiere Node.js 24 o superior para compilar; versión encontrada: %s.\n' "$node_version" >&2
+	exit 1
+fi
 
-if [[ "$ACTION" != verify ]]; then
-	"$BENCH_COMMAND" --site "$SITE" migrate
-	"$BENCH_COMMAND" build --app dgii_encf
-	"$BENCH_COMMAND" build --app pos_next
+if [[ ! -x "$POS_APP_PATH/node_modules/.bin/vitest" ]]; then
+	printf 'No están instaladas las dependencias de prueba de POSNext; instala apps/pos_next/POS antes de modificar el sitio.\n' >&2
+	exit 1
 fi
 
 "$BENCH_PYTHON" - <<'PY'
+import importlib
+from pathlib import Path
+
+bench_root = Path.cwd().resolve()
+for app in ("dgii_encf", "pos_next"):
+    module = importlib.import_module(app)
+    module_path = Path(module.__file__).resolve()
+    if not module_path.is_relative_to(bench_root / "apps" / app):
+        raise SystemExit(f"{app} se importa desde {module_path}, no desde el checkout apps/{app}.")
+
 from pos_next.api import credit_notes, dgii
 
 required_dgii_api = (
@@ -77,14 +77,60 @@ required_credit_note_api = (
 	"validate_sales_invoice_credit_note",
 	"generate_credit_note_xml",
 )
-
 missing = [
-	*(f"pos_next.api.dgii.{name}" for name in required_dgii_api if not callable(getattr(dgii, name, None))),
-	*(f"pos_next.api.credit_notes.{name}" for name in required_credit_note_api if not callable(getattr(credit_notes, name, None))),
+    *(f"pos_next.api.dgii.{name}" for name in required_dgii_api if not callable(getattr(dgii, name, None))),
+    *(f"pos_next.api.credit_notes.{name}" for name in required_credit_note_api if not callable(getattr(credit_notes, name, None))),
 ]
 if missing:
-	raise SystemExit("Faltan APIs requeridas para la integración POSNext: " + ", ".join(missing))
+    raise SystemExit("Faltan APIs requeridas para la integración POSNext: " + ", ".join(missing))
 PY
+
+installed_apps="$("$BENCH_COMMAND" --site "$SITE" list-apps)"
+if ! awk '$1 == "erpnext" { found = 1 } END { exit !found }' <<< "$installed_apps"; then
+	printf 'ERPNext debe estar instalado en %s antes de integrar dgii_encf y POSNext.\n' "$SITE" >&2
+	exit 1
+fi
+
+has_site_app() {
+	local app="$1"
+	awk -v app="$app" '$1 == app { found = 1 } END { exit !found }' <<< "$installed_apps"
+}
+
+require_site_apps() {
+	for app in dgii_encf pos_next; do
+		if ! has_site_app "$app"; then
+			printf 'La app %s no está instalada en %s.\n' "$app" "$SITE" >&2
+			exit 1
+		fi
+	done
+}
+
+case "$ACTION" in
+	install)
+		"$BENCH_COMMAND" --site "$SITE" backup --with-files
+		if ! has_site_app dgii_encf; then
+			"$BENCH_COMMAND" --site "$SITE" install-app dgii_encf
+		fi
+		if ! has_site_app pos_next; then
+			"$BENCH_COMMAND" --site "$SITE" install-app pos_next
+		fi
+		;;
+	update)
+		require_site_apps
+		"$BENCH_COMMAND" --site "$SITE" backup --with-files
+		;;
+	verify)
+		require_site_apps
+		;;
+esac
+
+if [[ "$ACTION" != verify ]]; then
+    "$BENCH_COMMAND" --site "$SITE" migrate
+    "$BENCH_COMMAND" build --app dgii_encf
+    "$BENCH_COMMAND" build --app pos_next
+fi
+
+"$BENCH_COMMAND" --site "$SITE" execute dgii_encf.installation.verify_app_installation
 
 "$BENCH_PYTHON" -m unittest discover -s apps/dgii_encf/tests
 "$BENCH_PYTHON" -m unittest \
@@ -98,7 +144,7 @@ PY
 
 (
 	cd apps/pos_next/POS
-	npm run test:run -- \
+	"$NPM_COMMAND" run test:run -- \
 		src/utils/__tests__/dgiiEcf.spec.js \
 		src/utils/__tests__/dgiiEcfReceipt.spec.js
 )

@@ -1,7 +1,7 @@
 {
  "app": "dgii_encf",
  "charts": [],
- "content": "[{\"id\":\"fiscal-reporting\",\"type\":\"card\",\"data\":{\"card_name\":\"Reportes 606 y 607\",\"col\":4}}]",
+ "content": "[{\"id\":\"fiscal-data-submission\",\"type\":\"card\",\"data\":{\"card_name\":\"Envío de Datos\",\"col\":4}}]",
  "doctype": "Workspace",
  "for_user": "",
  "hide_custom": 0,
@@ -12,12 +12,10 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Reportes 606 y 607",
+   "label": "Envío de Datos",
    "link_count": 0,
-   "link_to": "DGII Fiscal Report",
-   "link_type": "DocType",
    "onboard": 0,
-   "type": "Link"
+   "type": "Card Break"
   }
  ],
  "module": "dgii_fiscal_reports",

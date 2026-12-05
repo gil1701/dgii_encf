@@ -44,16 +44,18 @@ def apply_purchase_invoice_606_amount_defaults(invoice, method=None):
     previous_auto = _read_amount_snapshot(invoice.get(AMOUNTS_AUTO_FIELD))
     if previous_auto is not None:
         if current != previous_auto:
-            invoice[AMOUNTS_AUTO_FIELD] = ""
+            setattr(invoice, AMOUNTS_AUTO_FIELD, "")
             return
     elif any(current.values()):
         return
 
     invoice.dgii_606_goods_amount = str(suggested["goods_amount"])
     invoice.dgii_606_services_amount = str(suggested["services_amount"])
-    invoice[AMOUNTS_AUTO_FIELD] = json.dumps({
-        fieldname: str(amount) for fieldname, amount in suggested.items()
-    }, sort_keys=True)
+    setattr(
+        invoice,
+        AMOUNTS_AUTO_FIELD,
+        json.dumps({fieldname: str(amount) for fieldname, amount in suggested.items()}, sort_keys=True),
+    )
 
 
 def get_purchase_invoice_606_expense_type(invoice):

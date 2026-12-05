@@ -81,7 +81,7 @@ def create_test_provider_identity(supplier_rnc=DEFAULT_SUPPLIER_RNC, password=DE
 
 
 def load_or_create_test_provider_identity(path, supplier_rnc=DEFAULT_SUPPLIER_RNC, password=DEFAULT_TEST_PASSWORD):
-    """Keep the mock sender identity stable across isolated-stack restarts."""
+    """Keep the mock sender identity stable across simulator restarts."""
     path = Path(path)
     supplier_rnc = normalize_tax_id(supplier_rnc)
     if path.exists():
@@ -252,7 +252,7 @@ def deliver_signed_ecf_to_local_receiver(
 def _validate_local_receiver(receiver_url, site_host):
     parsed = urlsplit(receiver_url)
     if parsed.scheme != "http" or parsed.hostname not in {"frontend", "localhost", "127.0.0.1"}:
-        raise ProviderMockError("El simulador solo puede llamar a un frontend HTTP local del Compose aislado.")
+        raise ProviderMockError("El simulador solo puede llamar a un frontend HTTP local.")
     if parsed.path or parsed.query or parsed.fragment:
         raise ProviderMockError("La URL del receptor debe ser solo el origen local, sin ruta ni parámetros.")
     site_host = str(site_host or "").strip().casefold()
@@ -328,7 +328,7 @@ class ProviderMockHandler(BaseHTTPRequestHandler):
         except (ProviderMockError, ValueError) as error:
             self._send_json(400, {"mensaje": str(error), "fiscalmente_valido": False})
         except Exception:
-            self._send_json(500, {"mensaje": "Falló el simulador local; revisa la configuración del Compose aislado."})
+            self._send_json(500, {"mensaje": "Falló el simulador local; revisa su configuración y el acceso al receptor."})
 
     def _receive_commercial_approval(self):
         try:

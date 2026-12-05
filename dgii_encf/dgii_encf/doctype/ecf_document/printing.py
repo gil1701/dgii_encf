@@ -2,6 +2,7 @@ import base64
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from html import escape
+from html.parser import HTMLParser
 from io import BytesIO
 from urllib.parse import quote, urlencode
 
@@ -299,7 +300,9 @@ def extract_ecf_print_data(xml_content):
             {
                 "line_number": _text(item, "NumeroLinea"),
                 "quantity": _text(item, "CantidadItem"),
-                "description": _text(item, "DescripcionItem") or _text(item, "NombreItem"),
+                "description": _normalize_item_description(
+                    _text(item, "DescripcionItem") or _text(item, "NombreItem")
+                ),
                 "name": _text(item, "NombreItem"),
                 "item_type": {"1": "Bien", "2": "Servicio"}.get(
                     _text(item, "IndicadorBienoServicio"), ""
@@ -501,7 +504,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     if environment in {"TesteCF", "CerteCF"}:
         test_notice = f'<div class="test-notice">Ambiente {escape(environment)}: documento de prueba, sin validez fiscal.</div>'
     return f"""<style>
-@page {{ size: A4; margin: 20mm 20mm 58mm; }}
+@page {{ size: A4; margin: 20mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
 * {{ box-sizing: border-box; }}
 body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}
@@ -524,7 +527,11 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .money {{ text-align: right; white-space: nowrap; }}
 .muted {{ color: #555; font-size: 8pt; margin-top: 2px; }}
 .exempt {{ font-weight: bold; }}
-.totals {{ width: 58%; margin: 10px 0 0 auto; border-collapse: collapse; }}
+.summary-layout {{ width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed; page-break-inside: avoid; }}
+.summary-layout td {{ border: 0; padding: 0; vertical-align: top; }}
+.summary-layout .verification {{ position: static; width: 42%; page-break-inside: avoid; text-align: left; }}
+.summary-layout .totals-cell {{ width: 58%; }}
+.totals {{ width: 100%; margin: 0; border-collapse: collapse; }}
 .totals td {{ border: 1px solid #999; padding: 4px 6px; }}
 .totals td:last-child {{ text-align: right; white-space: nowrap; }}
 .totals .grand-total td {{ font-weight: bold; font-size: 11pt; }}
@@ -532,7 +539,6 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .extra-section h3 {{ font-size: 9pt; margin: 0 0 5px; }}
 .extra-section table {{ border-collapse: collapse; width: 100%; }}
 .extra-section td {{ border-bottom: 1px solid #ccc; padding: 3px; }}
-.verification {{ position: fixed; left: 0; right: auto; bottom: 20mm; width: 90mm; page-break-inside: avoid; text-align: left; }}
 .qr-block {{ display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }}
 .qr {{ display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }}
 .qr-caption {{ font-size: 8pt; margin-top: 2px; }}
@@ -568,14 +574,13 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
     </thead>
     <tbody>{''.join(item_rows)}</tbody>
   </table>
-  {totals_html}
- <div></div>
-  <div class="verification">
-    <div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
+  <table class="summary-layout"><tbody><tr>
+    <td class="verification"><div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
       <div class="qr-caption"><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>
       <div class="qr-caption"><strong>Fecha de Firma Digital:</strong> {_text_value(data.get("signature_datetime"))}</div>
-    </div>
-  </div>
+    </div></td>
+    <td class="totals-cell">{totals_html}</td>
+  </tr></tbody></table>
 </main>"""
 
 
@@ -953,6 +958,44 @@ def _number(value, decimal_places):
 
 def _text_value(value):
     return escape(str(value or ""), quote=True)
+
+
+def _normalize_item_description(value):
+    class DescriptionTextParser(HTMLParser):
+        block_tags = {
+            "address", "article", "blockquote", "br", "div", "dl", "fieldset", "figcaption",
+            "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+            "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "tr", "ul",
+        }
+
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.parts = []
+            self.suppressed_tags = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in {"script", "style"}:
+                self.suppressed_tags += 1
+            elif not self.suppressed_tags and tag in self.block_tags:
+                self.parts.append(" ")
+
+        def handle_endtag(self, tag):
+            if tag in {"script", "style"} and self.suppressed_tags:
+                self.suppressed_tags -= 1
+            elif not self.suppressed_tags and tag in self.block_tags:
+                self.parts.append(" ")
+
+        def handle_data(self, data):
+            if not self.suppressed_tags:
+                self.parts.append(data)
+
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parser = DescriptionTextParser()
+    parser.feed(text)
+    parser.close()
+    return " ".join("".join(parser.parts).split())
 
 
 def _child(element, name):

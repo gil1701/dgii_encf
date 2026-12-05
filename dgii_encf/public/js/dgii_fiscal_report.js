@@ -1,5 +1,71 @@
+const reportLineListColumnsByType = {
+	"606": [
+		"source_document", "supplier_tax_id", "expense_type", "ncf", "issue_date", "payment_date",
+		"goods_amount", "services_amount", "source_amount", "gross_total", "itbis_amount", "payment_method",
+	],
+	"607": [
+		"source_document", "buyer_tax_id", "income_type", "ncf", "modified_ncf", "issue_date", "payment_date",
+		"amount", "gross_total", "itbis_amount", "cash_amount", "bank_amount", "card_amount", "credit_amount",
+	],
+};
+
+const reportLineListFields = [
+	"source_doctype",
+	"source_document",
+	"supplier_tax_id",
+	"buyer_tax_id",
+	"identification_type",
+	"ncf",
+	"modified_ncf",
+	"income_type",
+	"expense_type",
+	"issue_date",
+	"payment_date",
+	"retention_date",
+	"source_amount",
+	"gross_total",
+	"services_amount",
+	"goods_amount",
+	"amount",
+	"itbis_amount",
+	"itbis_withheld",
+	"itbis_proportionality",
+	"itbis_cost",
+	"itbis_advance",
+	"isr_retention_type",
+	"isr_withheld",
+	"isc_amount",
+	"other_taxes",
+	"legal_tip",
+	"payment_method",
+	"cash_amount",
+	"bank_amount",
+	"card_amount",
+	"credit_amount",
+	"gift_amount",
+	"barter_amount",
+	"other_payment_amount",
+];
+
+function update_report_line_list_columns(frm) {
+	const grid = frm.fields_dict.rows?.grid;
+	if (!grid) {
+		return;
+	}
+
+	const reportType = String(frm.doc.report_type || "");
+	const visibleFields = new Set(reportLineListColumnsByType[reportType] || []);
+	reportLineListFields.forEach((fieldname) => {
+		grid.update_docfield_property(fieldname, "in_list_view", visibleFields.has(fieldname) ? 1 : 0);
+	});
+	grid.update_docfield_property("payment_date", "read_only", reportType === "607" ? 1 : 0);
+	frm.refresh_field("rows");
+}
+
 frappe.ui.form.on("DGII Fiscal Report", {
 	refresh(frm) {
+		update_report_line_list_columns(frm);
+
 		if (frm.is_new() || frm.is_dirty()) {
 			return;
 		}

@@ -21,6 +21,7 @@ page_renderer = "dgii_encf.dgii_encf.inbound_api.InboundServiceRenderer"
 auth_hooks = ["dgii_encf.dgii_encf.inbound_api.validate_inbound_auth_for_frappe"]
 after_install = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
 after_migrate = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
+after_sync = "dgii_encf.installation.verify_app_installation"
 jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
@@ -37,12 +38,15 @@ doctype_js = {
     "Sales Invoice": "public/js/sales_invoice.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
     "ECF Minor Expense": "public/js/ecf_minor_expense.js",
-    "DGII Fiscal Report": "public/js/dgii_fiscal_report.js",
+    "DGII Fiscal Report 606": "public/js/dgii_fiscal_report_606.js",
+    "DGII Fiscal Report 607": "public/js/dgii_fiscal_report_607.js",
 }
 
 doctype_list_js = {
     "ECF Document": "public/js/ecf_document_list.js",
     "ECF Settings": "public/js/ecf_settings_list.js",
+    "DGII Fiscal Report 606": "public/js/dgii_fiscal_report_606_list.js",
+    "DGII Fiscal Report 607": "public/js/dgii_fiscal_report_607_list.js",
 }
 
 doc_events = {

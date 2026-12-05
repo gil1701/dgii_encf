@@ -1,0 +1,72 @@
+{
+ "app": "dgii_encf",
+ "doctype": "Sidebar",
+ "header_icon": "table",
+ "items": [
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "house",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Reportes Fiscales",
+   "link_to": "DGII Fiscal Reports",
+   "link_type": "Workspace",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "table",
+   "indent": 1,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Envío de Datos",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 1,
+   "type": "Section Break"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Formato 606",
+   "link_to": "DGII Fiscal Report 606",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Formato 607",
+   "link_to": "DGII Fiscal Report 607",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ],
+ "module": "dgii_fiscal_reports",
+ "name": "Reportes Fiscales",
+ "standard": 1,
+ "title": "Reportes Fiscales"
+}

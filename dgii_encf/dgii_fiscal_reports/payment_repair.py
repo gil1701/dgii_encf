@@ -20,16 +20,13 @@ PREVIEW_LIMIT = 100
 @frappe.whitelist()
 def repair_pos_payment_classifications(report_name, apply_changes=False, candidate_rows=None):
     """Preview or backfill missing DGII classifications on posted POS payments."""
-    report = frappe.get_doc("DGII Fiscal Report", report_name)
+    report = frappe.get_doc("DGII Fiscal Report 607", report_name)
     report.check_permission("write")
     if not REPAIR_ROLES.intersection(frappe.get_roles()):
         frappe.throw(
             _("Solo Accounts Manager o System Manager puede reparar clasificaciones de pagos POS."),
             frappe.PermissionError,
         )
-    if report.report_type != "607":
-        frappe.throw(_("La reparación de pagos POS solo está disponible para reportes 607."), frappe.ValidationError)
-
     start_date, end_date = _period_dates(report.fiscal_period)
     _invoice_payment_meta = frappe.get_meta("Sales Invoice Payment")
     mode_of_payment_meta = frappe.get_meta("Mode of Payment")

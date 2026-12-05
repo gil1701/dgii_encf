@@ -1,0 +1,1 @@
+"""Independent 607 fiscal-report DocType."""

@@ -7,6 +7,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.model.naming import make_autoname
 from frappe.utils.file_manager import get_content_hash
 
 from dgii_encf.dgii_fiscal_reports.reporting import (
@@ -101,10 +102,36 @@ REPORT_CURRENCY_SOURCE_FIELDS = {
 
 
 class DGIIFiscalReport(Document):
+    def autoname(self):
+        report_type = str(self.get("report_type") or "")
+        if report_type not in {"606", "607"}:
+            frappe.throw(_("El reporte debe crearse desde el acceso específico del formato 606 o 607."))
+        self.name = make_autoname(f"DFR-{report_type}-.YYYY.-.#####")
+
     def validate(self):
+        self._validate_report_type_is_immutable()
         self._validate_header()
         self.total_records = len(self.get("rows") or [])
         self._clear_stale_file()
+
+    def on_trash(self):
+        if self.get("generation_status") != "Borrador" or self.get("report_file"):
+            frappe.throw(
+                _("Solo se pueden eliminar reportes fiscales en borrador sin archivo TXT generado."),
+                frappe.ValidationError,
+            )
+
+    def _validate_report_type_is_immutable(self):
+        if self.is_new():
+            return
+
+        previous = self.get_doc_before_save()
+        saved_report_type = previous.get("report_type") if previous else None
+        if saved_report_type and str(saved_report_type) != str(self.report_type):
+            frappe.throw(
+                _("No se puede cambiar el formato de un reporte existente. Cree un reporte independiente para el otro formato."),
+                frappe.ValidationError,
+            )
 
     def on_update(self):
         if self.flags.get("skip_source_override_sync"):
@@ -155,9 +182,10 @@ class DGIIFiscalReport(Document):
             self.generation_status = "Borrador"
 
 
-def _report_data(report):
+def _report_data(report, report_type=None):
+    report_type = str(report_type or report.get("report_type") or "")
     fields = (
-        "company", "currency", "report_type", "fiscal_period", "ignored_sources", "ignored_unaccepted_ecf",
+        "company", "currency", "fiscal_period", "ignored_sources", "ignored_unaccepted_ecf",
         "consumer_summary_count", "consumer_summary_total", "consumer_summary_itbis",
         *CONSUMER_SUMMARY_PAYMENT_FIELDS.keys(), "report_environment", "include_ecf_for_audit",
     )
@@ -171,7 +199,7 @@ def _report_data(report):
         "gift_amount", "barter_amount", "other_payment_amount",
     )
     return (
-        tuple(report.get(field) for field in fields),
+        (report_type, *(report.get(field) for field in fields)),
         _get_company_tax_id(report.company),
         tuple(tuple(line.get(field) for field in line_fields) for line in (report.get("rows") or [])),
     )
@@ -194,15 +222,22 @@ def apply_report_source_overrides(row, source, report_type):
             (fieldname, value)
             for fieldname, value in overrides.items()
             if fieldname in REPORT_ROW_OVERRIDE_FIELDS[report_type]
+            and not (
+                report_type == "607"
+                and fieldname == "amount"
+                and _decimal(value) == 0
+                and _decimal(row.get("amount")) != 0
+            )
         )
     return row
 
 
-def persist_report_source_overrides(report, previous):
-    report_type = str(report.get("report_type") or "")
+def persist_report_source_overrides(report, previous, report_type=None):
+    report_type = str(report_type or report.get("report_type") or "")
     expected_doctype = REPORT_SOURCE_DOCTYPES.get(report_type)
     allowed_fields = REPORT_ROW_OVERRIDE_FIELDS.get(report_type)
-    if not expected_doctype or not allowed_fields or previous.get("report_type") != report_type:
+    previous_report_type = str(previous.get("report_type") or report_type)
+    if not expected_doctype or not allowed_fields or previous_report_type != report_type:
         return
 
     previous_rows = {
@@ -302,7 +337,7 @@ def _get_company_tax_id(company):
     return frappe.db.get_value("Company", company, "tax_id")
 
 
-def _validate_audit_ecf_rows(report):
+def _validate_audit_ecf_rows(report, report_type="607"):
     diagnostics = []
     for row_index, row in enumerate(report.get("rows") or [], start=1):
         ncf = str(row.get("ncf") or "").strip().upper()
@@ -311,7 +346,7 @@ def _validate_audit_ecf_rows(report):
         if row.get("source_doctype") != "Sales Invoice" or not row.get("source_document"):
             diagnostics.append(
                 report_validation_diagnostic(
-                    "607",
+                    report_type,
                     "Los e-CF del 607 de auditoría deben estar vinculados a una factura de venta.",
                     row_index,
                     row,
@@ -331,14 +366,14 @@ def _validate_audit_ecf_rows(report):
         if not documents or not is_accepted_ecf(documents[0], report.report_environment):
             diagnostics.append(
                 report_validation_diagnostic(
-                    "607",
+                    report_type,
                     f"El e-CF {ncf} no está aceptado en el ambiente seleccionado; vuelve a cargar el reporte.",
                     row_index,
                     row,
                 )
             )
     if diagnostics:
-        raise ReportValidationError("607", diagnostics)
+        raise ReportValidationError(report_type, diagnostics)
 
 
 @frappe.whitelist()
@@ -441,8 +476,9 @@ def generate_report_txt(name):
 
 
 def _save_report_txt_file(report, filename, content):
+    report_doctype = getattr(report, "doctype", None) or "DGII Fiscal Report"
     attachment_filters = {
-        "attached_to_doctype": "DGII Fiscal Report",
+        "attached_to_doctype": report_doctype,
         "attached_to_name": report.name,
     }
     file_name = frappe.db.get_value("File", {**attachment_filters, "file_name": filename}, "name")
@@ -454,7 +490,7 @@ def _save_report_txt_file(report, filename, content):
     is_new_file = not file_name
     if is_new_file:
         report_file = frappe.new_doc("File")
-        report_file.attached_to_doctype = "DGII Fiscal Report"
+        report_file.attached_to_doctype = report_doctype
         report_file.attached_to_name = report.name
         report_file.folder = "Home/Attachments"
     else:
@@ -473,7 +509,7 @@ def _save_report_txt_file(report, filename, content):
         for file_reference in other_references
         if file_reference.content_hash != content_hash
         and not (
-            file_reference.attached_to_doctype == "DGII Fiscal Report"
+            file_reference.attached_to_doctype == report_doctype
             and file_reference.attached_to_name == report.name
         )
     ]
@@ -668,7 +704,7 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             item_itbis_withheld = taxes["itbis_withheld"]
         if not item_isr_withheld:
             item_isr_withheld = taxes["isr_withheld"]
-        gross_total = _decimal(invoice.get("base_grand_total"), invoice.get("grand_total"))
+        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * conversion_rate
@@ -697,7 +733,8 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             "source_doctype": "Purchase Invoice",
             "source_document": invoice.name,
             "requires_modified_ncf": int(bool(invoice.get("is_return"))),
-            "source_amount": _money_string(_decimal(invoice.get("base_net_total"), invoice.get("net_total"))),
+            "source_amount": _money_string(_invoice_base_amount(invoice, "base_net_total", "net_total")),
+            "gross_total": _money_string(gross_total),
             "supplier_tax_id": supplier_tax_id,
             "identification_type": identification_type,
             "ncf": str(ncf).strip().upper(),
@@ -836,7 +873,7 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             if include_ecf_for_audit and ecf_document and str(ecf_document.encf or "").upper().startswith("E")
             else str(invoice.get("dgii_607_ncf") or "").strip().upper()
         )
-        gross_total = _decimal(invoice.get("base_grand_total"), invoice.get("grand_total"))
+        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         taxes = _tax_totals(invoice)
         amount_without_itbis = gross_total - taxes["itbis"]
         rounded_total = _decimal(invoice.get("base_rounded_total"))
@@ -924,8 +961,9 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             "modified_ncf": str(modified_ncf).strip().upper(),
             "income_type": _income_type_label(invoice.get("dgii_607_income_type")),
             "issue_date": invoice.get("posting_date"),
+            "payment_date": payment_summary["payment_date"],
             "retention_date": invoice.get("dgii_607_retention_date"),
-            "amount": _money_string(_decimal(invoice.get("base_net_total"), invoice.get("net_total"))),
+            "amount": _money_string(_invoice_base_amount(invoice, "base_net_total", "net_total")),
             "itbis_amount": _money_string(taxes["itbis"]),
             "itbis_withheld": _money_string(taxes["itbis_withheld"]),
             "itbis_perceived": "0.00",
@@ -1040,6 +1078,18 @@ def _decimal(value, fallback=0):
         return number
     except (InvalidOperation, TypeError, ValueError):
         return Decimal("0.00")
+
+
+def _invoice_base_amount(invoice, base_field, transaction_field):
+    base_value = invoice.get(base_field)
+    transaction_value = invoice.get(transaction_field)
+    if base_value not in (None, "") and (
+        _decimal(base_value) != 0 or transaction_value in (None, "") or _decimal(transaction_value) == 0
+    ):
+        return _decimal(base_value)
+
+    conversion_rate = _decimal(invoice.get("conversion_rate") or 1)
+    return _decimal(_decimal(transaction_value) * conversion_rate)
 
 
 def _money_string(value):

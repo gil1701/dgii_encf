@@ -53,6 +53,8 @@
    "fieldtype": "Select",
    "label": "Formato DGII",
    "options": "606\n607",
+   "hidden": 1,
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -238,27 +240,28 @@
  "links": [],
  "module": "dgii_fiscal_reports",
  "name": "DGII Fiscal Report",
+ "description": "Archivo histórico combinado. Los reportes activos se crean en DGII Fiscal Report 606 o DGII Fiscal Report 607.",
  "permissions": [
   {
-   "create": 1,
+   "create": 0,
    "delete": 0,
    "read": 1,
    "role": "Accounts User",
-   "write": 1
+   "write": 0
   },
   {
-   "create": 1,
-   "delete": 0,
+   "create": 0,
+   "delete": 1,
    "read": 1,
    "role": "Accounts Manager",
-   "write": 1
+   "write": 0
   },
   {
-   "create": 1,
-   "delete": 0,
+   "create": 0,
+   "delete": 1,
    "read": 1,
    "role": "System Manager",
-   "write": 1
+   "write": 0
   }
  ],
  "sort_field": "modified",

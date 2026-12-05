@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import frappe
 
 from dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report import (
+    DGIIFiscalReport,
     _get_purchase_invoice_rows,
     _get_sales_invoice_rows,
     _identification,
@@ -26,6 +27,100 @@ from dgii_encf.dgii_fiscal_reports.reporting import (
     is_reportable_607_invoice,
     summarize_payment_entries,
 )
+
+
+class FiscalReportIdentityTests(unittest.TestCase):
+    def test_autoname_uses_independent_series_for_each_format(self):
+        for report_type in ("606", "607"):
+            with self.subTest(report_type=report_type):
+                report = frappe._dict(report_type=report_type)
+                expected_name = f"DFR-{report_type}-2026-00001"
+                with patch(
+                    "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.make_autoname",
+                    return_value=expected_name,
+                ) as make_autoname:
+                    DGIIFiscalReport.autoname(report)
+
+                self.assertEqual(report.name, expected_name)
+                make_autoname.assert_called_once_with(f"DFR-{report_type}-.YYYY.-.#####")
+
+    def test_saved_report_cannot_be_changed_to_the_other_format(self):
+        report = frappe._dict(
+            name="DFR-606-2026-00001",
+            report_type="607",
+            is_new=lambda: False,
+            get_doc_before_save=lambda: frappe._dict(report_type="606"),
+        )
+        with (
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report._",
+                side_effect=lambda message: message,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.frappe.throw",
+                side_effect=ValueError("format is immutable"),
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "immutable"):
+                DGIIFiscalReport._validate_report_type_is_immutable(report)
+
+    def test_saved_report_keeps_its_existing_format(self):
+        report = frappe._dict(
+            name="DFR-607-2026-00001",
+            report_type="607",
+            is_new=lambda: False,
+            get_doc_before_save=lambda: frappe._dict(report_type="607"),
+        )
+        DGIIFiscalReport._validate_report_type_is_immutable(report)
+
+
+class FiscalReportDeletionTests(unittest.TestCase):
+    def test_draft_report_without_generated_file_can_be_deleted(self):
+        report = frappe._dict(generation_status="Borrador", report_file=None)
+
+        DGIIFiscalReport.on_trash(report)
+
+    def test_report_with_generated_file_cannot_be_deleted(self):
+        report = frappe._dict(
+            generation_status="TXT generado",
+            report_file="/private/files/DGII_F_606_101010101_202501.TXT",
+        )
+
+        with (
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report._",
+                side_effect=lambda message: message,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.frappe.throw",
+                side_effect=ValueError("generated report cannot be deleted"),
+            ) as throw,
+        ):
+            with self.assertRaisesRegex(ValueError, "generated report cannot be deleted"):
+                DGIIFiscalReport.on_trash(report)
+
+        throw.assert_called_once()
+
+    def test_draft_report_with_file_cannot_be_deleted(self):
+        report = frappe._dict(
+            generation_status="Borrador",
+            report_file="/private/files/DGII_F_606_101010101_202501.TXT",
+        )
+
+        with (
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report._",
+                side_effect=lambda message: message,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.frappe.throw",
+                side_effect=ValueError("report file must be retained"),
+            ) as throw,
+        ):
+            with self.assertRaisesRegex(ValueError, "report file must be retained"):
+                DGIIFiscalReport.on_trash(report)
+
+        throw.assert_called_once()
 
 
 class FiscalReportTextTests(unittest.TestCase):
@@ -614,8 +709,10 @@ class FiscalReportTextTests(unittest.TestCase):
             bill_date="2025-01-15",
             posting_date="2025-01-15",
             is_return=0,
-            base_net_total="100.00",
-            base_grand_total="118.00",
+            base_net_total="0.00",
+            net_total="50.00",
+            base_grand_total="0.00",
+            grand_total="59.00",
             base_outstanding_amount="0.00",
             conversion_rate=2,
             taxes=[
@@ -659,6 +756,10 @@ class FiscalReportTextTests(unittest.TestCase):
 
         self.assertEqual((ignored, unaccepted), (0, 0))
         self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_document"], "PI-TEST-0001")
+        self.assertEqual(rows[0]["source_amount"], "100.00")
+        self.assertEqual(rows[0]["gross_total"], "118.00")
+        self.assertEqual(rows[0]["issue_date"], "2025-01-15")
         self.assertEqual(rows[0]["expense_type"], "2 - Trabajos, suministros y servicios")
         self.assertEqual(rows[0]["services_amount"], "40.00")
         self.assertEqual(rows[0]["goods_amount"], "60.00")
@@ -667,6 +768,45 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["itbis_proportionality"], "1.00")
         self.assertEqual(rows[0]["itbis_cost"], "2.00")
         self.assertEqual(rows[0]["isr_retention_type"], "2 - Honorarios por servicios")
+        txt_fields = build_606_txt("101010101", "202501", rows).splitlines()[1].split("|")
+        self.assertEqual(len(txt_fields), 23)
+        self.assertEqual(txt_fields[5:10], ["20250115", "20250120", "40.00", "60.00", "100.00"])
+
+    def test_607_load_shows_linked_invoice_and_payment_date_without_changing_txt(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            "B0100000001",
+            payment_entries=[
+                {"payment_method": "Efectivo", "amount": "118.00", "posting_date": "2025-01-20"}
+            ],
+        )
+
+        row = rows[0]
+        self.assertEqual(row["source_document"], "SINV-TEST-0001")
+        self.assertEqual(row["issue_date"], "2025-01-15")
+        self.assertEqual(row["payment_date"], "2025-01-20")
+        self.assertEqual(row["amount"], "100.00")
+        self.assertEqual(row["gross_total"], "118.00")
+        txt_fields = build_607_txt("101010101", "202501", rows).splitlines()[1].split("|")
+        self.assertEqual(len(txt_fields), 23)
+        self.assertEqual(txt_fields[5], "20250115")
+        self.assertNotIn("20250120", txt_fields)
+
+    def test_607_load_uses_transaction_amounts_if_base_amount_fields_are_zero(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            "B0100000001",
+            invoice_fields={
+                "base_grand_total": "0.00",
+                "grand_total": "118.00",
+                "base_net_total": "0.00",
+                "net_total": "100.00",
+                "conversion_rate": "2.00",
+            },
+        )
+
+        self.assertEqual(rows[0]["gross_total"], "236.00")
+        self.assertEqual(rows[0]["amount"], "200.00")
 
     def test_606_paid_invoice_with_valid_rounding_adjustment_passes_txt_validation(self):
         row, txt, payment_entries, frappe_stub = self._prepare_received_606_txt(

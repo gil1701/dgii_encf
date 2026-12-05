@@ -1,0 +1,39 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "DFR-606-.YYYY.-.#####",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company", "currency", "fiscal_period", "report_environment", "section_break_status",
+  "generation_status", "total_records", "ignored_sources", "ignored_unaccepted_ecf",
+  "report_file", "section_break_rows", "rows"
+ ],
+ "fields": [
+  {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
+  {"fieldname":"currency","fieldtype":"Link","label":"Moneda de la empresa","options":"Currency","read_only":1},
+  {"fieldname":"fiscal_period","fieldtype":"Data","label":"Período (AAAAMM)","length":6,"reqd":1},
+  {"fieldname":"report_environment","fieldtype":"Select","label":"Ambiente DGII de los e-CF","options":"TesteCF\nCerteCF\neCF","default":"eCF","reqd":1,"description":"Filtra comprobantes electrónicos por el ambiente donde se consultó su estado."},
+  {"fieldname":"section_break_status","fieldtype":"Section Break","label":"Generación del archivo"},
+  {"fieldname":"generation_status","fieldtype":"Select","label":"Estado","options":"Borrador\nTXT generado","default":"Borrador","read_only":1},
+  {"fieldname":"total_records","fieldtype":"Int","label":"Cantidad de registros","read_only":1},
+  {"fieldname":"ignored_sources","fieldtype":"Int","label":"Facturas omitidas por falta de NCF","read_only":1},
+  {"fieldname":"ignored_unaccepted_ecf","fieldtype":"Int","label":"e-CF de compra no aceptados/confirmados en el ambiente elegido (omitidos)","read_only":1},
+  {"fieldname":"report_file","fieldtype":"Attach","label":"Archivo TXT generado","read_only":1},
+  {"fieldname":"section_break_rows","fieldtype":"Section Break","label":"Comprobantes del período","description":"Revise la clasificación, NCF, retenciones e importes antes de generar. El TXT no se envía a DGII desde esta pantalla."},
+  {"fieldname":"rows","fieldtype":"Table","label":"Detalle fiscal 606","options":"DGII Fiscal Report 606 Line"}
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "links": [],
+ "module": "dgii_fiscal_reports",
+ "name": "DGII Fiscal Report 606",
+ "permissions": [
+  {"create":1,"delete":0,"read":1,"role":"Accounts User","write":1},
+  {"create":1,"delete":1,"read":1,"role":"Accounts Manager","write":1},
+  {"create":1,"delete":1,"read":1,"role":"System Manager","write":1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

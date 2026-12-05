@@ -188,6 +188,7 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
                 {
                     "607": {
                         "income_type": "2 - Ingresos financieros",
+                        "amount": "0.00",
                         "cash_amount": "50.00",
                         "credit_amount": "68.00",
                     }
@@ -226,6 +227,7 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
 
         self.assertEqual(purchase_rows[0]["expense_type"], "9 - Compras y gastos que formarán parte del costo de venta")
         self.assertEqual(sales_rows[0]["income_type"], "2 - Ingresos financieros")
+        self.assertEqual(sales_rows[0]["amount"], "100.00")
         self.assertEqual(sales_rows[0]["cash_amount"], "50.00")
         self.assertEqual(sales_rows[0]["credit_amount"], "68.00")
 

@@ -12,8 +12,8 @@ class AttrDict(dict):
 class PaymentClassificationRepairTests(unittest.TestCase):
     def setUp(self):
         self.report = SimpleNamespace(
+            doctype="DGII Fiscal Report 607",
             company="TEST-COMPANY",
-            report_type="607",
             fiscal_period="202612",
             check_permission=Mock(),
         )
@@ -229,12 +229,10 @@ class PaymentClassificationRepairTests(unittest.TestCase):
 
         self.fake_frappe.db.set_value.assert_not_called()
 
-    def test_rejects_non_607_report(self):
-        self.report.report_type = "606"
+    def test_opens_only_the_dedicated_607_doctype(self):
+        repair_module.repair_pos_payment_classifications("DFR-TEST")
 
-        with self.assertRaisesRegex(ValueError, "solo está disponible para reportes 607"):
-            repair_module.repair_pos_payment_classifications("DFR-TEST")
-
+        self.fake_frappe.get_doc.assert_called_once_with("DGII Fiscal Report 607", "DFR-TEST")
         self.fake_frappe.db.set_value.assert_not_called()
 
     def test_rejects_users_without_manager_role(self):

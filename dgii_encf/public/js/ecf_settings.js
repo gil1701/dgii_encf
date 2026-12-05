@@ -6,7 +6,7 @@ frappe.ui.form.on("ECF Settings", {
 		load_official_endpoints(frm, true);
 	},
 	electronic_invoicing_enabled(frm) {
-		if (frm._dgii_toggle_reverting) return;
+		if (frm._dgii_toggle_reverting || frm._dgii_toggle_update_pending) return;
 
 		const requested = cint(frm.doc.electronic_invoicing_enabled) === 1;
 		if (frm._dgii_saved_electronic_invoicing_enabled === undefined) {
@@ -40,21 +40,16 @@ frappe.ui.form.on("ECF Settings", {
 						indicator: requested ? "green" : "orange",
 					});
 					frm.reload_doc();
-				}).catch(() => {
-					frm._dgii_toggle_reverting = true;
-					frm.set_value("electronic_invoicing_enabled", previous).then(() => {
-						frm._dgii_toggle_reverting = false;
-					});
-				}).finally(() => {
-					frm._dgii_toggle_update_pending = false;
-				});
+				}, () => revert_electronic_invoicing_toggle(frm, previous)).then(
+					() => {
+						frm._dgii_toggle_update_pending = false;
+					},
+					() => {
+						frm._dgii_toggle_update_pending = false;
+					}
+				);
 			},
-			() => {
-				frm._dgii_toggle_reverting = true;
-				frm.set_value("electronic_invoicing_enabled", previous).then(() => {
-					frm._dgii_toggle_reverting = false;
-				});
-			}
+			() => revert_electronic_invoicing_toggle(frm, previous)
 		);
 	},
 	refresh(frm) {
@@ -105,6 +100,18 @@ frappe.ui.form.on("ECF Settings", {
 		}
 	},
 });
+
+function revert_electronic_invoicing_toggle(frm, previous) {
+	frm._dgii_toggle_reverting = true;
+	return frm.set_value("electronic_invoicing_enabled", previous).then(
+		() => {
+			frm._dgii_toggle_reverting = false;
+		},
+		() => {
+			frm._dgii_toggle_reverting = false;
+		}
+	);
+}
 
 function open_test_ecf31_dialog(frm) {
 	const dialog = new frappe.ui.Dialog({

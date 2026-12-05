@@ -1,3 +1,4 @@
+import json
 import unittest
 from decimal import Decimal
 from unittest.mock import patch
@@ -14,6 +15,57 @@ from dgii_encf.dgii_fiscal_reports.purchase_invoice import (
 
 
 class PurchaseInvoiceFiscalClassificationTests(unittest.TestCase):
+    def test_amount_defaults_support_frappe_document_attribute_assignment(self):
+        class DocumentLike:
+            def __init__(self, **values):
+                self.__dict__.update(values)
+
+            def get(self, fieldname, default=None):
+                return getattr(self, fieldname, default)
+
+        invoice = DocumentLike(
+            docstatus=0,
+            net_total="3166.70",
+            items=[
+                frappe._dict(item_code="STOCK-ITEM", is_stock_item=1, net_amount="3166.70"),
+            ],
+        )
+
+        apply_purchase_invoice_606_amount_defaults(invoice)
+
+        self.assertEqual(invoice.dgii_606_goods_amount, "3166.70")
+        self.assertEqual(invoice.dgii_606_services_amount, "0.00")
+        self.assertEqual(
+            json.loads(invoice.dgii_606_amounts_auto),
+            {"goods_amount": "3166.70", "services_amount": "0.00"},
+        )
+
+    def test_manual_amount_change_clears_auto_marker_on_frappe_document(self):
+        class DocumentLike:
+            def __init__(self, **values):
+                self.__dict__.update(values)
+
+            def get(self, fieldname, default=None):
+                return getattr(self, fieldname, default)
+
+        invoice = DocumentLike(
+            docstatus=0,
+            net_total="300.00",
+            dgii_606_goods_amount="250.00",
+            dgii_606_services_amount="50.00",
+            dgii_606_amounts_auto=json.dumps({"goods_amount": "200.00", "services_amount": "100.00"}),
+            items=[
+                frappe._dict(item_code="STOCK-ITEM", is_stock_item=1, net_amount="200.00"),
+                frappe._dict(item_code="SERVICE", is_stock_item=0, net_amount="100.00"),
+            ],
+        )
+
+        apply_purchase_invoice_606_amount_defaults(invoice)
+
+        self.assertEqual(invoice.dgii_606_goods_amount, "250.00")
+        self.assertEqual(invoice.dgii_606_services_amount, "50.00")
+        self.assertEqual(invoice.dgii_606_amounts_auto, "")
+
     def test_inventory_and_accessory_service_default_to_cost_of_sale(self):
         invoice = frappe._dict(
             items=[

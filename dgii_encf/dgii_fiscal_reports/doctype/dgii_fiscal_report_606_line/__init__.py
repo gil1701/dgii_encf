@@ -1,0 +1,1 @@
+"""Child DocType for 606 fiscal-report rows."""
