@@ -701,6 +701,22 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('"dgii_received_ecf_total": received.total', purchase_controller)
         self.assertIn('"dgii_received_ecf_itbis": _received_ecf_itbis(received)', purchase_controller)
 
+    def test_purchase_invoice_queries_received_ecf_and_offers_print_after_acceptance(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        purchase_script = (app_package / "public" / "js" / "purchase_invoice.js").read_text(encoding="utf-8")
+        received_printing = (
+            module_package / "doctype" / "ecf_document" / "printing.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("after_save(frm)", purchase_script)
+        self.assertIn("query_received_ecf_status", purchase_script)
+        self.assertIn('"Aceptado", "Aceptado condicional"', purchase_script)
+        self.assertIn('format: "DGII e-CF recibido RI"', purchase_script)
+        self.assertIn("dgii_ecf_status_checked_at", purchase_script)
+        self.assertIn("No se pudo consultar el estado del e-CF del proveedor. La factura quedó guardada", purchase_script)
+        self.assertIn('document.dgii_ecf_status not in {"Aceptado", "Aceptado condicional"}', received_printing)
+
     def test_cancelling_purchase_invoice_releases_received_ecf_link(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         hooks_tree = ast.parse((app_package / "hooks.py").read_text(encoding="utf-8"))

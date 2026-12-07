@@ -2,6 +2,9 @@ frappe.ui.form.on("Purchase Invoice", {
 	company(frm) {
 		refresh_purchase_invoice_ecf_controls(frm);
 	},
+	after_save(frm) {
+		query_purchase_invoice_received_ecf_status(frm);
+	},
 	refresh(frm) {
 		refresh_purchase_invoice_ecf_controls(frm);
 	},
@@ -9,6 +12,7 @@ frappe.ui.form.on("Purchase Invoice", {
 
 function refresh_purchase_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
+	refresh_purchase_invoice_received_ecf_print_button(frm);
 	const has_ecf_record = Boolean(frm.doc.dgii_received_document || frm.doc.dgii_generated_encf || frm.doc.dgii_encf);
 	const fields = [
 		"dgii_ecf_type",
@@ -58,4 +62,83 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 			}, __("e-CF"));
 		}
 	});
+}
+
+function query_purchase_invoice_received_ecf_status(frm) {
+	const receivedName = frm.doc.dgii_received_document;
+	const invoiceName = frm.doc.name;
+	if (!receivedName || frm.doc.docstatus === 2) return;
+
+	frappe.db
+		.get_value("ECF Received Document", receivedName, ["dgii_ecf_status", "dgii_ecf_status_checked_at"])
+		.then((response) => {
+			if (frm.doc.name !== invoiceName || frm.doc.dgii_received_document !== receivedName) return;
+			const received = response.message || {};
+			if (
+				received.dgii_ecf_status_checked_at &&
+				["Aceptado", "Aceptado condicional"].includes(received.dgii_ecf_status)
+			) {
+				refresh_purchase_invoice_ecf_controls(frm);
+				return;
+			}
+			return frappe.call({
+				method: "dgii_encf.dgii_encf.doctype.ecf_received_document.ecf_received_document.query_received_ecf_status",
+				args: { name: receivedName },
+			}).then((queryResponse) => {
+				if (frm.doc.name !== invoiceName || frm.doc.dgii_received_document !== receivedName) return;
+				const result = queryResponse.message || {};
+				frappe.show_alert({
+					message: result.message || __("Se consultó el estado del e-CF del proveedor."),
+					indicator: result.success ? "green" : "orange",
+				});
+				refresh_purchase_invoice_ecf_controls(frm);
+			});
+		})
+		.catch(() => {
+			if (frm.doc.name !== invoiceName || frm.doc.dgii_received_document !== receivedName) return;
+			frappe.show_alert({
+				message: __("No se pudo consultar el estado del e-CF del proveedor. La factura quedó guardada; revisa el e-CF recibido."),
+				indicator: "orange",
+			});
+		});
+}
+
+function refresh_purchase_invoice_received_ecf_print_button(frm) {
+	const receivedName = frm.doc.dgii_received_document;
+	const invoiceName = frm.doc.name;
+	const buttonLabel = __("Representación impresa e-CF");
+	frm.remove_custom_button(buttonLabel, __("e-CF"));
+	if (!receivedName || frm.doc.docstatus === 2) return;
+
+	frappe.db
+		.get_value("ECF Received Document", receivedName, [
+			"document_kind",
+			"acknowledgement_status",
+			"dgii_ecf_status",
+			"dgii_ecf_status_checked_at",
+		])
+		.then((response) => {
+			if (frm.doc.name !== invoiceName || frm.doc.dgii_received_document !== receivedName) return;
+			const received = response.message || {};
+			if (
+				received.document_kind !== "e-CF recibido" ||
+				received.acknowledgement_status !== "Recibido" ||
+				!received.dgii_ecf_status_checked_at ||
+				!["Aceptado", "Aceptado condicional"].includes(received.dgii_ecf_status)
+			) {
+				return;
+			}
+
+			frm.remove_custom_button(buttonLabel, __("e-CF"));
+			frm.add_custom_button(buttonLabel, () => {
+				const params = new URLSearchParams({
+					doctype: "ECF Received Document",
+					name: receivedName,
+					format: "DGII e-CF recibido RI",
+					no_letterhead: "1",
+					trigger_print: "1",
+				});
+				window.open(`/printview?${params.toString()}`, "_blank", "noopener");
+			}, __("e-CF"));
+		});
 }

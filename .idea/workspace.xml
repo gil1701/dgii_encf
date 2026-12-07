@@ -12,14 +12,11 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="  &#10;Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/company_address.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/company_address.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_company_address.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_company_address.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -40,12 +37,12 @@
     &quot;assignee&quot;: &quot;gil1701&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings"><![CDATA[{
-  "selectedUrlAndAccountId": {
-    "url": "https://github.com/gil1701/dgii_encf",
-    "accountId": "e078a5f8-1e83-4e2a-8714-7dbe461ab689"
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/gil1701/dgii_encf&quot;,
+    &quot;accountId&quot;: &quot;e078a5f8-1e83-4e2a-8714-7dbe461ab689&quot;
   }
-}]]></component>
+}</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
       <entry key="MS100" value="1.0000000024920843" />
@@ -114,24 +111,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "//wsl.localhost/Ubuntu-24.04/home/odalis/dgii_encf",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu-24.04/home/odalis/dgii_encf&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.air.settings.ai.providers&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
@@ -161,7 +158,7 @@
       <workItem from="1796413877308" duration="5784000" />
       <workItem from="1796426246531" duration="47000" />
       <workItem from="1796426307519" duration="31842000" />
-      <workItem from="1796651075100" duration="1995000" />
+      <workItem from="1796651075100" duration="5617000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -291,7 +288,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796481036427</updated>
     </task>
-    <option name="localTasksCounter" value="17" />
+    <task id="LOCAL-00017" summary="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ.">
+      <option name="closed" value="true" />
+      <created>1796653525783</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1796653525783</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -310,7 +315,8 @@
     <MESSAGE value="Actualiza `.idea/workspace.xml`" />
     <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega reportes para facturas con retención ISR y pagos clasificados del período, con resúmenes separados y generación de PDF privado.&#10;&#10;Añade tipos de documento, interfaz y acceso desde Reportes Fiscales; integra el formato de impresión, instalación, traducciones, documentación y pruebas. Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
-    <option name="LAST_COMMIT_MESSAGE" value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
+    <MESSAGE value="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ." />
+    <option name="LAST_COMMIT_MESSAGE" value="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
