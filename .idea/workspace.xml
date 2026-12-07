@@ -14,28 +14,12 @@
   <component name="ChangeListManager">
     <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf.egg-info/SOURCES.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/company_address.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/company_address.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17_payment/dgii_fiscal_report_ir17_payment.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_reporting.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir17_workpaper.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_workpaper.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_company_address.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_company_address.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -56,12 +40,12 @@
     &quot;assignee&quot;: &quot;gil1701&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings">{
-  &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://github.com/gil1701/dgii_encf.git&quot;,
-    &quot;accountId&quot;: &quot;e078a5f8-1e83-4e2a-8714-7dbe461ab689&quot;
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/gil1701/dgii_encf",
+    "accountId": "e078a5f8-1e83-4e2a-8714-7dbe461ab689"
   }
-}</component>
+}]]></component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
       <entry key="MS100" value="1.0000000024920843" />
@@ -138,7 +122,7 @@
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "git-widget-placeholder": "master",
     "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "//wsl.localhost/Ubuntu-26.04/home/odalis/dgii_encf/DGII",
+    "last_opened_file_path": "//wsl.localhost/Ubuntu-24.04/home/odalis/dgii_encf",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -177,6 +161,7 @@
       <workItem from="1796413877308" duration="5784000" />
       <workItem from="1796426246531" duration="47000" />
       <workItem from="1796426307519" duration="31842000" />
+      <workItem from="1796651075100" duration="1995000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />

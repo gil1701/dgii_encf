@@ -1,4 +1,7 @@
 frappe.ui.form.on("ECF Settings", {
+	company(frm) {
+		load_company_issuer_address(frm);
+	},
 	environment(frm) {
 		["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"].forEach((fieldname) => {
 			frm.set_value(fieldname, "");
@@ -53,6 +56,7 @@ frappe.ui.form.on("ECF Settings", {
 		);
 	},
 	refresh(frm) {
+		load_company_issuer_address(frm);
 		if (!frm.is_new()) {
 			const electronic_invoicing_enabled =
 				frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled);
@@ -100,6 +104,19 @@ frappe.ui.form.on("ECF Settings", {
 		}
 	},
 });
+
+function load_company_issuer_address(frm) {
+	if (!frm.doc.company || frm.doc.issuer_address) return;
+	const company = frm.doc.company;
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_company_issuer_address",
+		args: { company_name: company },
+		callback(response) {
+			if (frm.doc.company !== company || frm.doc.issuer_address || !response.message) return;
+			frm.set_value("issuer_address", response.message);
+		},
+	});
+}
 
 function revert_electronic_invoicing_toggle(frm, previous) {
 	frm._dgii_toggle_reverting = true;

@@ -75,9 +75,10 @@
    "depends_on": "eval:doc.environment == 'eCF'"
   },
   {
+   "description": "Se carga automáticamente desde la dirección predeterminada de Company; puedes editarla si necesitas una dirección fiscal distinta.",
    "fieldname": "issuer_address",
    "fieldtype": "Data",
-   "label": "Dirección fiscal del emisor (opcional si está en Company)",
+   "label": "Dirección fiscal del emisor",
    "length": 100
   },
   {

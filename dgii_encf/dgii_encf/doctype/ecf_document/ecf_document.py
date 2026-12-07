@@ -28,7 +28,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     calculate_invoice_balance_after_notes,
     validate_encf,
 )
-from dgii_encf.dgii_encf.doctype.ecf_document.company_address import resolve_company_address_name
+from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import validate_dgii_environment_snapshot
 from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     SOURCE_DOCTYPE_BY_ECF_TYPE,
@@ -791,8 +791,10 @@ def _invoice_mapping(invoice, document, settings, source_doctype="Sales Invoice"
 
 def _issuer_mapping(company_name, settings):
     company = frappe.get_cached_doc("Company", company_name)
-    issuer_address = settings.issuer_address or _address_text(
-        resolve_company_address_name(company, get_default_address)
+    issuer_address = settings.issuer_address or company_address_text(
+        company,
+        get_default_address,
+        lambda address_name: frappe.get_cached_doc("Address", address_name),
     )
     return company, issuer_address
 

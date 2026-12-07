@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 
 import frappe
 from frappe import _
+from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
 from frappe.utils.password import set_encrypted_password
 import requests
@@ -15,6 +16,10 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
     official_dgii_endpoints,
 )
 from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificates
+from dgii_encf.dgii_encf.doctype.ecf_document.company_address import (
+    company_address_text,
+    populate_issuer_address,
+)
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
@@ -35,7 +40,12 @@ class ECFSettings(Document):
             frappe.ValidationError,
         )
 
+    def onload(self):
+        if self.company and frappe.has_permission("Company", "read", self.company):
+            self._populate_issuer_address()
+
     def validate(self):
+        self._populate_issuer_address()
         self._validate_electronic_invoicing_toggle()
         validate_payment_accounts(self)
         validate_payment_withholding_accounts(self)
@@ -91,6 +101,14 @@ class ECFSettings(Document):
     def on_update(self):
         ensure_withholding_accounts_for_settings(self)
 
+    def _populate_issuer_address(self):
+        populate_issuer_address(
+            self,
+            lambda company_name: frappe.get_cached_doc("Company", company_name),
+            get_default_address,
+            lambda address_name: frappe.get_cached_doc("Address", address_name),
+        )
+
     def _validate_electronic_invoicing_toggle(self):
         previous = self.get_doc_before_save()
         if not previous:
@@ -108,6 +126,21 @@ class ECFSettings(Document):
                 frappe.ValidationError,
             )
         validate_electronic_invoicing_transition(self.company, current_enabled, requested_enabled)
+
+
+@frappe.whitelist()
+def get_company_issuer_address(company_name):
+    if not company_name:
+        return ""
+    if not frappe.has_permission("Company", "read", company_name):
+        frappe.throw(_("No tienes permiso para consultar la empresa seleccionada."), frappe.PermissionError)
+
+    company = frappe.get_cached_doc("Company", company_name)
+    return company_address_text(
+        company,
+        get_default_address,
+        lambda address_name: frappe.get_cached_doc("Address", address_name),
+    )[:100]
 
 
 @frappe.whitelist()
