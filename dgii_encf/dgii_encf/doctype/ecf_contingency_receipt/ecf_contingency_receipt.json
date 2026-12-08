@@ -28,6 +28,7 @@
    "fieldname": "receipt_number",
    "fieldtype": "Data",
    "label": "Número del comprobante autorizado",
+   "description": "Registra el NCF físico completo, incluido el prefijo B01–B17 y todos sus dígitos.",
    "reqd": 1,
    "in_list_view": 1
   },

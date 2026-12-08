@@ -10,6 +10,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy impor
     deadline_after_days,
     is_contingency_replacement,
     replacement_deadline_status,
+    validate_physical_receipt_number,
 )
 
 
@@ -85,6 +86,7 @@ class ECFTechnicalContingency(Document):
             identity = receipt_number
             if not receipt.receipt_type or not receipt_number or not receipt.issue_date:
                 raise ValueError("Cada comprobante físico requiere tipo, número y fecha de emisión.")
+            validate_physical_receipt_number(receipt.receipt_type, receipt_number)
             if identity in seen_receipts:
                 raise ValueError("No repitas el mismo comprobante no electrónico en el registro.")
             seen_receipts.add(identity)

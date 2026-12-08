@@ -3,6 +3,20 @@ from datetime import date, datetime, time, timedelta
 
 MAX_CONTINGENCY_DAYS = 15
 REPLACEMENT_DEADLINE_DAYS = 30
+PHYSICAL_RECEIPT_TYPES = frozenset(f"B{number:02d}" for number in range(1, 18))
+PHYSICAL_RECEIPT_LENGTHS = frozenset({11, 13, 19})
+PHYSICAL_RECEIPT_ECF_TYPES = {
+    "B01": "31",
+    "B02": "32",
+    "B03": "33",
+    "B04": "34",
+    "B11": "41",
+    "B13": "43",
+    "B14": "44",
+    "B15": "45",
+    "B16": "46",
+    "B17": "47",
+}
 
 
 def is_contingency_replacement(value):
@@ -36,6 +50,52 @@ def replacement_deadline_status(exit_date, now):
     return "Plazo de 30 días excedido" if now > deadline else "Dentro de 30 días"
 
 
+def validate_physical_receipt_number(receipt_type, receipt_number, ecf_type=None):
+    receipt_type = str(receipt_type or "").strip().upper()
+    receipt_number = str(receipt_number or "").strip().upper()
+    if receipt_type not in PHYSICAL_RECEIPT_TYPES:
+        raise ValueError("Selecciona un tipo de comprobante físico autorizado.")
+    if (
+        len(receipt_number) not in PHYSICAL_RECEIPT_LENGTHS
+        or not receipt_number.startswith(receipt_type)
+        or not all("0" <= character <= "9" for character in receipt_number[3:])
+    ):
+        raise ValueError(
+            "Registra el NCF físico completo: debe iniciar con el tipo seleccionado y tener 11, 13 o 19 caracteres."
+        )
+    expected_ecf_type = PHYSICAL_RECEIPT_ECF_TYPES.get(receipt_type)
+    if ecf_type and expected_ecf_type != str(ecf_type):
+        raise ValueError(
+            f"El NCF físico {receipt_type} no equivale al tipo de e-CF {ecf_type} que se está emitiendo."
+        )
+    return receipt_number
+
+
+def contingency_replacement_reference(receipts, receipt_number, ecf_type):
+    normalized_number = str(receipt_number or "").strip()
+    receipt = next(
+        (
+            row
+            for row in receipts or []
+            if str(_value(row, "receipt_number") or "").strip() == normalized_number
+        ),
+        None,
+    )
+    if not normalized_number or not receipt:
+        raise ValueError("Selecciona el número de un comprobante físico registrado en esta contingencia.")
+    normalized_number = validate_physical_receipt_number(
+        _value(receipt, "receipt_type"), normalized_number, ecf_type
+    )
+    issue_date = _value(receipt, "issue_date")
+    if not issue_date:
+        raise ValueError("El comprobante físico requiere su fecha de emisión para generar la referencia DGII.")
+    return {
+        "encf": normalized_number,
+        "date": issue_date,
+        "modification_code": "4",
+    }
+
+
 def validate_replacement_context(
     *,
     contingency_status,
@@ -44,6 +104,7 @@ def validate_replacement_context(
     exit_date,
     receipts,
     receipt_number,
+    ecf_type,
     invoice_name,
     now,
 ):
@@ -67,6 +128,9 @@ def validate_replacement_context(
     )
     if not normalized_number or not receipt:
         raise ValueError("Selecciona el número de un comprobante físico registrado en esta contingencia.")
+    validate_physical_receipt_number(
+        _value(receipt, "receipt_type"), normalized_number, ecf_type
+    )
     if not _value(receipt, "dgii_notification_date") or not str(
         _value(receipt, "dgii_notification_reference") or ""
     ).strip():

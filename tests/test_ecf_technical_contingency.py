@@ -96,7 +96,7 @@ class ECFTechnicalContingencyTests(unittest.TestCase):
     def test_notification_must_follow_physical_receipt_and_not_be_future_dated(self):
         receipt = SimpleNamespace(
             receipt_type="B01",
-            receipt_number="B010000001",
+            receipt_number="B0100000001",
             issue_date=self.started_at,
             dgii_notification_date=self.started_at - timedelta(seconds=1),
             dgii_notification_reference="OFV-NOT-1",
@@ -122,7 +122,7 @@ class ECFTechnicalContingencyTests(unittest.TestCase):
     def test_linked_replacement_must_keep_its_physical_receipt_association(self):
         receipt = SimpleNamespace(
             receipt_type="B01",
-            receipt_number="B010000001",
+            receipt_number="B0100000001",
             issue_date=self.started_at,
             dgii_notification_date=self.started_at + timedelta(days=1),
             dgii_notification_reference="OFV-NOT-1",
@@ -140,7 +140,7 @@ class ECFTechnicalContingencyTests(unittest.TestCase):
             sales_invoice="SINV-1",
             contingency_replacement=1,
             contingency_record="ECF-CONT-1",
-            contingency_receipt_number="B010000002",
+            contingency_receipt_number="B0100000002",
             dgii_status="En proceso",
             buyer_delivery_status="No requerida: reemplazo de contingencia",
         )

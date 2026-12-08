@@ -6,6 +6,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import validate_encf
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
+    is_contingency_replacement,
+    validate_physical_receipt_number,
+)
 
 
 ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
@@ -56,6 +60,11 @@ def build_ecf_xml(invoice, settings):
             f"El e-CF {ecf_type} debe generarse desde {SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]}, "
             f"no desde {source_doctype}."
         )
+    contingency_replacement = is_contingency_replacement(
+        _value(invoice, "contingency_replacement")
+    )
+    if contingency_replacement and source_doctype != "Sales Invoice":
+        raise ValueError("El reemplazo de contingencia requiere una factura de venta.")
 
     encf = validate_encf(_value(invoice, "encf"), ecf_type)
     currency = str(_value(invoice, "currency", "") or "").strip()
@@ -138,7 +147,23 @@ def build_ecf_xml(invoice, settings):
     reference = _value(invoice, "reference", {}) or {}
     modification_reason = ""
     modification_code = ""
-    if ecf_type in {"33", "34"}:
+    if contingency_replacement:
+        reference_encf = _required_text(_value(reference, "encf"), "NCF físico reemplazado")
+        reference_date = _required_text(_value(reference, "date"), "Fecha del NCF físico reemplazado")
+        modification_code = str(_value(reference, "modification_code", "") or "").strip()
+        if modification_code != "4":
+            raise ValueError("El e-CF de reemplazo por contingencia requiere el código de modificación 4.")
+        if len(reference_encf) not in {11, 13, 19}:
+            raise ValueError("El NCF físico reemplazado debe tener 11, 13 o 19 caracteres.")
+        validate_physical_receipt_number(reference_encf[:3], reference_encf, ecf_type)
+        if ecf_type == "34":
+            credit_note_indicator = _credit_note_indicator(
+                _value(invoice, "posting_date"), reference_date
+            )
+            supplied_indicator = _value(invoice, "credit_note_indicator")
+            if supplied_indicator not in (None, "") and str(supplied_indicator) != credit_note_indicator:
+                raise ValueError("El indicador de Nota de Crédito no coincide con la diferencia de fechas (30 días).")
+    elif ecf_type in {"33", "34"}:
         reference_encf = _required_text(_value(reference, "encf"), "e-NCF modificado")
         reference_date = _required_text(_value(reference, "date"), "Fecha del e-NCF modificado")
         modification_reason = _required_text(_value(reference, "reason"), "Razón de modificación")
@@ -164,7 +189,6 @@ def build_ecf_xml(invoice, settings):
                 reference_total,
                 _value(reference, "previous_credit_note_totals", []) or [],
             )
-
     export_data = _value(generation_invoice, "export", {}) or {}
     if ecf_type == "46" and not _value(export_data, "destination_country"):
         raise ValueError("El e-CF 46 requiere el país de destino de la exportación.")
@@ -345,7 +369,12 @@ def build_ecf_xml(invoice, settings):
             _append_other_currency_line(item, foreign_lines[index - 1])
         _append(item, "MontoItem", _format_money(line["amount"]))
 
-    if ecf_type in {"33", "34"}:
+    if contingency_replacement:
+        reference_element = etree.SubElement(root, "InformacionReferencia")
+        _append(reference_element, "NCFModificado", reference_encf)
+        _append(reference_element, "FechaNCFModificado", _dgii_date(reference_date))
+        _append(reference_element, "CodigoModificacion", "4")
+    elif ecf_type in {"33", "34"}:
         reference_element = etree.SubElement(root, "InformacionReferencia")
         _append(reference_element, "NCFModificado", str(_value(reference, "encf")).strip())
         _append(reference_element, "FechaNCFModificado", _dgii_date(_value(reference, "date")))
@@ -430,10 +459,11 @@ def build_rfce_xml(signed_ecf_xml):
     return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True)
 
 
-def is_rfce_required(ecf_type, currency, total):
-    """Whether DGII requires the summary service for a type-32 invoice."""
+def is_rfce_required(ecf_type, currency, total, contingency_replacement=False):
+    """Whether DGII requires the summary service for an eligible type-32 invoice."""
     return (
-        str(ecf_type) == "32"
+        not is_contingency_replacement(contingency_replacement)
+        and str(ecf_type) == "32"
         and str(currency or "").strip().upper() == "DOP"
         and _money(total, "Total del e-CF") < RFCE_THRESHOLD_DOP
     )

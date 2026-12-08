@@ -352,6 +352,70 @@ class ECFGenerationTests(unittest.TestCase):
             with self.subTest(ecf_type=ecf_type, currency=currency, total=total):
                 self.assertEqual(is_rfce_required(ecf_type, currency, total), expected)
 
+    def test_contingency_replacement_uses_full_ecf_and_references_physical_receipt(self):
+        p12, password = make_test_certificate()
+        receipt_types = {
+            "31": "B01",
+            "32": "B02",
+            "33": "B03",
+            "34": "B04",
+            "44": "B14",
+            "45": "B15",
+            "46": "B16",
+        }
+        for ecf_type, receipt_type in receipt_types.items():
+            with self.subTest(ecf_type=ecf_type):
+                invoice = invoice_data(ecf_type)
+                invoice["contingency_replacement"] = True
+                invoice["reference"] = {
+                    "encf": f"{receipt_type}00000001",
+                    "date": "2026-11-20",
+                    "modification_code": "4",
+                }
+                if ecf_type == "44":
+                    invoice["items"][0]["dgii_tax_indicator"] = "4"
+                    invoice["items"][0]["net_amount"] = "200.00"
+                    invoice["grand_total"] = "200.00"
+                    invoice["total_taxes_and_charges"] = "0.00"
+                    invoice["taxes"] = []
+                    invoice["outstanding_amount"] = "200.00"
+                elif ecf_type == "46":
+                    invoice["items"][0]["dgii_tax_indicator"] = "3"
+                    invoice["items"][0]["net_amount"] = "200.00"
+                    invoice["grand_total"] = "200.00"
+                    invoice["total_taxes_and_charges"] = "0.00"
+                    invoice["taxes"] = []
+                    invoice["outstanding_amount"] = "200.00"
+                    invoice["buyer"].update({"foreign_id": "EXT-123", "country": "Estados Unidos"})
+                    invoice["export"] = {
+                        "destination_country": "Estados Unidos",
+                        "shipment_date": "2026-11-25",
+                        "shipment_number": "EMB-2026-01",
+                        "container_number": "CONT-123",
+                        "port_of_loading": "Puerto Caucedo",
+                        "delivery_terms": "FOB",
+                        "fob_total": "200.00",
+                        "insurance": "1.00",
+                        "freight": "2.00",
+                        "other_charges": "3.00",
+                        "customs_regime": "Exportación definitiva",
+                        "port_of_exit": "Puerto Caucedo",
+                        "port_of_discharge": "Miami",
+                    }
+
+                xml = build_ecf_xml(invoice, settings_data())
+                root = etree.fromstring(xml)
+                self.assertEqual(
+                    root.findtext("./InformacionReferencia/NCFModificado"),
+                    f"{receipt_type}00000001",
+                )
+                self.assertEqual(root.findtext("./InformacionReferencia/FechaNCFModificado"), "20-11-2026")
+                self.assertEqual(root.findtext("./InformacionReferencia/CodigoModificacion"), "4")
+                signed = sign_xml(xml, p12, password)
+                validate_ecf_xml(signed, ecf_type, invoice["encf"])
+
+        self.assertFalse(is_rfce_required("32", "DOP", "236.00", contingency_replacement=True))
+
     def test_rfce_generation_rejects_amount_at_or_above_250000(self):
         invoice = invoice_data("32")
         invoice["grand_total"] = "250000.00"

@@ -50,9 +50,9 @@ def validate_sales_invoice_ecf(invoice, method=None):
                 _("Selecciona el tipo de e-CF para emitir el reemplazo del comprobante físico."),
                 frappe.ValidationError,
             )
-        if ecf_type in {"33", "34"} or invoice.get("amended_from"):
+        if invoice.get("amended_from"):
             frappe.throw(
-                _("Un reemplazo de contingencia no puede ser una nota de débito/crédito ni una factura rectificativa."),
+                _("Un reemplazo de contingencia no puede ser una factura rectificativa."),
                 frappe.ValidationError,
             )
         _validate_contingency_replacement(invoice)
@@ -62,7 +62,7 @@ def validate_sales_invoice_ecf(invoice, method=None):
             frappe.ValidationError,
         )
 
-    if ecf_type in {"33", "34"}:
+    elif ecf_type in {"33", "34"}:
         _validate_sales_invoice_note(invoice, ecf_type)
 
 
@@ -82,6 +82,7 @@ def _validate_contingency_replacement(invoice):
             exit_date=contingency.ofv_exit_date,
             receipts=contingency.receipts,
             receipt_number=invoice.get("dgii_contingency_receipt_number"),
+            ecf_type=invoice.get("dgii_ecf_type"),
             invoice_name=invoice.name,
             now=now_datetime(),
         )
@@ -366,7 +367,11 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
                 str(source.get("dgii_contingency_receipt_number") or "").strip() if is_replacement else None
             ),
         })
-    if source_doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
+    if (
+        source_doctype == "Sales Invoice"
+        and ecf_type in {"33", "34"}
+        and not is_contingency_replacement(source.get("dgii_contingency_replacement"))
+    ):
         document_values.update(_sales_invoice_note_reference(source))
         document_values.update(
             {
@@ -429,7 +434,11 @@ def _reassign_amended_ecf(
     ecf_document.grand_total = _source_total(source, source.doctype)
     if ecf_type == "34":
         ecf_document.grand_total = abs(ecf_document.grand_total)
-    if source.doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
+    if (
+        source.doctype == "Sales Invoice"
+        and ecf_type in {"33", "34"}
+        and not is_contingency_replacement(source.get("dgii_contingency_replacement"))
+    ):
         ecf_document.update(_sales_invoice_note_reference(source))
         ecf_document.modification_code = source.get("dgii_modification_code")
         ecf_document.modification_reason = source.get("dgii_modification_reason")

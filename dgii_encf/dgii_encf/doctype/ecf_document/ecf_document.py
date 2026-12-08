@@ -39,6 +39,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import validate_dgii_environment_snapshot
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
 from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     SOURCE_DOCTYPE_BY_ECF_TYPE,
     build_ecf_xml,
@@ -114,12 +115,13 @@ class ECFDocument(Document):
             self.modified_ecf_issue_date = modified.issue_date
             self.modified_ecf_total = _expected_ecf_total(modified)
 
-        if str(self.ecf_type) in {"33", "34"}:
+        contingency_replacement = is_contingency_replacement(self.contingency_replacement)
+        if str(self.ecf_type) in {"33", "34"} and not contingency_replacement:
             self.invoice_balance_after_notes = _invoice_balance_after_notes(self)
         else:
             self.invoice_balance_after_notes = None
 
-        if str(self.ecf_type) == "34":
+        if str(self.ecf_type) == "34" and not contingency_replacement:
             _validate_credit_note_total(self)
 
         if not self.signed_xml:
@@ -1227,7 +1229,9 @@ def _expected_buyer_rnc(document):
 
 
 def _validate_credit_note_xml(document, xml_content):
-    if str(document.ecf_type) != "34":
+    if str(document.ecf_type) != "34" or is_contingency_replacement(
+        getattr(document, "contingency_replacement", 0)
+    ):
         return
     reference_date = document.modified_ecf_issue_date
     if document.modified_ecf_document:
@@ -1388,6 +1392,11 @@ def _item_wise_tax_details_mapping(invoice):
 
 
 def _sales_invoice_mapping(invoice, document, settings):
+    from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
+        contingency_replacement_reference,
+        is_contingency_replacement,
+    )
+
     if document.ecf_type == "33" and not invoice.get("is_debit_note"):
         frappe.throw(_("Para generar un e-CF 33, la Sales Invoice debe estar marcada como nota de débito."))
     if document.ecf_type == "34" and not invoice.get("is_return"):
@@ -1436,7 +1445,25 @@ def _sales_invoice_mapping(invoice, document, settings):
         for row in (invoice.get("payments") or [])
     ]
     reference = {}
-    if document.modified_ecf_document:
+    contingency_replacement = is_contingency_replacement(
+        getattr(document, "contingency_replacement", 0)
+    )
+    if contingency_replacement:
+        if not document.contingency_record:
+            frappe.throw(
+                _("Selecciona el registro de contingencia técnica antes de generar la referencia del NCF físico."),
+                frappe.ValidationError,
+            )
+        contingency = frappe.get_doc("ECF Technical Contingency", document.contingency_record)
+        try:
+            reference = contingency_replacement_reference(
+                contingency.receipts,
+                document.contingency_receipt_number,
+                document.ecf_type,
+            )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
+    elif document.modified_ecf_document:
         modified = frappe.get_cached_doc("ECF Document", document.modified_ecf_document)
         if modified.company != document.company:
             frappe.throw(_("El comprobante modificado debe pertenecer a la misma empresa."))
@@ -1455,13 +1482,18 @@ def _sales_invoice_mapping(invoice, document, settings):
             "date": document.modified_ecf_issue_date,
             "total": document.modified_ecf_total,
         }
-    reference.update(
-        {
-            "modification_code": document.modification_code,
-            "reason": document.modification_reason,
-        }
-    )
-    if str(document.ecf_type) == "34" and reference.get("encf"):
+    if not contingency_replacement:
+        reference.update(
+            {
+                "modification_code": document.modification_code,
+                "reason": document.modification_reason,
+            }
+        )
+    if (
+        str(document.ecf_type) == "34"
+        and reference.get("encf")
+        and not contingency_replacement
+    ):
         reference["previous_credit_note_totals"] = _previous_credit_note_totals(
             document, reference["encf"]
         )
@@ -1514,6 +1546,7 @@ def _sales_invoice_mapping(invoice, document, settings):
         "payments": payment_rows,
         "items": items,
         "reference": reference,
+        "contingency_replacement": contingency_replacement,
         "export": export,
     }
 
@@ -1781,6 +1814,7 @@ def _is_rfce(document):
         document.ecf_type,
         document.currency,
         document.grand_total,
+        contingency_replacement=getattr(document, "contingency_replacement", 0),
     )
 
 
