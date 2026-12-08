@@ -29,6 +29,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.company_address import (
 from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission_policy import (
     validate_consultation_base_url,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import normalize_rnc
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
@@ -319,6 +320,172 @@ def test_dgii_connection(name):
         "message": _("Autenticación completada. El token se guardó cifrado en ECF Settings."),
         "expires": expires,
     }
+
+
+@frappe.whitelist()
+def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, security_code=None):
+    settings = frappe.get_doc("ECF Settings", settings_name)
+    settings.check_permission("write")
+    if settings.environment != "TesteCF":
+        frappe.throw(_("Este diagnóstico solo está disponible en TesteCF."), frappe.ValidationError)
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import DGIIAPIError
+    from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _certificate_material, _dgii_client
+
+    legal_check = {
+        "status": "pending",
+        "message": _(
+            "La identidad legal del representante y los roles delegados no se consultan por este servicio. "
+            "Verifícalos en OFV y en el Portal de Certificación DGII."
+        ),
+    }
+    try:
+        p12_content, password = _certificate_material(settings)
+        client = _dgii_client(settings, p12_content, password)
+        client.authenticate()
+    except DGIIAPIError as error:
+        _save_auth_response(settings, error.response_data)
+        query = _testcf_query_not_run(encf, rnc_comprador, security_code)
+        if query["status"] == "ready":
+            query = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
+        return _testcf_diagnostic_result(
+            "failed",
+            _authentication_error_message(error),
+            query,
+            legal_check,
+        )
+    except (ValueError, frappe.ValidationError, requests.exceptions.RequestException) as error:
+        _save_auth_response(settings, {"error": str(error)})
+        query = _testcf_query_not_run(encf, rnc_comprador, security_code)
+        if query["status"] == "ready":
+            query = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
+        return _testcf_diagnostic_result(
+            "failed",
+            _("No se pudo completar la autenticación: {0}").format(error),
+            query,
+            legal_check,
+        )
+
+    query = _testcf_query_not_run(encf, rnc_comprador, security_code)
+    if query["status"] == "ready":
+        issuer_rnc = normalize_rnc(frappe.db.get_value("Company", settings.company, "tax_id"))
+        buyer_rnc = normalize_rnc(rnc_comprador)
+        try:
+            response = client.query_ecf_status(issuer_rnc, encf, buyer_rnc, security_code)
+        except DGIIAPIError as error:
+            http_status = error.response_data.get("http_status")
+            if http_status in {401, 403}:
+                query = {
+                    "status": "denied",
+                    "message": _(
+                        "DGII rechazó la consulta (HTTP {0}). Confirma el token y la delegación para el RNC "
+                        "en OFV; este resultado por sí solo no identifica la causa legal."
+                    ).format(http_status),
+                }
+            else:
+                query = {
+                    "status": "error",
+                    "message": _("No se pudo confirmar la consulta de estado con DGII (HTTP {0}).").format(
+                        http_status or "?"
+                    ),
+                }
+        except requests.exceptions.RequestException:
+            query = {
+                "status": "error",
+                "message": _("No se pudo conectar con DGII para confirmar la consulta de estado."),
+            }
+        except ValueError as error:
+            query = {"status": "error", "message": str(error)}
+        else:
+            matches, dgii_status = _testcf_query_response_matches(
+                response, issuer_rnc, encf, rnc_comprador, security_code
+            )
+            if matches:
+                query = {
+                    "status": "confirmed",
+                    "message": _(
+                        "DGII devolvió el estado del e-CF consultado; esto confirma acceso efectivo a esta consulta "
+                        "para el emisor o receptor indicado, no una lista general de delegados."
+                    ),
+                    "dgii_status": dgii_status,
+                }
+            else:
+                query = {
+                    "status": "not_confirmed",
+                    "message": _(
+                        "DGII respondió, pero no confirmó un resultado para el e-CF exacto. Revisa los datos y "
+                        "usa un comprobante existente en TesteCF."
+                    ),
+                }
+
+    return _testcf_diagnostic_result(
+        "confirmed",
+        _("Autenticación técnica completada con el certificado."),
+        query,
+        legal_check,
+    )
+
+
+def _testcf_diagnostic_result(authentication_status, authentication_message, query, legal_check):
+    return {
+        "technical_access_confirmed": authentication_status == "confirmed" and query["status"] == "confirmed",
+        "authentication": {"status": authentication_status, "message": authentication_message},
+        "query": query,
+        "legal": legal_check,
+    }
+
+
+def _testcf_query_not_run(encf, buyer_rnc, security_code):
+    if not any(str(value or "").strip() for value in (encf, buyer_rnc, security_code)):
+        return {
+            "status": "not_requested",
+            "message": _("No se consultó un e-CF; proporciona sus datos para probar el acceso delegado."),
+        }
+    if not all(str(value or "").strip() for value in (encf, buyer_rnc, security_code)):
+        return {
+            "status": "incomplete",
+            "message": _("Para consultar un e-CF existente, completa e-NCF, RNC comprador y código de seguridad."),
+        }
+    return {"status": "ready", "message": ""}
+
+
+def _testcf_query_response_matches(response, issuer_rnc, encf, buyer_rnc, security_code):
+    if not isinstance(response, dict):
+        return False, ""
+    values = {str(key).casefold(): value for key, value in response.items()}
+    response_issuer = normalize_rnc(values.get("rncemisor"))
+    response_encf = str(values.get("ncfelectronico") or values.get("encfelectronico") or "").strip().upper()
+    response_buyer = normalize_rnc(values.get("rnccomprador"))
+    response_security_code = str(values.get("codigoseguridad") or "").strip()
+    response_code = str(values.get("codigo") or "").strip()
+    dgii_status = str(values.get("estado") or "").strip()
+    if (
+        response_issuer != normalize_rnc(issuer_rnc)
+        or response_encf != str(encf or "").strip().upper()
+        or response_buyer != normalize_rnc(buyer_rnc)
+        or response_security_code != str(security_code or "").strip()
+        or not response_code
+        or response_code == "0"
+        or not dgii_status
+    ):
+        return False, dgii_status
+
+    normalized_status = dgii_status.casefold()
+    for accented, plain in (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u")):
+        normalized_status = normalized_status.replace(accented, plain)
+    if any(
+        phrase in normalized_status
+        for phrase in ("no encontrado", "no fue encontrado", "no corresponde", "no es correcto", "no valido")
+    ):
+        return False, dgii_status
+    return True, dgii_status
+
+
+def _authentication_error_message(error):
+    http_status = getattr(error, "response_data", {}).get("http_status")
+    if http_status:
+        return _("DGII rechazó la autenticación (HTTP {0}).").format(http_status)
+    return _("No se pudo completar la autenticación: {0}").format(error)
 
 
 @frappe.whitelist()

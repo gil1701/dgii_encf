@@ -106,6 +106,10 @@ frappe.ui.form.on("ECF Settings", {
 		if (!frm.is_new() && cint(frm.doc.electronic_invoicing_enabled) && frm.doc.environment === "TesteCF") {
 			frm.add_custom_button(__("Simular e-CF 31 de proveedor"), () => open_test_ecf31_dialog(frm), __("Simulador"));
 		}
+
+		if (!frm.is_new() && frm.doc.environment === "TesteCF") {
+			frm.add_custom_button(__("Diagnosticar acceso TesteCF"), () => open_testcf_access_diagnostic(frm));
+		}
 	},
 });
 
@@ -187,6 +191,71 @@ function open_test_ecf31_dialog(frm) {
 				if (result.received_document) {
 					frappe.set_route("Form", "ECF Received Document", result.received_document);
 				}
+			});
+		},
+	});
+	dialog.show();
+}
+
+function open_testcf_access_diagnostic(frm) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Diagnóstico técnico TesteCF"),
+		fields: [
+			{
+				fieldname: "encf",
+				fieldtype: "Data",
+				label: __("e-NCF de prueba existente"),
+				description: __("Déjalo vacío para probar solo la autenticación. No se generará ni enviará ningún comprobante."),
+			},
+			{
+				fieldname: "rnc_comprador",
+				fieldtype: "Data",
+				label: __("RNC del comprador del e-CF"),
+			},
+			{
+				fieldname: "security_code",
+				fieldtype: "Data",
+				label: __("Código de seguridad del e-CF"),
+				description: __("Si completas un dato de consulta, completa los tres. El código solo se usa en esta solicitud y no se guarda."),
+			},
+		],
+		primary_action_label: __("Ejecutar diagnóstico"),
+		primary_action(values) {
+			dialog.hide();
+			frappe.call({
+				method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.diagnose_testcf_access",
+				args: {
+					settings_name: frm.doc.name,
+					encf: values.encf,
+					rnc_comprador: values.rnc_comprador,
+					security_code: values.security_code,
+				},
+				freeze: true,
+				freeze_message: __("Autenticando el certificado y consultando DGII TesteCF..."),
+			}).then((response) => {
+				const result = response.message || {};
+				const checks = [
+					[__("Certificado y token"), result.authentication],
+					[__("Consulta de estado del e-CF"), result.query],
+					[__("Representante y delegados"), result.legal],
+				];
+				const details = checks
+					.filter(([, check]) => check)
+					.map(([label, check]) => {
+						const state = check.dgii_status
+							? `<br>${__("Estado informado por DGII")}: ${frappe.utils.escape_html(check.dgii_status)}`
+							: "";
+						return `<p><strong>${frappe.utils.escape_html(label)}:</strong> ${frappe.utils.escape_html(check.message || "")}${state}</p>`;
+					})
+					.join("");
+				const hasError =
+					result.authentication?.status === "failed" || ["denied", "error"].includes(result.query?.status);
+				frappe.msgprint({
+					title: __("Diagnóstico técnico TesteCF"),
+					indicator: hasError ? "red" : "orange",
+					message: details,
+				});
+				frm.reload_doc();
 			});
 		},
 	});
