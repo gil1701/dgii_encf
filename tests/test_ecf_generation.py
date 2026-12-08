@@ -1,4 +1,5 @@
 import base64
+import copy
 import unittest
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -16,6 +17,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml, verify_xml_signature
 from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
+    DGII_CURRENCIES,
     build_ecf_xml,
     build_rfce_xml,
     is_rfce_required,
@@ -190,6 +192,17 @@ class ECFGenerationTests(unittest.TestCase):
                 if ecf_type == "34":
                     root = etree.fromstring(signed)
                     self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito"), "1")
+
+                foreign_invoice = copy.deepcopy(invoice)
+                foreign_invoice.update({"currency": "USD", "conversion_rate": "60.0000"})
+                if ecf_type == "34":
+                    foreign_invoice["reference"]["total"] = "14160.00"
+                foreign_xml = build_ecf_xml(foreign_invoice, settings_data())
+                foreign_signed = sign_xml(foreign_xml, p12, password)
+                foreign_result = validate_ecf_xml(foreign_signed, ecf_type, f"E{ecf_type}0000000001")
+                self.assertEqual(foreign_result["ecf_type"], ecf_type)
+                foreign_root = etree.fromstring(foreign_signed)
+                self.assertEqual(foreign_root.findtext("./Encabezado/OtraMoneda/TipoMoneda"), "USD")
 
     def test_type_41_exempt_line_zero_itbis_withholding_validates_dgii_schema(self):
         p12, password = make_test_certificate()
@@ -533,12 +546,59 @@ class ECFGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ISR retenido"):
             build_ecf_xml(invoice, settings_data())
 
-    def test_refuses_non_dop_invoice_without_currency_conversion(self):
+    def test_generates_foreign_currency_xml_with_dop_and_currency_amounts(self):
+        p12, password = make_test_certificate()
         invoice = invoice_data()
         invoice["currency"] = "USD"
+        invoice["conversion_rate"] = "60.0000"
 
-        with self.assertRaisesRegex(ValueError, "solo admite DOP"):
+        xml = build_ecf_xml(invoice, settings_data())
+        signed = sign_xml(xml, p12, password)
+        root = etree.fromstring(signed)
+        result = validate_ecf_xml(signed, "31", invoice["encf"])
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoGravadoTotal"), "12000.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "14160.00")
+        self.assertEqual(root.findtext("./Encabezado/OtraMoneda/TipoMoneda"), "USD")
+        self.assertEqual(root.findtext("./Encabezado/OtraMoneda/TipoCambio"), "60.0000")
+        self.assertEqual(root.findtext("./Encabezado/OtraMoneda/MontoTotalOtraMoneda"), "236.00")
+        item = root.find("./DetallesItems/Item")
+        self.assertEqual(item.findtext("PrecioUnitarioItem"), "6000.0000")
+        self.assertEqual(item.findtext("MontoItem"), "12000.00")
+        self.assertEqual(item.findtext("./OtraMonedaDetalle/PrecioOtraMoneda"), "100.0000")
+        self.assertEqual(item.findtext("./OtraMonedaDetalle/MontoItemOtraMoneda"), "200.00")
+        self.assertEqual(result["ecf_type"], "31")
+
+    def test_rejects_unlisted_currency_and_missing_or_invalid_exchange_rate(self):
+        invoice = invoice_data()
+        invoice.update({"currency": "XYZ", "conversion_rate": "60"})
+        with self.assertRaisesRegex(ValueError, "no está admitida por DGII"):
             build_ecf_xml(invoice, settings_data())
+
+        for conversion_rate in (None, "0", "0.00001", "1000"):
+            with self.subTest(conversion_rate=conversion_rate):
+                invoice = invoice_data()
+                invoice.update({"currency": "USD", "conversion_rate": conversion_rate})
+                with self.assertRaisesRegex(ValueError, "TipoCambio"):
+                    build_ecf_xml(invoice, settings_data())
+
+        invoice = invoice_data()
+        invoice["currency"] = "USD"
+        invoice["conversion_rate"] = "60"
+        invoice["company"]["default_currency"] = "USD"
+        with self.assertRaisesRegex(ValueError, "moneda base.*DOP"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_supports_every_currency_code_listed_by_the_local_dgii_xsd(self):
+        p12, password = make_test_certificate()
+        for currency in sorted(DGII_CURRENCIES):
+            with self.subTest(currency=currency):
+                invoice = invoice_data()
+                invoice["currency"] = currency
+                invoice["conversion_rate"] = "60"
+                signed_xml = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+                result = validate_ecf_xml(signed_xml, "31", invoice["encf"])
+                self.assertEqual(result["ecf_type"], "31")
 
     def test_type_32_above_rfce_threshold_requires_buyer_identity(self):
         invoice = invoice_data("32")

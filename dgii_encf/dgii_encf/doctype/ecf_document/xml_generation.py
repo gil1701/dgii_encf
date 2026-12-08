@@ -1,3 +1,4 @@
+import copy
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -22,6 +23,9 @@ SOURCE_DOCTYPE_BY_ECF_TYPE = {
 }
 TAX_RATES = {"1": Decimal("18"), "2": Decimal("16"), "3": Decimal("0"), "4": Decimal("0")}
 RFCE_THRESHOLD_DOP = Decimal("250000.00")
+DGII_CURRENCIES = frozenset(
+    {"BRL", "CAD", "CHF", "CHY", "XDR", "DKK", "EUR", "GBP", "JPY", "NOK", "SCP", "SEK", "USD", "VEF", "HTG", "MXN", "COP"}
+)
 RFCE_TOTAL_FIELDS = (
     "MontoGravadoTotal",
     "MontoGravadoI1",
@@ -55,11 +59,22 @@ def build_ecf_xml(invoice, settings):
 
     encf = validate_encf(_value(invoice, "encf"), ecf_type)
     currency = str(_value(invoice, "currency", "") or "").strip()
-    if currency != "DOP":
-        raise ValueError("La generación local actual solo admite DOP; no convierte moneda extranjera a DOP.")
     company = _value(invoice, "company", {}) or {}
     buyer = _value(invoice, "buyer", {}) or {}
-    lines = _value(invoice, "items", []) or []
+    generation_invoice = invoice
+    foreign_lines = None
+    foreign_totals = None
+    exchange_rate = None
+    if currency != "DOP":
+        if currency not in DGII_CURRENCIES:
+            raise ValueError(f"La moneda {currency or '(vacía)'} no está admitida por DGII para e-CF.")
+        if str(_value(company, "default_currency", "DOP") or "DOP").upper() != "DOP":
+            raise ValueError("La conversión de e-CF a DOP requiere que la moneda base de la empresa sea DOP.")
+        exchange_rate = _exchange_rate(_value(invoice, "conversion_rate"))
+        source_lines = _value(invoice, "items", []) or []
+        foreign_lines, foreign_totals = _build_lines_and_totals(source_lines, invoice, ecf_type)
+        generation_invoice = _convert_invoice_to_dop(invoice, exchange_rate)
+    lines = _value(generation_invoice, "items", []) or []
     if not lines:
         raise ValueError("La factura debe tener al menos una línea para generar el e-CF.")
 
@@ -99,10 +114,18 @@ def build_ecf_xml(invoice, settings):
     if expiry_required and not sequence_expiry:
         raise ValueError(f"El e-CF {ecf_type} requiere la fecha de vencimiento de la secuencia autorizada.")
 
-    line_data, totals = _build_lines_and_totals(lines, invoice, ecf_type)
-    grand_total = _money(_value(invoice, "grand_total"), "Total de la factura")
+    line_data, totals = _build_lines_and_totals(lines, generation_invoice, ecf_type)
+    grand_total = _money(_value(generation_invoice, "grand_total"), "Total de la factura")
     if ecf_type == "34":
         grand_total = abs(grand_total)
+        if foreign_totals:
+            foreign_totals["calculated_total"] = abs(foreign_totals["calculated_total"])
+    if foreign_totals:
+        foreign_grand_total = _money(_value(invoice, "grand_total"), "Total de la factura en moneda extranjera")
+        if ecf_type == "34":
+            foreign_grand_total = abs(foreign_grand_total)
+        if abs(foreign_grand_total - foreign_totals["calculated_total"]) > Decimal("0.02"):
+            raise ValueError("El total en moneda extranjera no coincide con los montos DGII calculados.")
     if ecf_type == "32" and grand_total >= Decimal("250000") and (
         not (buyer_rnc or buyer_foreign_id) or not buyer_name
     ):
@@ -142,7 +165,7 @@ def build_ecf_xml(invoice, settings):
                 _value(reference, "previous_credit_note_totals", []) or [],
             )
 
-    export_data = _value(invoice, "export", {}) or {}
+    export_data = _value(generation_invoice, "export", {}) or {}
     if ecf_type == "46" and not _value(export_data, "destination_country"):
         raise ValueError("El e-CF 46 requiere el país de destino de la exportación.")
 
@@ -162,7 +185,9 @@ def build_ecf_xml(invoice, settings):
     if income_type and ecf_type not in {"41", "43", "47"}:
         _append(id_doc, "TipoIngresos", income_type)
 
-    outstanding = _money(_value(invoice, "outstanding_amount", grand_total), "Balance pendiente")
+    outstanding = _money(
+        _value(generation_invoice, "outstanding_amount", grand_total), "Balance pendiente"
+    )
     payment_type = "2" if outstanding > Decimal("0.01") else "1"
     if ecf_type != "46" or payment_type:
         _append(id_doc, "TipoPago", payment_type)
@@ -171,7 +196,7 @@ def build_ecf_xml(invoice, settings):
         _append(id_doc, "FechaLimitePago", _dgii_date(due_date))
     payment_forms = []
     if ecf_type not in {"34", "43", "47"}:
-        payment_forms = _payment_forms(invoice, settings, grand_total, payment_type)
+        payment_forms = _payment_forms(generation_invoice, settings, grand_total, payment_type)
     if payment_forms:
         table = etree.SubElement(id_doc, "TablaFormasPago")
         for payment_form, amount in payment_forms:
@@ -281,6 +306,9 @@ def build_ecf_xml(invoice, settings):
         if ecf_type == "47" or totals["isr_withheld"]:
             _append(totals_element, "TotalISRRetencion", _format_money(totals["isr_withheld"]))
 
+    if foreign_totals:
+        _append_other_currency_totals(header, currency, exchange_rate, foreign_totals)
+
     details = etree.SubElement(root, "DetallesItems")
     for index, line in enumerate(line_data, start=1):
         item = etree.SubElement(details, "Item")
@@ -313,6 +341,8 @@ def build_ecf_xml(invoice, settings):
             for code in line["additional_tax_codes"]:
                 additional_tax = etree.SubElement(tax_table, "ImpuestoAdicional")
                 _append(additional_tax, "TipoImpuesto", code)
+        if foreign_lines:
+            _append_other_currency_line(item, foreign_lines[index - 1])
         _append(item, "MontoItem", _format_money(line["amount"]))
 
     if ecf_type in {"33", "34"}:
@@ -407,6 +437,124 @@ def is_rfce_required(ecf_type, currency, total):
         and str(currency or "").strip().upper() == "DOP"
         and _money(total, "Total del e-CF") < RFCE_THRESHOLD_DOP
     )
+
+
+def _exchange_rate(value):
+    rate = _decimal(value, "TipoCambio")
+    if rate <= 0 or rate > Decimal("999.9999"):
+        raise ValueError("TipoCambio debe ser mayor que cero y tener como máximo tres enteros y cuatro decimales.")
+    normalized_rate = rate.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    if normalized_rate <= 0:
+        raise ValueError("TipoCambio debe ser mayor que cero luego de redondearse a cuatro decimales.")
+    return normalized_rate
+
+
+def _convert_invoice_to_dop(invoice, exchange_rate):
+    converted = copy.deepcopy(invoice)
+    _convert_amount_fields(
+        converted,
+        {
+            "grand_total": "base_grand_total",
+            "total_taxes_and_charges": "base_total_taxes_and_charges",
+            "outstanding_amount": "base_outstanding_amount",
+        },
+        exchange_rate,
+    )
+    for line in _value(converted, "items", []) or []:
+        _convert_amount_fields(
+            line,
+            {
+                "rate": ("base_rate", 4),
+                "amount": "base_amount",
+                "net_amount": "base_net_amount",
+                "discount_amount": "base_discount_amount",
+                "distributed_discount_amount": "base_distributed_discount_amount",
+                "dgii_reference_unit_price": (None, 4),
+                "itbis_withheld": "base_itbis_withheld",
+                "isr_withheld": "base_isr_withheld",
+            },
+            exchange_rate,
+        )
+    for tax in _value(converted, "taxes", []) or []:
+        _convert_amount_fields(
+            tax,
+            {
+                "tax_amount": "base_tax_amount",
+                "tax_amount_after_discount_amount": "base_tax_amount_after_discount_amount",
+            },
+            exchange_rate,
+        )
+    for tax in _value(converted, "item_wise_tax_details", []) or []:
+        _convert_amount_fields(tax, {"amount": "base_amount"}, exchange_rate)
+    for payment in _value(converted, "payments", []) or []:
+        _convert_amount_fields(payment, {"amount": "base_amount"}, exchange_rate)
+    export = _value(converted, "export", {}) or {}
+    _convert_amount_fields(
+        export,
+        {name: None for name in ("fob_total", "insurance", "freight", "other_charges")},
+        exchange_rate,
+    )
+    converted["currency"] = "DOP"
+    return converted
+
+
+def _convert_amount_fields(target, field_map, exchange_rate):
+    for fieldname, base_field in field_map.items():
+        precision = 2
+        if isinstance(base_field, tuple):
+            base_field, precision = base_field
+        value = _value(target, fieldname)
+        if value in (None, ""):
+            continue
+        base_value = _value(target, base_field) if base_field else None
+        amount = _decimal(base_value if base_value not in (None, "") else value, fieldname)
+        if base_value in (None, ""):
+            amount *= exchange_rate
+        quantum = Decimal("0.0001") if precision == 4 else Decimal("0.01")
+        target[fieldname] = amount.quantize(quantum, rounding=ROUND_HALF_UP)
+
+
+def _append_other_currency_totals(header, currency, exchange_rate, totals):
+    other = etree.SubElement(header, "OtraMoneda")
+    _append(other, "TipoMoneda", currency)
+    _append(other, "TipoCambio", f"{exchange_rate:.4f}")
+    fields = (
+        ("MontoGravadoTotalOtraMoneda", "taxable_total"),
+        ("MontoGravado1OtraMoneda", "taxable_1"),
+        ("MontoGravado2OtraMoneda", "taxable_2"),
+        ("MontoGravado3OtraMoneda", "taxable_3"),
+        ("MontoExentoOtraMoneda", "exempt_total"),
+        ("TotalITBISOtraMoneda", "total_itbis"),
+        ("TotalITBIS1OtraMoneda", "itbis_1"),
+        ("TotalITBIS2OtraMoneda", "itbis_2"),
+        ("TotalITBIS3OtraMoneda", "itbis_3"),
+        ("MontoImpuestoAdicionalOtraMoneda", "additional_tax_total"),
+    )
+    for fieldname, key in fields:
+        if totals[key]:
+            _append(other, fieldname, _format_money(totals[key]))
+    if totals["additional_taxes"]:
+        table = etree.SubElement(other, "ImpuestosAdicionalesOtraMoneda")
+        for tax in totals["additional_taxes"]:
+            entry = etree.SubElement(table, "ImpuestoAdicionalOtraMoneda")
+            _append(entry, "TipoImpuestoOtraMoneda", tax["code"])
+            _append(entry, "TasaImpuestoAdicionalOtraMoneda", _format_rate(tax["rate"]))
+            for key, fieldname in (
+                ("specific", "MontoImpuestoSelectivoConsumoEspecificoOtraMoneda"),
+                ("advalorem", "MontoImpuestoSelectivoConsumoAdvaloremOtraMoneda"),
+                ("other", "OtrosImpuestosAdicionalesOtraMoneda"),
+            ):
+                if tax[key]:
+                    _append(entry, fieldname, _format_money(tax[key]))
+    _append(other, "MontoTotalOtraMoneda", _format_money(totals["calculated_total"]))
+
+
+def _append_other_currency_line(item, line):
+    detail = etree.SubElement(item, "OtraMonedaDetalle")
+    _append(detail, "PrecioOtraMoneda", _format_unit_price(line["rate"]))
+    if line["discount"]:
+        _append(detail, "DescuentoOtraMoneda", _format_money(line["discount"]))
+    _append(detail, "MontoItemOtraMoneda", _format_money(line["amount"]))
 
 
 def _invoice_tax_data(invoice, ecf_type):
