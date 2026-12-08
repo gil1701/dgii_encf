@@ -13,7 +13,14 @@
   "last_number",
   "next_number",
   "expiry_date",
-  "disabled"
+  "disabled",
+  "anecf_status",
+  "anecf_cancelled_from",
+  "anecf_cancelled_through",
+  "anecf_last_attempt_at",
+  "anecf_signed_xml",
+  "anecf_payload_hash",
+  "anecf_response"
  ],
  "fields": [
   {
@@ -66,6 +73,52 @@
    "fieldname": "disabled",
    "fieldtype": "Check",
    "label": "Deshabilitada"
+  },
+  {
+   "default": "No solicitada",
+   "fieldname": "anecf_status",
+   "fieldtype": "Select",
+   "label": "Estado de anulación ANECF",
+   "options": "No solicitada\nPreparada\nError local\nError de autenticación\nAnulando\nAnulación confirmada\nRechazada\nResultado parcial\nResultado incierto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_cancelled_from",
+   "fieldtype": "Data",
+   "label": "Rango ANECF desde",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_cancelled_through",
+   "fieldtype": "Data",
+   "label": "Rango ANECF hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_last_attempt_at",
+   "fieldtype": "Datetime",
+   "label": "Último intento ANECF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_signed_xml",
+   "fieldtype": "Attach",
+   "hidden": 1,
+   "label": "ANECF firmado (privado)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_payload_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Huella del ANECF firmado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_response",
+   "fieldtype": "Long Text",
+   "label": "Respuesta del servicio ANECF",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,

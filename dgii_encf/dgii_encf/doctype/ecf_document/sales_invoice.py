@@ -4,6 +4,7 @@ from frappe import _
 from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import RETRYABLE_DELIVERY_STATUSES
 from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+    is_anecf_state_blocking,
     is_contingency_ri_allowed,
     is_manual_invoice_retry_allowed,
 )
@@ -23,6 +24,7 @@ def get_sales_invoice_ecf_state(name):
             "name",
             "dgii_status",
             "dgii_environment",
+            "anecf_status",
             "signed_xml",
             "track_id",
             "recipient_directory_status",
@@ -33,14 +35,18 @@ def get_sales_invoice_ecf_state(name):
     if not document:
         return None
 
-    accepted_printable = document.dgii_status in {"Aceptado", "Aceptado condicional"} and is_ri_alternative_allowed(
-        document.recipient_directory_status
+    is_cancelled = is_anecf_state_blocking(document.anecf_status)
+    accepted_printable = (
+        not is_cancelled
+        and document.dgii_status in {"Aceptado", "Aceptado condicional"}
+        and is_ri_alternative_allowed(document.recipient_directory_status)
     )
     contingency_printable = is_contingency_ri_allowed(
         document.dgii_status,
         document.signed_xml,
         document.dgii_environment,
-    )
+        document.anecf_status,
+    ) and not is_cancelled
     document.printable = bool(document.signed_xml and (accepted_printable or contingency_printable))
     document.pop("signed_xml", None)
     return document

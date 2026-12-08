@@ -195,6 +195,21 @@ class DGIIClient:
         _raise_for_status(response)
         return _response_data(response)
 
+    def submit_anecf(self, endpoint, xml_content, filename, token=None):
+        endpoint = str(endpoint or "").strip()
+        if not endpoint:
+            raise ValueError("Configura la URL oficial de anulación de e-NCF en ECF Settings.")
+        token = token or self._get_token()
+        response = requests.post(
+            endpoint,
+            files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+            timeout=self.timeout,
+            allow_redirects=False,
+        )
+        _raise_for_status(response)
+        return _response_data(response)
+
     def query_status(self, track_id):
         endpoint = self._required_url("status_url")
         if not track_id:

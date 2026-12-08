@@ -50,6 +50,19 @@ class ECFSettings(Document):
         validate_payment_accounts(self)
         validate_payment_withholding_accounts(self)
         previous = self.get_doc_before_save()
+        if previous and previous.certificate_file != self.certificate_file:
+            self.dgii_certificate_authorization_confirmed = 0
+        if (
+            self.environment == "eCF"
+            and self.certificate_file
+            and not self.dgii_certificate_authorization_confirmed
+        ):
+            frappe.throw(
+                _(
+                    "Confirma la verificación en DGII del certificado y del representante antes de habilitarlo en producción."
+                ),
+                frappe.ValidationError,
+            )
         if previous and previous.environment != self.environment:
             self.dgii_service_status = "No consultado"
             self.dgii_service_status_checked_at = None

@@ -34,6 +34,7 @@ app_include_js = "/assets/dgii_encf/js/ecf_type_labels.js"
 
 doctype_js = {
     "ECF Document": "public/js/ecf_document.js",
+    "ECF Sequence": "public/js/ecf_sequence.js",
     "ECF Received Document": "public/js/ecf_received_document.js",
     "ECF Settings": "public/js/ecf_settings.js",
     "Sales Invoice": "public/js/sales_invoice.js",

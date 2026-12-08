@@ -257,6 +257,7 @@ def extract_ecf_print_data(xml_content):
     issuer = _child(header, "Emisor")
     buyer = _child(header, "Comprador")
     totals_element = _child(header, "Totales")
+    other_currency_element = _child(header, "OtraMoneda")
     ecf_type = _text(id_doc, "TipoeCF")
     if ecf_type not in ECF_TYPE_LABELS:
         raise ValueError("El tipo de e-CF del XML no tiene una representación impresa configurada.")
@@ -269,6 +270,7 @@ def extract_ecf_print_data(xml_content):
     items = []
     details = _child(root, "DetallesItems")
     for item in _children(details, "Item"):
+        other_currency_detail = _child(item, "OtraMonedaDetalle")
         amount = _decimal(_text(item, "MontoItem"))
         indicator = _text(item, "IndicadorFacturacion")
         rate = ITBIS_RATES.get(indicator, Decimal("0"))
@@ -317,6 +319,9 @@ def extract_ecf_print_data(xml_content):
                 "tax_amount": _format_decimal(tax_amount),
                 "value": _format_decimal(value),
                 "amount": _format_decimal(amount),
+                "foreign_unit_price": _text(other_currency_detail, "PrecioOtraMoneda"),
+                "foreign_discount": _text(other_currency_detail, "DescuentoOtraMoneda"),
+                "foreign_amount": _text(other_currency_detail, "MontoItemOtraMoneda"),
                 "itbis_withheld": _text(retention, "MontoITBISRetenido"),
                 "isr_withheld": _text(retention, "MontoISRRetenido"),
                 "additional_rows": item_additional,
@@ -419,6 +424,12 @@ def extract_ecf_print_data(xml_content):
         "reference_rows": reference_rows,
         "additional_rows": additional_rows,
         "payment_rows": payment_rows,
+        "currency": "DOP",
+        "other_currency": {
+            "code": _text(other_currency_element, "TipoMoneda"),
+            "exchange_rate": _text(other_currency_element, "TipoCambio"),
+            "total": _text(other_currency_element, "MontoTotalOtraMoneda"),
+        } if other_currency_element is not None else None,
     }
 
 
@@ -448,6 +459,12 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             detail += (
                 f'<div class="muted">{_text_value(pair.get("label"))}: '
                 f'{_text_value(pair.get("value"))}</div>'
+            )
+        other_currency = data.get("other_currency") or {}
+        if other_currency.get("code") and item.get("foreign_amount"):
+            detail += (
+                f'<div class="muted">{_text_value(other_currency["code"])}: '
+                f'{_money_with_currency(item.get("foreign_amount"), other_currency["code"])}</div>'
             )
         withholding = []
         if item.get("itbis_withheld"):
@@ -509,6 +526,16 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             '<div class="contingency-notice">e-CF emitido en modalidad de Contingencia, el cual podrá ser '
             "consultado para su validez fiscal, a partir de las setenta y dos (72) horas.</div>"
         )
+    other_currency = data.get("other_currency") or {}
+    other_currency_notice = ""
+    if other_currency.get("code"):
+        other_currency_total = _money_with_currency(other_currency.get("total"), other_currency["code"])
+        other_currency_notice = (
+            '<div class="currency-notice">Los importes principales están expresados en DOP. '
+            f'Moneda de la operación: {_text_value(other_currency["code"])}; '
+            f'tipo de cambio: {_text_value(other_currency.get("exchange_rate"))}; '
+            f'total en otra moneda: {other_currency_total}.</div>'
+        )
     return f"""<style>
 @page {{ size: A4; margin: 20mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
@@ -550,6 +577,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .qr-caption {{ font-size: 8pt; margin-top: 2px; }}
 .test-notice {{ border: 1px solid #a33; color: #8a1f11; font-weight: bold; text-align: center; padding: 5px; margin: 8px 0; }}
 .contingency-notice {{ border: 1px solid #a66a00; color: #704700; font-weight: bold; text-align: center; padding: 7px; margin: 8px 0; }}
+.currency-notice {{ border: 1px solid #555; text-align: center; padding: 7px; margin: 8px 0; }}
 </style>
 <main class="dgii-ri">
   <table class="ri-items">
@@ -565,6 +593,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
         </div>
         {test_notice}
         {contingency_notice}
+        {other_currency_notice}
         {buyer_html}
         <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
           <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
@@ -601,15 +630,22 @@ def ecf_print_html(name):
 
     from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
     from dgii_encf.dgii_encf.doctype.ecf_document.signing import verify_xml_signature
-    from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_contingency_ri_allowed
+    from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+        is_anecf_state_blocking,
+        is_contingency_ri_allowed,
+    )
+    from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _expected_ecf_total
 
     document = frappe.get_doc("ECF Document", name)
     document.check_permission("read")
+    if is_anecf_state_blocking(document.anecf_status):
+        frappe.throw(_("La solicitud ANECF está pendiente o requiere verificación manual; no se puede imprimir el e-NCF."))
     is_accepted = document.dgii_status in {"Aceptado", "Aceptado condicional"}
     is_contingency = is_contingency_ri_allowed(
         document.dgii_status,
         bool(document.signed_xml),
         document.dgii_environment,
+        document.anecf_status,
     )
     if not document.signed_xml or not (is_accepted or is_contingency):
         frappe.throw(
@@ -645,7 +681,7 @@ def ecf_print_html(name):
             expected_rnc_emisor=frappe.db.get_value("Company", document.company, "tax_id"),
             expected_rnc_comprador=_expected_buyer_rnc(document),
             expected_issue_date=getdate(document.issue_date).strftime("%d-%m-%Y"),
-            expected_total=document.grand_total,
+            expected_total=_expected_ecf_total(document),
         )
         verify_xml_signature(signed_content)
         data = extract_ecf_print_data(signed_content)
@@ -664,7 +700,7 @@ def ecf_print_html(name):
             currency=document.currency or "DOP",
         )
         qr_svg = _make_qr_svg_data_uri(qr_url)
-        data["currency"] = document.currency or "DOP"
+        data["currency"] = "DOP"
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 

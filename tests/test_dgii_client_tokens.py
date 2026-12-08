@@ -85,6 +85,36 @@ class DGIITokenTests(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs["params"], {"RNC": "101010101"})
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
 
+    def test_submits_signed_anecf_as_authenticated_xml_multipart(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", timeout=7, token="cached-token", token_expires_at=expiry)
+        response = Mock(status_code=200)
+        response.json.return_value = {"codigo": "1", "mensajes": ["Las secuencias fueron anuladas correctamente."]}
+
+        with patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
+            return_value=response,
+        ) as post:
+            result = client.submit_anecf(
+                "https://ecf.dgii.gov.do/testecf/anulacionrangos/api/Operaciones/AnularRango",
+                b"signed-anecf",
+                "101010101E310000000001-ANECF.xml",
+                token="cached-token",
+            )
+
+        self.assertEqual(result["codigo"], "1")
+        self.assertEqual(
+            post.call_args.args[0],
+            "https://ecf.dgii.gov.do/testecf/anulacionrangos/api/Operaciones/AnularRango",
+        )
+        self.assertEqual(
+            post.call_args.kwargs["files"],
+            {"xml": ("101010101E310000000001-ANECF.xml", b"signed-anecf", "text/xml")},
+        )
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
+        self.assertEqual(post.call_args.kwargs["timeout"], 7)
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+
     def test_directory_404_is_an_error_even_when_message_says_not_found(self):
         client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=datetime.now(timezone.utc) + timedelta(minutes=5))
         response = Response()

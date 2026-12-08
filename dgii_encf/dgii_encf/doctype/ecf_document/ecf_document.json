@@ -50,6 +50,11 @@
   "generated_xml",
   "signed_xml",
   "submission_xml",
+  "anecf_status",
+  "anecf_signed_xml",
+  "anecf_last_attempt_at",
+  "anecf_payload_hash",
+  "anecf_response",
   "security_code",
   "xml_validation_status",
   "section_break_dgii",
@@ -197,7 +202,8 @@
   {
    "fieldname": "modified_ecf_total",
    "fieldtype": "Currency",
-   "label": "Total del e-CF modificado",
+   "label": "Total del e-CF modificado (DOP)",
+   "description": "Ingresa el MontoTotal del XML e-CF original, expresado en DOP. Si enlazas un ECF Document, se obtiene del XML y no se usa este campo.",
    "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
   },
   {
@@ -348,6 +354,40 @@
    "fieldname": "submission_xml",
    "fieldtype": "Attach",
    "label": "XML enviado a DGII (e-CF/RFCE)",
+   "read_only": 1
+  },
+  {
+   "default": "No solicitada",
+   "fieldname": "anecf_status",
+   "fieldtype": "Select",
+   "label": "Estado de anulación ANECF",
+   "options": "No solicitada\nPreparada\nError local\nError de autenticación\nAnulando\nAnulación confirmada\nRechazada\nResultado parcial\nResultado incierto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_signed_xml",
+   "fieldtype": "Attach",
+   "hidden": 1,
+   "label": "ANECF firmado (privado)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_last_attempt_at",
+   "fieldtype": "Datetime",
+   "label": "Último intento ANECF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_payload_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Huella del ANECF firmado",
+   "read_only": 1
+  },
+  {
+   "fieldname": "anecf_response",
+   "fieldtype": "Long Text",
+   "label": "Respuesta del servicio ANECF",
    "read_only": 1
   },
   {

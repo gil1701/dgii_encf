@@ -1,8 +1,9 @@
+import hashlib
 import json
 import re
 import time
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 import frappe
 from frappe import _
@@ -17,6 +18,11 @@ from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
     SubmissionUncertainError,
     sanitize_dgii_response,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.anecf import (
+    anecf_response_outcome,
+    build_anecf_xml,
+    validate_anecf_xml,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status import query_reception_availability
 from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
 from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_rfce_xml
@@ -28,6 +34,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.signing import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     calculate_invoice_balance_after_notes,
+    generate_encf,
     validate_encf,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
@@ -105,7 +112,7 @@ class ECFDocument(Document):
                 frappe.throw(_("El e-CF modificado debe pertenecer a la misma empresa y ser otro comprobante."))
             self.modified_ecf_encf = modified.encf
             self.modified_ecf_issue_date = modified.issue_date
-            self.modified_ecf_total = abs(Decimal(str(modified.grand_total or 0)))
+            self.modified_ecf_total = _expected_ecf_total(modified)
 
         if str(self.ecf_type) in {"33", "34"}:
             self.invoice_balance_after_notes = _invoice_balance_after_notes(self)
@@ -137,7 +144,7 @@ class ECFDocument(Document):
                 expected_rnc_emisor=frappe.db.get_value("Company", self.company, "tax_id"),
                 expected_rnc_comprador=_expected_buyer_rnc(self),
                 expected_issue_date=getdate(self.issue_date).strftime("%d-%m-%Y"),
-                expected_total=self.grand_total,
+                expected_total=_expected_ecf_total(self),
             )
             expected_certificate = _configured_certificate(self.company, required=False)
             verify_xml_signature(xml_content, expected_certificate)
@@ -159,6 +166,7 @@ def generate_ecf_xml(name):
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
+    _assert_ecf_not_anecf_blocked(document)
     if document.generated_xml:
         return {"file_url": document.generated_xml, "message": "El XML ya está generado."}
     if document.signed_xml or document.dgii_status != "No enviado":
@@ -192,6 +200,7 @@ def sign_ecf_xml(name):
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
+    _assert_ecf_not_anecf_blocked(document)
     frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (name,))
     document.reload()
     if not is_submission_allowed(document.dgii_status):
@@ -201,6 +210,7 @@ def sign_ecf_xml(name):
     if document.signed_xml:
         frappe.throw(_("Este e-CF ya fue firmado. No se volverá a firmar."))
     settings = _get_settings(document.company)
+    _assert_production_certificate_authorization(settings)
     p12_content, password = _certificate_material(settings)
     xml_content = update_signature_datetime(_private_file_content(document.generated_xml))
     rfce_content = None
@@ -215,7 +225,7 @@ def sign_ecf_xml(name):
             expected_rnc_emisor=frappe.db.get_value("Company", document.company, "tax_id"),
             expected_rnc_comprador=_expected_buyer_rnc(document),
             expected_issue_date=getdate(document.issue_date).strftime("%d-%m-%Y"),
-            expected_total=document.grand_total,
+            expected_total=_expected_ecf_total(document),
         )
         if _is_rfce(document):
             rfce_content = _build_signed_rfce_content(
@@ -261,6 +271,7 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
+    _assert_ecf_not_anecf_blocked(document)
     if not document.signed_xml:
         frappe.throw(_("Firma el e-CF antes de enviarlo."))
     if document.dgii_status == "Fallo de red" and not recovery_retry:
@@ -277,6 +288,7 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
         frappe.throw(_("El documento fuente debe estar enviado para transmitir su e-CF."))
 
     settings = _get_settings(document.company)
+    _assert_production_certificate_authorization(settings)
     try:
         validate_dgii_environment_snapshot(document.dgii_environment, settings.environment)
     except ValueError as error:
@@ -284,8 +296,6 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
     is_rfce = _is_rfce(document)
     if is_rfce and not settings.receive_rfce_url:
         frappe.throw(_("Configura en ECF Settings la URL oficial del servicio de recepción RFCE para este ambiente."))
-    if document.ecf_type == "32" and document.currency != "DOP":
-        frappe.throw(_("No se envía e-CF 32 en moneda extranjera sin una conversión fiscal aprobada a DOP."))
     submission_url = settings.receive_rfce_url if is_rfce else settings.receive_ecf_url
     if not submission_url:
         frappe.throw(_("Configura la URL de recepción DGII correspondiente en ECF Settings."))
@@ -306,7 +316,7 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
             expected_rnc_emisor=frappe.db.get_value("Company", document.company, "tax_id"),
             expected_rnc_comprador=_expected_buyer_rnc(document),
             expected_issue_date=getdate(document.issue_date).strftime("%d-%m-%Y"),
-            expected_total=document.grand_total,
+            expected_total=_expected_ecf_total(document),
         )
         verify_xml_signature(signed_ecf_content, certificate)
         _validate_credit_note_xml(document, signed_ecf_content)
@@ -421,11 +431,197 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
 
 
 @frappe.whitelist()
+def cancel_unsent_ecf(name):
+    document = _get_document(name)
+    document.check_permission("write")
+    settings = _get_settings(document.company)
+    _assert_production_certificate_authorization(settings)
+    if not settings.cancel_ecf_url:
+        frappe.throw(_("Configura el servicio oficial ANECF para este ambiente."), frappe.ValidationError)
+    environment = document.dgii_environment or settings.environment
+    try:
+        validate_dgii_environment_snapshot(environment, settings.environment)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (document.name,))
+    current = frappe.db.get_value(
+        "ECF Document",
+        document.name,
+        ["dgii_status", "track_id", "anecf_status", "buyer_delivery_status"],
+        as_dict=True,
+    )
+    if current.dgii_status not in {"No enviado", "Fallo de red"} or current.track_id:
+        frappe.db.rollback()
+        frappe.throw(_("Solo se puede anular un e-CF que no haya sido recibido por DGII."), frappe.ValidationError)
+    if current.dgii_status == "Fallo de red" and not document.signed_xml:
+        frappe.db.rollback()
+        frappe.throw(_("El fallo de red no tiene un XML firmado para asociar a la secuencia."), frappe.ValidationError)
+    if current.buyer_delivery_status not in {None, "", "No evaluado"}:
+        frappe.db.rollback()
+        frappe.throw(_("El documento tiene un estado de entrega al comprador; no se puede anular con ANECF."))
+    if current.anecf_status not in {None, "", "No solicitada", "Error local", "Error de autenticación", "Rechazada"}:
+        frappe.db.rollback()
+        frappe.throw(
+            _("La solicitud ANECF ya está en curso o tiene un resultado que requiere verificación manual."),
+            frappe.ValidationError,
+        )
+    frappe.db.set_value(
+        "ECF Document", document.name, {"anecf_status": "Anulando", "anecf_last_attempt_at": now_datetime()},
+        update_modified=False,
+    )
+    frappe.db.commit()
+
+    result = _submit_anecf_request(
+        document,
+        settings,
+        _issuer_rnc(document.company),
+        document.ecf_type,
+        document.encf,
+        document.encf,
+    )
+    if result["status"] == "Anulación confirmada":
+        frappe.db.set_value("ECF Document", document.name, "next_submission_retry_at", None, update_modified=False)
+    return result
+
+
+@frappe.whitelist()
+def cancel_unused_ecf_sequence(name):
+    sequence = frappe.get_doc("ECF Sequence", name)
+    sequence.check_permission("write")
+    settings = _get_settings(sequence.company)
+    _assert_production_certificate_authorization(settings)
+    if not settings.cancel_ecf_url:
+        frappe.throw(_("Configura el servicio oficial ANECF para este ambiente."), frappe.ValidationError)
+
+    frappe.db.sql("SELECT name FROM `tabECF Sequence` WHERE name = %s FOR UPDATE", (sequence.name,))
+    current = frappe.db.get_value(
+        "ECF Sequence",
+        sequence.name,
+        ["company", "ecf_type", "next_number", "last_number", "disabled", "anecf_status"],
+        as_dict=True,
+    )
+    if current.anecf_status not in {None, "", "No solicitada", "Error local", "Error de autenticación", "Rechazada"}:
+        frappe.db.rollback()
+        frappe.throw(_("La solicitud ANECF está en curso o requiere verificación manual."), frappe.ValidationError)
+    if not current.next_number or int(current.next_number) > int(current.last_number):
+        frappe.db.rollback()
+        frappe.throw(_("La secuencia no tiene un rango de e-NCF sin reservar para anular."), frappe.ValidationError)
+
+    start_number = current.next_number
+    end_number = current.last_number
+    start_encf = generate_encf(current.ecf_type, start_number)
+    end_encf = generate_encf(current.ecf_type, end_number)
+    frappe.db.set_value(
+        "ECF Sequence",
+        sequence.name,
+        {
+            "disabled": 1,
+            "anecf_status": "Anulando",
+            "anecf_cancelled_from": start_encf,
+            "anecf_cancelled_through": end_encf,
+            "anecf_last_attempt_at": now_datetime(),
+        },
+        update_modified=False,
+    )
+    frappe.db.commit()
+
+    result = _submit_anecf_request(
+        sequence,
+        settings,
+        _issuer_rnc(sequence.company),
+        sequence.ecf_type,
+        start_encf,
+        end_encf,
+    )
+    if result["status"] == "Anulación confirmada":
+        frappe.db.set_value("ECF Sequence", sequence.name, "next_number", None, update_modified=False)
+    return result
+
+
+def _submit_anecf_request(record, settings, issuer_rnc, ecf_type, start_encf, end_encf):
+    request_started = False
+    try:
+        p12_content, password = _certificate_material(settings)
+        certificate = load_pkcs12_certificate(p12_content, password)
+        client = _dgii_client(settings, p12_content, password)
+        if record.anecf_signed_xml:
+            anecf_content = _private_file_content(record.anecf_signed_xml)
+            _validate_anecf_request(anecf_content, issuer_rnc, ecf_type, start_encf, end_encf)
+            verify_xml_signature(anecf_content)
+            payload_hash = hashlib.sha256(anecf_content).hexdigest()
+            if record.anecf_payload_hash and record.anecf_payload_hash != payload_hash:
+                raise ValueError("El ANECF firmado cambió; no se puede volver a enviar otro payload para esta secuencia.")
+            if not record.anecf_payload_hash:
+                record.db_set("anecf_payload_hash", payload_hash, update_modified=False)
+        else:
+            unsigned_anecf = build_anecf_xml(
+                issuer_rnc,
+                ecf_type,
+                start_encf,
+                now_datetime(),
+                end_encf=end_encf,
+            )
+            anecf_content = sign_xml(unsigned_anecf, p12_content, password)
+            _validate_anecf_request(anecf_content, issuer_rnc, ecf_type, start_encf, end_encf)
+            verify_xml_signature(anecf_content, certificate)
+            payload_hash = hashlib.sha256(anecf_content).hexdigest()
+            issuer_digits = re.sub(r"\D", "", str(issuer_rnc))
+            filename = f"{issuer_digits}{start_encf}-{end_encf}-ANECF.xml"
+            file_url = _save_private_xml(record, "anecf_signed_xml", filename, anecf_content)
+            record.db_set("anecf_signed_xml", file_url, update_modified=False)
+            record.db_set("anecf_payload_hash", payload_hash, update_modified=False)
+            frappe.db.commit()
+        try:
+            token = client.ensure_authenticated()
+        except (DGIIAPIError, requests.exceptions.RequestException, ValueError) as error:
+            _record_anecf_state(record, "Error de autenticación", {"error": str(error)})
+            return {"status": "Error de autenticación", "message": str(error)}
+
+        record.db_set("anecf_status", "Anulando", update_modified=False)
+        record.db_set("anecf_last_attempt_at", now_datetime(), update_modified=False)
+        frappe.db.commit()
+        issuer_digits = re.sub(r"\D", "", str(issuer_rnc))
+        filename = f"{issuer_digits}{start_encf}-{end_encf}-ANECF.xml"
+        request_started = True
+        response = client.submit_anecf(settings.cancel_ecf_url, anecf_content, filename, token=token)
+        status = anecf_response_outcome(response)
+    except DGIIAPIError as error:
+        response = error.response_data or {"error": str(error)}
+        status = anecf_response_outcome(response)
+    except (requests.exceptions.RequestException, SubmissionUncertainError, ValueError) as error:
+        response = {"error": str(error)}
+        status = "Resultado incierto" if request_started else "Error local"
+
+    _record_anecf_state(record, status, response)
+    if status == "Anulación confirmada":
+        record.db_set("anecf_last_attempt_at", now_datetime(), update_modified=False)
+    return {"status": status, "response": sanitize_dgii_response(response)}
+
+
+def _validate_anecf_request(xml_content, issuer_rnc, ecf_type, start_encf, end_encf):
+    root = validate_anecf_xml(xml_content)
+    header = root.find("Encabezado")
+    cancellation = root.find("./DetalleAnulacion/Anulacion")
+    if (
+        header.findtext("RncEmisor") != re.sub(r"\D", "", str(issuer_rnc or ""))
+        or cancellation.findtext("TipoeCF") != str(ecf_type)
+        or cancellation.findtext("./TablaRangoSecuenciasAnuladaseNCF/Secuencias/SecuenciaeNCFDesde")
+        != start_encf
+        or cancellation.findtext("./TablaRangoSecuenciasAnuladaseNCF/Secuencias/SecuenciaeNCFHasta")
+        != end_encf
+    ):
+        raise ValueError("El ANECF firmado no corresponde con la empresa, tipo o rango solicitado.")
+    return root
+
+
+@frappe.whitelist()
 def validate_sign_and_send_ecf(name):
     """Generate if needed, validate/sign, persist, then submit once to configured DGII endpoint."""
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
+    _assert_ecf_not_anecf_blocked(document)
     if document.dgii_status == "Fallo de red":
         frappe.throw(
             _("El reintento por fallo de red se procesa mediante la cola de recuperación DGII."),
@@ -455,6 +651,8 @@ def process_sales_invoice_ecf_submission(name):
             return {"status": "Pausado", "message": "La facturación electrónica está pausada para esta empresa."}
         if not document.sales_invoice:
             frappe.throw(_("El proceso automático solo admite e-CF de facturas de venta."))
+        if document.anecf_status not in {None, "", "No solicitada"}:
+            return {"status": document.anecf_status, "message": "El proceso automático se detuvo por el estado ANECF."}
         if not is_submission_allowed(document.dgii_status):
             return {"status": document.dgii_status, "message": "El comprobante no está habilitado para envío."}
         result = validate_sign_and_send_ecf(name)
@@ -533,7 +731,7 @@ def process_pending_ecf_submission_retries(name=None):
                 "next_submission_retry_at": ["<=", now],
                 **({"name": name} if name else {}),
             },
-            fields=["name", "company"],
+            fields=["name", "company", "anecf_status"],
             order_by="creation asc, name asc",
             limit_page_length=100,
         )
@@ -542,6 +740,8 @@ def process_pending_ecf_submission_retries(name=None):
 
         deferred_environments = set()
         for candidate in candidates:
+            if candidate.anecf_status not in {None, "", "No solicitada"}:
+                continue
             if not is_electronic_invoicing_enabled(candidate.company):
                 continue
 
@@ -873,7 +1073,11 @@ def _claim_ecf_submission(document):
             frappe.ValidationError,
         )
     frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (document.name,))
-    current_status = frappe.db.get_value("ECF Document", document.name, "dgii_status")
+    current = frappe.db.get_value("ECF Document", document.name, ["dgii_status", "anecf_status"], as_dict=True)
+    current_status = current.dgii_status
+    if current.anecf_status not in {None, "", "No solicitada", "Error local", "Error de autenticación"}:
+        frappe.db.rollback()
+        frappe.throw(_("Hay una solicitud ANECF pendiente o incierta; no se puede enviar este e-CF."))
     if not is_submission_allowed(current_status):
         frappe.db.rollback()
         frappe.throw(_("Este comprobante ya se intentó enviar y no puede volver a transmitirse."))
@@ -996,6 +1200,26 @@ def _source_reference(document):
     return selected[0]
 
 
+def _expected_ecf_total(document):
+    currency = str(document.get("currency") or "DOP").upper()
+    if currency == "DOP":
+        return document.grand_total
+
+    source_doctype, source_name = _source_reference(document)
+    source = frappe.get_cached_doc(source_doctype, source_name)
+    company_currency = frappe.db.get_value("Company", document.company, "default_currency") or "DOP"
+    if company_currency != "DOP":
+        raise ValueError("El total del e-CF solo se convierte a DOP cuando la moneda base de la empresa es DOP.")
+    total = source.get("base_grand_total")
+    if total in (None, ""):
+        conversion_rate = source.get("conversion_rate")
+        if conversion_rate in (None, ""):
+            raise ValueError("No se pudo determinar el total base en DOP para validar el e-CF.")
+        total = Decimal(str(source.grand_total)) * Decimal(str(conversion_rate))
+    total = Decimal(str(total)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return abs(total) if str(document.ecf_type) == "34" else total
+
+
 def _expected_buyer_rnc(document):
     if str(document.ecf_type) in {"46", "47"} or document.buyer_foreign_id:
         return None
@@ -1024,13 +1248,13 @@ def _validate_credit_note_total(document):
         )
         modified = frappe.get_cached_doc("ECF Document", document.modified_ecf_document)
         reference_encf = modified.encf
-        reference_total = modified.grand_total
+        reference_total = _expected_ecf_total(modified)
     if not reference_encf or reference_total in (None, ""):
         return
 
     previous_totals = _previous_credit_note_totals(document, reference_encf)
     try:
-        validate_credit_note_total(document.grand_total, reference_total, previous_totals)
+        validate_credit_note_total(_expected_ecf_total(document), reference_total, previous_totals)
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
@@ -1046,7 +1270,7 @@ def _invoice_balance_after_notes(document):
     if reference_name:
         modified = frappe.get_cached_doc("ECF Document", reference_name)
         reference_encf = modified.encf
-        reference_total = modified.grand_total
+        reference_total = _expected_ecf_total(modified)
     elif reference_encf and reference_total in (None, ""):
         modified = frappe.db.get_value(
             "ECF Document",
@@ -1056,16 +1280,26 @@ def _invoice_balance_after_notes(document):
         )
         if modified:
             reference_name = modified.name
-            reference_total = modified.grand_total
+            reference_total = _expected_ecf_total(frappe.get_cached_doc("ECF Document", modified.name))
 
     if reference_total in (None, ""):
         return None
 
     related_notes = _related_note_documents(document, reference_encf, {"33", "34"}, reference_name)
     if document.get("dgii_status") not in {"Rechazado", "Error de transmisión"}:
-        related_notes.append({"ecf_type": document.ecf_type, "grand_total": document.grand_total or 0})
+        related_notes.append({"ecf_type": document.ecf_type, "grand_total": _expected_ecf_total(document) or 0})
     try:
-        return calculate_invoice_balance_after_notes(reference_total, related_notes)
+        balance = calculate_invoice_balance_after_notes(reference_total, related_notes)
+        if str(document.get("currency") or "DOP").upper() != "DOP":
+            source_doctype, source_name = _source_reference(document)
+            source = frappe.get_cached_doc(source_doctype, source_name)
+            conversion_rate = Decimal(str(source.get("conversion_rate") or 0))
+            if conversion_rate <= 0:
+                return None
+            balance = (Decimal(str(balance)) / conversion_rate).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        return balance
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
@@ -1091,13 +1325,15 @@ def _related_note_documents(document, reference_encf, ecf_types, reference_name=
         "ECF Document",
         filters=filters,
         or_filters=or_filters,
-        fields=["name", "ecf_type", "grand_total", "dgii_status"],
+        fields=["name", "ecf_type", "grand_total", "currency", "sales_invoice", "purchase_invoice", "minor_expense", "dgii_status"],
     )
-    return [
-        note
-        for note in previous_notes
-        if note.dgii_status not in {"Rechazado", "Error de transmisión"}
-    ]
+    eligible_notes = []
+    for note in previous_notes:
+        if note.dgii_status in {"Rechazado", "Error de transmisión"}:
+            continue
+        note.grand_total = _expected_ecf_total(frappe.get_cached_doc("ECF Document", note.name))
+        eligible_notes.append(note)
+    return eligible_notes
 
 
 def _invoice_mapping(invoice, document, settings, source_doctype="Sales Invoice"):
@@ -1130,6 +1366,8 @@ def _tax_rows_mapping(invoice):
             "dgii_additional_tax_code": row.get("dgii_additional_tax_code"),
             "tax_amount": row.get("tax_amount"),
             "tax_amount_after_discount_amount": row.get("tax_amount_after_discount_amount"),
+            "base_tax_amount": row.get("base_tax_amount"),
+            "base_tax_amount_after_discount_amount": row.get("base_tax_amount_after_discount_amount"),
             "included_in_print_rate": row.get("included_in_print_rate"),
             "is_tax_withholding_account": row.get("is_tax_withholding_account"),
         }
@@ -1143,6 +1381,7 @@ def _item_wise_tax_details_mapping(invoice):
             "item_row": row.get("item_row"),
             "tax_row": row.get("tax_row"),
             "amount": row.get("amount"),
+            "base_amount": row.get("base_amount"),
         }
         for row in (invoice.get("item_wise_tax_details") or [])
     ]
@@ -1168,10 +1407,15 @@ def _sales_invoice_mapping(invoice, document, settings):
                 "description": row.description,
                 "qty": row.qty,
                 "rate": row.rate,
+                "base_rate": row.get("base_rate"),
                 "amount": row.amount,
+                "base_amount": row.get("base_amount"),
                 "net_amount": row.net_amount,
+                "base_net_amount": row.get("base_net_amount"),
                 "discount_amount": row.discount_amount,
+                "base_discount_amount": row.get("base_discount_amount"),
                 "distributed_discount_amount": row.distributed_discount_amount,
+                "base_distributed_discount_amount": row.get("base_distributed_discount_amount"),
                 "source_row_name": row.name,
                 "dgii_reference_quantity": row.get("dgii_reference_quantity"),
                 "dgii_reference_unit": row.get("dgii_reference_unit"),
@@ -1184,7 +1428,11 @@ def _sales_invoice_mapping(invoice, document, settings):
             }
         )
     payment_rows = [
-        {"amount": row.amount, "dgii_payment_form": row.get("dgii_payment_form")}
+        {
+            "amount": row.amount,
+            "base_amount": row.get("base_amount"),
+            "dgii_payment_form": row.get("dgii_payment_form"),
+        }
         for row in (invoice.get("payments") or [])
     ]
     reference = {}
@@ -1199,7 +1447,7 @@ def _sales_invoice_mapping(invoice, document, settings):
         reference = {
             "encf": modified.encf,
             "date": modified.issue_date,
-            "total": abs(Decimal(str(modified.grand_total or 0))),
+            "total": _expected_ecf_total(modified),
         }
     elif document.modified_ecf_encf or document.modified_ecf_issue_date:
         reference = {
@@ -1244,6 +1492,7 @@ def _sales_invoice_mapping(invoice, document, settings):
             "tax_id": company.tax_id,
             "company_name": company.company_name or company.name,
             "address": issuer_address,
+            "default_currency": company.default_currency or "DOP",
         },
         "buyer": {
             "tax_id": invoice.get("tax_id") or customer.get("tax_id"),
@@ -1253,11 +1502,15 @@ def _sales_invoice_mapping(invoice, document, settings):
             "country": document.buyer_country or buyer_country,
         },
         "currency": invoice.currency,
+        "conversion_rate": invoice.conversion_rate,
         "grand_total": abs(invoice.grand_total) if is_credit_note else invoice.grand_total,
+        "base_grand_total": abs(invoice.base_grand_total) if is_credit_note else invoice.base_grand_total,
         "total_taxes_and_charges": abs(invoice.total_taxes_and_charges) if is_credit_note else invoice.total_taxes_and_charges,
+        "base_total_taxes_and_charges": abs(invoice.base_total_taxes_and_charges) if is_credit_note else invoice.base_total_taxes_and_charges,
         "taxes": _tax_rows_mapping(invoice),
         "item_wise_tax_details": _item_wise_tax_details_mapping(invoice),
         "outstanding_amount": abs(invoice.outstanding_amount) if is_credit_note else invoice.outstanding_amount,
+        "base_outstanding_amount": abs(invoice.base_outstanding_amount) if is_credit_note else invoice.base_outstanding_amount,
         "payments": payment_rows,
         "items": items,
         "reference": reference,
@@ -1280,10 +1533,15 @@ def _purchase_invoice_mapping(invoice, document, settings):
                 "description": row.description,
                 "qty": row.qty,
                 "rate": row.rate,
+                "base_rate": row.get("base_rate"),
                 "amount": row.amount,
+                "base_amount": row.get("base_amount"),
                 "net_amount": row.net_amount,
+                "base_net_amount": row.get("base_net_amount"),
                 "discount_amount": row.discount_amount,
+                "base_discount_amount": row.get("base_discount_amount"),
                 "distributed_discount_amount": row.distributed_discount_amount,
+                "base_distributed_discount_amount": row.get("base_distributed_discount_amount"),
                 "source_row_name": row.name,
                 "dgii_reference_quantity": row.get("dgii_reference_quantity"),
                 "dgii_reference_unit": row.get("dgii_reference_unit"),
@@ -1309,6 +1567,7 @@ def _purchase_invoice_mapping(invoice, document, settings):
             "tax_id": company.tax_id,
             "company_name": company.company_name or company.name,
             "address": issuer_address,
+            "default_currency": company.default_currency or "DOP",
         },
         "buyer": {
             "tax_id": supplier.get("tax_id"),
@@ -1318,11 +1577,15 @@ def _purchase_invoice_mapping(invoice, document, settings):
             "country": document.buyer_country or _address_country(address_name),
         },
         "currency": invoice.currency,
+        "conversion_rate": invoice.conversion_rate,
         "grand_total": invoice.grand_total,
+        "base_grand_total": invoice.base_grand_total,
         "total_taxes_and_charges": invoice.total_taxes_and_charges,
+        "base_total_taxes_and_charges": invoice.base_total_taxes_and_charges,
         "taxes": _tax_rows_mapping(invoice),
         "item_wise_tax_details": _item_wise_tax_details_mapping(invoice),
         "outstanding_amount": invoice.outstanding_amount,
+        "base_outstanding_amount": invoice.base_outstanding_amount,
         "items": items,
     }
 
@@ -1339,8 +1602,11 @@ def _minor_expense_mapping(expense, document, settings):
                 "description": row.get("description"),
                 "qty": 1,
                 "rate": amount,
+                "base_rate": row.get("base_amount"),
                 "amount": amount,
+                "base_amount": row.get("base_amount"),
                 "net_amount": amount,
+                "base_net_amount": row.get("base_amount"),
                 "dgii_tax_indicator": "4",
                 "is_stock_item": False,
             }
@@ -1355,13 +1621,18 @@ def _minor_expense_mapping(expense, document, settings):
             "tax_id": company.tax_id,
             "company_name": company.company_name or company.name,
             "address": issuer_address,
+            "default_currency": company.default_currency or "DOP",
         },
         "buyer": {},
         "currency": expense.currency,
+        "conversion_rate": expense.get("conversion_rate"),
         "grand_total": expense.grand_total,
+        "base_grand_total": expense.get("base_grand_total"),
         "total_taxes_and_charges": 0,
+        "base_total_taxes_and_charges": 0,
         "taxes": [],
         "outstanding_amount": expense.grand_total,
+        "base_outstanding_amount": expense.get("base_outstanding_amount"),
         "items": items,
     }
 
@@ -1422,6 +1693,22 @@ def _certificate_material(settings):
     return p12_content, password
 
 
+def _assert_production_certificate_authorization(settings):
+    if settings.environment == "eCF" and not settings.dgii_certificate_authorization_confirmed:
+        frappe.throw(
+            _("Confirma la verificación en DGII del certificado y del representante antes de firmar o transmitir."),
+            frappe.ValidationError,
+        )
+
+
+def _assert_ecf_not_anecf_blocked(document):
+    if document.anecf_status not in {None, "", "No solicitada", "Error local", "Error de autenticación"}:
+        frappe.throw(
+            _("Hay una solicitud ANECF pendiente o con resultado que requiere verificación manual; no se puede emitir este e-CF."),
+            frappe.ValidationError,
+        )
+
+
 def _configured_certificate(company, required=False):
     if not frappe.db.exists("ECF Settings", company):
         if required:
@@ -1456,6 +1743,7 @@ def _dgii_client(settings, p12_content, password):
             "validate_seed_url": settings.validate_seed_url,
             "receive_ecf_url": settings.receive_ecf_url,
             "receive_rfce_url": settings.receive_rfce_url,
+            "cancel_ecf_url": settings.cancel_ecf_url,
             "status_url": settings.status_url,
             "ecf_status_url": settings.ecf_status_url,
             "commercial_approval_url": settings.commercial_approval_url,
@@ -1473,6 +1761,19 @@ def _save_dgii_response(document, response):
     safe_response = sanitize_dgii_response(response)
     response_json = json.dumps(safe_response, ensure_ascii=False, sort_keys=True)
     document.db_set("dgii_response_message", response_json, update_modified=False)
+
+
+def _record_anecf_state(document, status, response):
+    safe_response = sanitize_dgii_response(response)
+    doctype = document.doctype or "ECF Document"
+    frappe.db.set_value(
+        doctype,
+        document.name,
+        {"anecf_status": status, "anecf_response": json.dumps(safe_response, ensure_ascii=False, sort_keys=True)},
+        update_modified=False,
+    )
+    document.anecf_status = status
+    document.anecf_response = json.dumps(safe_response, ensure_ascii=False, sort_keys=True)
 
 
 def _is_rfce(document):

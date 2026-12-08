@@ -260,6 +260,28 @@ class ECFPrintingTests(unittest.TestCase):
 
         self.assertNotIn("documento de prueba, sin validez fiscal", html)
 
+    def test_representation_reads_and_labels_both_dop_and_foreign_currency_values(self):
+        xml = SAMPLE_ECF.replace(
+            b"</Totales>",
+            b"</Totales><OtraMoneda><TipoMoneda>USD</TipoMoneda><TipoCambio>60.0000</TipoCambio>"
+            b"<MontoTotalOtraMoneda>1.97</MontoTotalOtraMoneda></OtraMoneda>",
+        ).replace(
+            b"<MontoItem>100.00</MontoItem>",
+            b"<OtraMonedaDetalle><PrecioOtraMoneda>0.8333</PrecioOtraMoneda>"
+            b"<MontoItemOtraMoneda>1.67</MontoItemOtraMoneda></OtraMonedaDetalle>"
+            b"<MontoItem>100.00</MontoItem>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        self.assertEqual(data["currency"], "DOP")
+        self.assertEqual(data["other_currency"], {"code": "USD", "exchange_rate": "60.0000", "total": "1.97"})
+        self.assertEqual(data["items"][0]["foreign_unit_price"], "0.8333")
+        self.assertEqual(data["items"][0]["foreign_amount"], "1.67")
+
+        html = render_ecf_print_html(data, "qr")
+        self.assertIn("Los importes principales están expresados en DOP", html)
+        self.assertIn("USD 1.67", html)
+
     def test_contingency_representation_includes_exact_dgii_notice_only_for_production_network_failure(self):
         data = extract_ecf_print_data(SAMPLE_ECF)
         notice = (

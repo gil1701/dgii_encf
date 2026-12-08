@@ -6,7 +6,15 @@ frappe.ui.form.on("ECF Document", {
 		}
 		const is_accepted = ["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_status);
 		const is_contingency = frm.doc.dgii_status === "Fallo de red" && frm.doc.dgii_environment === "eCF";
-		if (frm.doc.signed_xml && (is_accepted || is_contingency)) {
+		const is_cancelled = [
+			"Preparada",
+			"Anulando",
+			"Anulación confirmada",
+			"Rechazada",
+			"Resultado parcial",
+			"Resultado incierto",
+		].includes(frm.doc.anecf_status);
+		if (!is_cancelled && frm.doc.signed_xml && (is_accepted || is_contingency)) {
 			frm.add_custom_button(
 				__("Representación impresa"),
 				() => {
@@ -40,6 +48,29 @@ frappe.ui.form.on("ECF Document", {
 });
 
 function add_ecf_transmission_actions(frm) {
+	if (
+		[
+			"Preparada",
+			"Anulando",
+			"Anulación confirmada",
+			"Rechazada",
+			"Resultado parcial",
+			"Resultado incierto",
+		].includes(frm.doc.anecf_status)
+	) {
+		return;
+	}
+	if (
+		["No enviado", "Fallo de red"].includes(frm.doc.dgii_status) &&
+		["No solicitada", "Error local", "Error de autenticación", "Rechazada"].includes(frm.doc.anecf_status || "No solicitada")
+	) {
+		frm.add_custom_button(__("Anular e-NCF no enviado"), () => {
+			frappe.confirm(
+				__("La anulación ante DGII es irreversible: este e-NCF no podrá volver a utilizarse. Confirma únicamente si el comprobante nunca se envió a DGII ni al comprador."),
+				() => run_action(frm, "cancel_unsent_ecf")
+			);
+		});
+	}
 	if (!frm.doc.generated_xml) {
 		frm.add_custom_button(__("Generar XML"), () => run_action(frm, "generate_ecf_xml"));
 	}

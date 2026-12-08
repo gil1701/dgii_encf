@@ -1267,6 +1267,65 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("process_pending_ecf_submission_retries", invoice_controller)
         self.assertIn('frm.doc.dgii_status === "Fallo de red" && frm.doc.dgii_environment === "eCF"', form_script)
         self.assertIn('if (frm.doc.signed_xml && frm.doc.dgii_status === "No enviado")', form_script)
+        self.assertIn('"buyer_delivery_status"', ecf_document)
+        self.assertIn('current.buyer_delivery_status not in {None, "", "No evaluado"}', ecf_document)
+        self.assertIn("Hay una solicitud ANECF pendiente o incierta", ecf_document)
+
+    def test_production_signing_requires_explicit_dgii_certificate_confirmation(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        settings_schema = json.loads(
+            (module_package / "doctype" / "ecf_settings" / "ecf_settings.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        settings_controller = (module_package / "doctype" / "ecf_settings" / "ecf_settings.py").read_text(
+            encoding="utf-8"
+        )
+        ecf_document = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
+            encoding="utf-8"
+        )
+        settings_fields = {field["fieldname"]: field for field in settings_schema["fields"]}
+
+        confirmation = settings_fields["dgii_certificate_authorization_confirmed"]
+        self.assertEqual(confirmation["fieldtype"], "Check")
+        self.assertEqual(confirmation["depends_on"], "eval:doc.environment == 'eCF'")
+        self.assertIn("no puede consultar el registro de representantes", confirmation["description"])
+        self.assertIn('self.environment == "eCF"', settings_controller)
+        self.assertIn("previous.certificate_file != self.certificate_file", settings_controller)
+        self.assertIn("_assert_production_certificate_authorization(settings)", ecf_document)
+
+    def test_unused_sequence_anecf_is_registered_and_blocks_reserved_range(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+        sequence_schema = json.loads(
+            (module_package / "doctype" / "ecf_sequence" / "ecf_sequence.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        sequence_controller = (module_package / "doctype" / "ecf_sequence" / "ecf_sequence.py").read_text(
+            encoding="utf-8"
+        )
+        sequence_generation = (module_package / "doctype" / "ecf_sequence" / "generation.py").read_text(
+            encoding="utf-8"
+        )
+        ecf_document = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
+            encoding="utf-8"
+        )
+        form_script = (app_package / "public" / "js" / "ecf_sequence.js").read_text(encoding="utf-8")
+        fields = {field["fieldname"]: field for field in sequence_schema["fields"]}
+
+        self.assertIn('"ECF Sequence": "public/js/ecf_sequence.js"', hooks)
+        self.assertTrue(fields["anecf_status"]["read_only"])
+        self.assertTrue(fields["anecf_signed_xml"]["hidden"])
+        self.assertIn('SELECT name FROM `tabECF Sequence` WHERE name = %s FOR UPDATE', ecf_document)
+        self.assertIn('"disabled": 1', ecf_document)
+        self.assertIn('"anecf_status": "Anulando"', ecf_document)
+        self.assertIn('"next_number", "last_number", "disabled", "anecf_status"', ecf_document)
+        self.assertIn("cancel_unused_ecf_sequence", form_script)
+        self.assertIn("disabled = 0", sequence_generation)
+        self.assertIn("No se puede cambiar una secuencia con una solicitud ANECF", sequence_controller)
 
     def test_minor_expense_posts_and_cancels_linked_journal_entry(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

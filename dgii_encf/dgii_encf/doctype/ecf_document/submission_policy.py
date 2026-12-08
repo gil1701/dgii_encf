@@ -10,6 +10,9 @@ BULK_ECF_ACTIONS = frozenset({"sign_and_send", "send_signed", "sign_only"})
 SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
 STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
+ANECF_UNCERTAIN_STATUSES = frozenset(
+    {"Preparada", "Anulando", "Anulación confirmada", "Rechazada", "Resultado parcial", "Resultado incierto"}
+)
 
 
 def is_submission_allowed(status):
@@ -42,8 +45,17 @@ def submission_retry_backoff_minutes(attempt):
     ]
 
 
-def is_contingency_ri_allowed(status, has_signed_xml, environment):
-    return status == "Fallo de red" and bool(has_signed_xml) and environment == "eCF"
+def is_anecf_state_blocking(status):
+    return status in ANECF_UNCERTAIN_STATUSES
+
+
+def is_contingency_ri_allowed(status, has_signed_xml, environment, anecf_status=None):
+    return (
+        status == "Fallo de red"
+        and bool(has_signed_xml)
+        and environment == "eCF"
+        and not is_anecf_state_blocking(anecf_status)
+    )
 
 
 def recovery_deadline_status(deadline, current_time):

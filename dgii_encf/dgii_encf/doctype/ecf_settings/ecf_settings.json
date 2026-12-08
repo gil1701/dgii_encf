@@ -27,6 +27,7 @@
   "validate_seed_url",
   "receive_ecf_url",
   "receive_rfce_url",
+  "cancel_ecf_url",
   "status_url",
   "ecf_status_url",
   "commercial_approval_url",
@@ -49,7 +50,8 @@
   "trusted_sender_certificates",
   "section_break_certificate",
   "certificate_file",
-  "certificate_password"
+  "certificate_password",
+  "dgii_certificate_authorization_confirmed"
  ],
  "fields": [
   {
@@ -186,6 +188,12 @@
    "fieldtype": "Data",
    "label": "Recepción RFCE (POST)",
    "description": "Servicio oficial separado para RFCE. Se configura automáticamente al elegir TesteCF, CerteCF o eCF; usa /recepcionfc/api/recepcion/ecf, no la URL de recepción de e-CF completos."
+  },
+  {
+   "fieldname": "cancel_ecf_url",
+   "fieldtype": "Data",
+   "label": "Anulación de e-NCF (ANECF, POST)",
+   "description": "Servicio oficial para anular secuencias no utilizadas o e-CF firmados que no hayan sido enviados a DGII ni al receptor. Se carga por ambiente."
   },
   {
    "fieldname": "status_url",
@@ -326,6 +334,14 @@
    "fieldtype": "Password",
    "label": "Contraseña del certificado",
    "description": "Ingresa exactamente la contraseña usada al exportar el archivo PKCS#12, respetando mayúsculas y espacios."
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.environment == 'eCF'",
+   "description": "Confirma solo después de comprobar en DGII que el certificado de persona física fue emitido por una entidad autorizada y corresponde al representante vinculado al RNC. Esta confirmación es operativa; la app no puede consultar el registro de representantes ni validar la autorización de la entidad certificadora.",
+   "fieldname": "dgii_certificate_authorization_confirmed",
+   "fieldtype": "Check",
+   "label": "Verifiqué el certificado y representante con DGII"
   }
  ],
  "index_web_pages_for_search": 0,

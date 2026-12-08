@@ -49,10 +49,27 @@ class ECFSequence(Document):
             previous = frappe.db.get_value(
                 "ECF Sequence",
                 self.name,
-                ["company", "ecf_type", "first_number", "last_number", "next_number"],
+                [
+                    "company",
+                    "ecf_type",
+                    "first_number",
+                    "last_number",
+                    "next_number",
+                    "anecf_status",
+                ],
                 as_dict=True,
             )
             if previous:
+                if previous.anecf_status not in {None, "", "No solicitada"}:
+                    self.disabled = 1
+                    if any(
+                        getattr(self, fieldname) != previous.get(fieldname)
+                        for fieldname in ("company", "ecf_type", "first_number", "last_number")
+                    ):
+                        frappe.throw(
+                            _("No se puede cambiar una secuencia con una solicitud ANECF pendiente o registrada."),
+                            frappe.ValidationError,
+                        )
                 if self.next_number != previous.next_number:
                     frappe.throw(
                         _("El siguiente número se controla automáticamente y no se puede modificar manualmente."),

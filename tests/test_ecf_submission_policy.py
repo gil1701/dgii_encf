@@ -6,6 +6,7 @@ from urllib3.exceptions import NewConnectionError
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_bulk_candidate,
     is_definite_connection_failure,
+    is_anecf_state_blocking,
     is_manual_invoice_retry_allowed,
     build_submission_idempotency_key,
     is_contingency_ri_allowed,
@@ -49,6 +50,17 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         self.assertFalse(is_contingency_ri_allowed("Fallo de red", True, "TesteCF"))
         self.assertFalse(is_contingency_ri_allowed("Envío incierto", True, "eCF"))
         self.assertFalse(is_contingency_ri_allowed("Rechazado", True, "eCF"))
+        for anecf_status in (
+            "Preparada",
+            "Anulando",
+            "Anulación confirmada",
+            "Rechazada",
+            "Resultado parcial",
+            "Resultado incierto",
+        ):
+            self.assertTrue(is_anecf_state_blocking(anecf_status))
+            self.assertFalse(is_contingency_ri_allowed("Fallo de red", True, "eCF", anecf_status))
+        self.assertFalse(is_anecf_state_blocking("Error de autenticación"))
 
     def test_recovery_deadline_reports_expired_without_blocking_queued_submission(self):
         from datetime import datetime, timedelta
