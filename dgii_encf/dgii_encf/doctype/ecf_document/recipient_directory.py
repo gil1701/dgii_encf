@@ -69,7 +69,7 @@ def normalize_rnc(value):
 
 
 def is_ri_alternative_allowed(directory_status):
-    return directory_status in {"No registrado", "Encontrado", "Sin RNC para consultar", "No evaluado", None, ""}
+    return directory_status in {"No registrado", "Encontrado", "Sin RNC para consultar"}
 
 
 def build_recipient_service_url(service_base_url, service_path):

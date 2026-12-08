@@ -67,12 +67,11 @@ class RecipientDirectoryTests(unittest.TestCase):
         self.assertEqual(entry["commercial_approval_url"], "")
         self.assertEqual(entry["authentication_url"], "")
 
-    def test_representation_printing_is_allowed_for_electronic_buyers(self):
-        for status in ("No registrado", "Sin RNC para consultar", "No evaluado", None, ""):
+    def test_representation_printing_is_allowed_after_directory_check(self):
+        for status in ("No registrado", "Sin RNC para consultar", "Encontrado"):
             with self.subTest(status=status):
                 self.assertTrue(is_ri_alternative_allowed(status))
-        self.assertTrue(is_ri_alternative_allowed("Encontrado"))
-        for status in ("No consultado", "Error de consulta"):
+        for status in ("No consultado", "Error de consulta", "No evaluado", None, ""):
             with self.subTest(status=status):
                 self.assertFalse(is_ri_alternative_allowed(status))
 
