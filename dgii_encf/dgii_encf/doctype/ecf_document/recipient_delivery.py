@@ -164,15 +164,22 @@ def process_accepted_ecf_delivery(document_name):
             frappe.log_error(title="Error de red entregando e-CF al comprador", message=f"Documento {document_name}: {error}")
         return {"status": status if document else "Error", "message": str(error)}
     except Exception as error:
+        error_message = str(error)
         if document:
             if not directory_lookup_succeeded:
                 document.db_set("recipient_directory_status", "Error de consulta", update_modified=False)
                 status = "Error de consulta"
+            elif recipient_request_started:
+                status = "Envío incierto"
+                error_message = (
+                    "La solicitud al comprador se inició, pero no se pudo validar su ARECF. "
+                    f"Verifica con el receptor antes de cualquier reenvío. Detalle: {error_message}"
+                )
             else:
                 status = "Error de respuesta"
-            _record_delivery_error(document, status, error)
-        frappe.log_error(title="Error entregando e-CF al comprador", message=f"Documento {document_name}: {error}")
-        return {"status": status if document else "Error", "message": str(error)}
+            _record_delivery_error(document, status, error_message)
+        frappe.log_error(title="Error entregando e-CF al comprador", message=f"Documento {document_name}: {error_message}")
+        return {"status": status if document else "Error", "message": error_message}
     finally:
         frappe.set_user(original_user)
 

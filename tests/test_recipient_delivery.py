@@ -96,6 +96,59 @@ class RecipientDeliveryQueueTests(unittest.TestCase):
         self.assertFalse(queued)
         self.frappe.enqueue.assert_not_called()
 
+    def test_invalid_arecf_after_recipient_post_is_classified_as_uncertain(self):
+        document = SimpleNamespace(
+            name="ECF-0001",
+            sales_invoice="SI-0001",
+            dgii_status="Aceptado",
+            contingency_replacement=0,
+            buyer_rnc="123456789",
+            company="COMPANY-1",
+            dgii_environment="TesteCF",
+            encf="E310000000001",
+            signed_xml="private-signed-xml",
+            buyer_delivery_status="Pendiente",
+            db_set=Mock(),
+        )
+        settings = SimpleNamespace(environment="TesteCF")
+        self.frappe.get_doc = Mock(side_effect=lambda doctype, name: document if doctype == "ECF Document" else settings)
+        self.frappe.db.sql = Mock(return_value=[SimpleNamespace(buyer_delivery_status="Pendiente")])
+        self.frappe.db.set_value = Mock()
+        self.frappe.db.commit = Mock()
+        self.frappe.db.rollback = Mock()
+        client = SimpleNamespace(
+            query_recipient_directory=Mock(return_value={"rnc": "123456789"}),
+        )
+
+        def deliver_with_invalid_arecf(*args, **kwargs):
+            kwargs["on_delivery_start"]()
+            raise ValueError("El ARECF no cumple el XSD.")
+
+        client.deliver_ecf_to_recipient = Mock(side_effect=deliver_with_invalid_arecf)
+        ecf_document = SimpleNamespace(
+            _certificate_material=Mock(return_value=(b"certificate", "password")),
+            _dgii_client=Mock(return_value=client),
+            _issuer_rnc=Mock(return_value="987654321"),
+            _private_file_content=Mock(return_value=b"signed XML"),
+            _save_private_xml=Mock(),
+        )
+        directory_entry = SimpleNamespace(
+            name="TesteCF-123456789",
+            rnc="123456789",
+            reception_url="https://recipient.example.do",
+            commercial_approval_url="",
+            authentication_url="",
+        )
+
+        with patch.dict(
+            "sys.modules",
+            {"dgii_encf.dgii_encf.doctype.ecf_document.ecf_document": ecf_document},
+        ), patch.object(recipient_delivery, "_save_directory_entry", return_value=directory_entry):
+            result = recipient_delivery.process_accepted_ecf_delivery("ECF-0001")
+
+        self.assertEqual(result["status"], "Envío incierto")
+        document.db_set.assert_any_call("buyer_delivery_status", "Envío incierto", update_modified=False)
+
 
 if __name__ == "__main__":
     unittest.main()
