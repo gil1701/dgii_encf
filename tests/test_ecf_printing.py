@@ -234,15 +234,15 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertNotIn("Venta a crédito", html)
         self.assertIn("Monto total", html)
         self.assertIn(".totals .grand-total td { font-weight: bold; font-size: 11pt; }", html)
-        self.assertIn(
-            ".summary-layout .verification { position: static; width: 42%; page-break-inside: avoid; text-align: left; }",
-            html,
-        )
         root = etree.HTML(html)
+        item_footer = root.xpath("//table[@class='ri-items']/tfoot/tr/td[@class='verification']")
+        self.assertEqual(len(item_footer), 1)
+        self.assertTrue(item_footer[0].xpath(".//img[@class='qr']"))
+        self.assertIn(".ri-items tfoot { display: table-footer-group; }", html)
         summary_rows = root.xpath("//table[@class='summary-layout']/tbody/tr")
         self.assertEqual(len(summary_rows), 1)
-        self.assertTrue(summary_rows[0].xpath("./td[@class='verification']//img[@class='qr']"))
         self.assertTrue(summary_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
+        self.assertFalse(summary_rows[0].xpath(".//img[@class='qr']"))
         self.assertNotIn("position: fixed", html)
         self.assertIn(
             ".qr-block { display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }",

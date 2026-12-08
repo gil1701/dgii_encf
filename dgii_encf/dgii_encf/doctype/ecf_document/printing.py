@@ -562,8 +562,8 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .exempt {{ font-weight: bold; }}
 .summary-layout {{ width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed; page-break-inside: avoid; }}
 .summary-layout td {{ border: 0; padding: 0; vertical-align: top; }}
-.summary-layout .verification {{ position: static; width: 42%; page-break-inside: avoid; text-align: left; }}
-.summary-layout .totals-cell {{ width: 58%; }}
+.ri-items tfoot td {{ border: 0; padding: 6mm 0 0; vertical-align: bottom; }}
+.summary-layout .totals-cell {{ width: 100%; }}
 .totals {{ width: 100%; margin: 0; border-collapse: collapse; }}
 .totals td {{ border: 1px solid #999; padding: 4px 6px; }}
 .totals td:last-child {{ text-align: right; white-space: nowrap; }}
@@ -610,14 +610,12 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
       </tr>
     </thead>
     <tbody>{''.join(item_rows)}</tbody>
-  </table>
-  <table class="summary-layout"><tbody><tr>
-    <td class="verification"><div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
+    <tfoot><tr><td class="verification" colspan="{column_count}"><div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
       <div class="qr-caption"><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>
       <div class="qr-caption"><strong>Fecha de Firma Digital:</strong> {_text_value(data.get("signature_datetime"))}</div>
-    </div></td>
-    <td class="totals-cell">{totals_html}</td>
-  </tr></tbody></table>
+    </div></td></tr></tfoot>
+  </table>
+  <table class="summary-layout"><tbody><tr><td class="totals-cell">{totals_html}</td></tr></tbody></table>
 </main>"""
 
 
