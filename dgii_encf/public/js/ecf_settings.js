@@ -1,6 +1,10 @@
 frappe.ui.form.on("ECF Settings", {
 	company(frm) {
+		invalidate_certificate_authorization(frm);
 		load_company_issuer_address(frm);
+	},
+	certificate_file(frm) {
+		invalidate_certificate_authorization(frm);
 	},
 	environment(frm) {
 		["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"].forEach((fieldname) => {
@@ -104,6 +108,17 @@ frappe.ui.form.on("ECF Settings", {
 		}
 	},
 });
+
+function invalidate_certificate_authorization(frm) {
+	if (!cint(frm.doc.dgii_certificate_authorization_confirmed)) return;
+	frm.set_value("dgii_certificate_authorization_confirmed", 0);
+	frappe.show_alert({
+		message: __(
+			"Cambió la empresa o el certificado. La confirmación de producción se invalidó; vuelve a verificar los datos en DGII."
+		),
+		indicator: "orange",
+	});
+}
 
 function load_company_issuer_address(frm) {
 	if (!frm.doc.company || frm.doc.issuer_address) return;

@@ -51,7 +51,8 @@
   "section_break_certificate",
   "certificate_file",
   "certificate_password",
-  "dgii_certificate_authorization_confirmed"
+  "dgii_certificate_authorization_confirmed",
+  "dgii_certificate_authorization_fingerprint"
  ],
  "fields": [
   {
@@ -338,10 +339,16 @@
   {
    "default": "0",
    "depends_on": "eval:doc.environment == 'eCF'",
-   "description": "Confirma solo después de comprobar en DGII que el certificado de persona física fue emitido por una entidad autorizada y corresponde al representante vinculado al RNC. Esta confirmación es operativa; la app no puede consultar el registro de representantes ni validar la autorización de la entidad certificadora.",
+   "description": "Confirma solo después de comprobar en DGII que el certificado de persona física fue emitido por una entidad autorizada y corresponde al representante vinculado al RNC. La confirmación se invalida si cambia la empresa, su RNC o el certificado. Esta confirmación es operativa; la app no puede consultar el registro de representantes ni validar la autorización de la entidad certificadora.",
    "fieldname": "dgii_certificate_authorization_confirmed",
    "fieldtype": "Check",
    "label": "Verifiqué el certificado y representante con DGII"
+  },
+  {
+   "fieldname": "dgii_certificate_authorization_fingerprint",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,

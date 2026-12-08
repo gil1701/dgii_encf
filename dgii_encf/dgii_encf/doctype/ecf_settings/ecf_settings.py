@@ -7,6 +7,8 @@ from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
 from frappe.utils.password import set_encrypted_password
 import requests
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
 
 from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
     apply_official_dgii_endpoints,
@@ -14,6 +16,10 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
     ENDPOINT_FIELDS,
     OFFICIAL_ENVIRONMENTS,
     official_dgii_endpoints,
+)
+from dgii_encf.dgii_encf.doctype.ecf_settings.certificate_authorization import (
+    build_certificate_authorization_fingerprint,
+    certificate_authorization_is_current,
 )
 from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificates
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import (
@@ -50,12 +56,12 @@ class ECFSettings(Document):
         validate_payment_accounts(self)
         validate_payment_withholding_accounts(self)
         previous = self.get_doc_before_save()
-        if previous and previous.certificate_file != self.certificate_file:
-            self.dgii_certificate_authorization_confirmed = 0
+        self._validate_production_certificate_authorization(previous)
         if (
             self.environment == "eCF"
             and self.certificate_file
             and not self.dgii_certificate_authorization_confirmed
+            and self.electronic_invoicing_enabled
         ):
             frappe.throw(
                 _(
@@ -129,6 +135,28 @@ class ECFSettings(Document):
             lambda address_name: frappe.get_cached_doc("Address", address_name),
         )
 
+    def _validate_production_certificate_authorization(self, previous):
+        if self.environment != "eCF":
+            self.dgii_certificate_authorization_confirmed = 0
+            self.dgii_certificate_authorization_fingerprint = ""
+            return
+        if not self.certificate_file or not self.dgii_certificate_authorization_confirmed:
+            self.dgii_certificate_authorization_fingerprint = ""
+            return
+
+        current_fingerprint = production_certificate_authorization_fingerprint(self)
+        previous_confirmed = bool(previous and previous.dgii_certificate_authorization_confirmed)
+        previous_fingerprint = (
+            previous.get("dgii_certificate_authorization_fingerprint") if previous else ""
+        )
+        if previous_confirmed and not certificate_authorization_is_current(
+            previous_confirmed, previous_fingerprint, current_fingerprint
+        ):
+            self.dgii_certificate_authorization_confirmed = 0
+            self.dgii_certificate_authorization_fingerprint = ""
+            return
+        self.dgii_certificate_authorization_fingerprint = current_fingerprint
+
     def _validate_electronic_invoicing_toggle(self):
         previous = self.get_doc_before_save()
         if not previous:
@@ -146,6 +174,44 @@ class ECFSettings(Document):
                 frappe.ValidationError,
             )
         validate_electronic_invoicing_transition(self.company, current_enabled, requested_enabled)
+
+
+def production_certificate_authorization_fingerprint(settings):
+    if not settings.certificate_file:
+        return ""
+    file_name = frappe.db.get_value("File", {"file_url": settings.certificate_file}, "name")
+    if not file_name:
+        frappe.throw(_("No se encontró el archivo PKCS#12 adjunto."), frappe.ValidationError)
+    certificate_file = frappe.get_doc("File", file_name)
+    if not certificate_file.is_private:
+        certificate_file.is_private = 1
+        certificate_file.save(ignore_permissions=True)
+    password = settings.get_password("certificate_password", raise_exception=False)
+    if password is None:
+        frappe.throw(_("Configura la contraseña del certificado en ECF Settings."), frappe.ValidationError)
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.signing import load_pkcs12_certificate
+
+    try:
+        p12_content = certificate_file.get_content()
+        if isinstance(p12_content, str):
+            p12_content = p12_content.encode("utf-8")
+        certificate_pem = load_pkcs12_certificate(p12_content, password)
+        certificate = x509.load_pem_x509_certificate(certificate_pem)
+    except (TypeError, ValueError) as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    company_tax_id = frappe.db.get_value("Company", settings.company, "tax_id") or ""
+    certificate_sha256 = certificate.fingerprint(hashes.SHA256()).hex()
+    fingerprint = build_certificate_authorization_fingerprint(
+        settings.company, company_tax_id, certificate_sha256
+    )
+    if not fingerprint:
+        frappe.throw(
+            _("La empresa requiere un RNC de 9 dígitos o una cédula de 11 dígitos para autorizar el certificado."),
+            frappe.ValidationError,
+        )
+    return fingerprint
 
 
 @frappe.whitelist()

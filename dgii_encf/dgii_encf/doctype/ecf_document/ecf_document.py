@@ -1727,9 +1727,34 @@ def _certificate_material(settings):
 
 
 def _assert_production_certificate_authorization(settings):
-    if settings.environment == "eCF" and not settings.dgii_certificate_authorization_confirmed:
+    if settings.environment != "eCF":
+        return
+    if not settings.dgii_certificate_authorization_confirmed or not settings.dgii_certificate_authorization_fingerprint:
         frappe.throw(
-            _("Confirma la verificación en DGII del certificado y del representante antes de firmar o transmitir."),
+            _("Confirma en ECF Settings la verificación en DGII del certificado y del representante antes de firmar o transmitir."),
+            frappe.ValidationError,
+        )
+    from dgii_encf.dgii_encf.doctype.ecf_settings.certificate_authorization import (
+        certificate_authorization_is_current,
+    )
+    from dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings import (
+        production_certificate_authorization_fingerprint,
+    )
+
+    try:
+        current_fingerprint = production_certificate_authorization_fingerprint(settings)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+    if not certificate_authorization_is_current(
+        settings.dgii_certificate_authorization_confirmed,
+        settings.dgii_certificate_authorization_fingerprint,
+        current_fingerprint,
+    ):
+        frappe.throw(
+            _(
+                "La autorización del certificado no está confirmada para la empresa, su RNC y el certificado actuales. "
+                "Verifica estos datos en DGII y confirma de nuevo antes de firmar o transmitir."
+            ),
             frappe.ValidationError,
         )
 

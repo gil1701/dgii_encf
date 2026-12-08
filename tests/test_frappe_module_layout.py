@@ -1349,18 +1349,27 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         settings_controller = (module_package / "doctype" / "ecf_settings" / "ecf_settings.py").read_text(
             encoding="utf-8"
         )
+        settings_script = (app_package / "public" / "js" / "ecf_settings.js").read_text(encoding="utf-8")
         ecf_document = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
             encoding="utf-8"
         )
         settings_fields = {field["fieldname"]: field for field in settings_schema["fields"]}
 
         confirmation = settings_fields["dgii_certificate_authorization_confirmed"]
+        fingerprint = settings_fields["dgii_certificate_authorization_fingerprint"]
         self.assertEqual(confirmation["fieldtype"], "Check")
         self.assertEqual(confirmation["depends_on"], "eval:doc.environment == 'eCF'")
         self.assertIn("no puede consultar el registro de representantes", confirmation["description"])
+        self.assertIn("invalida si cambia la empresa, su RNC o el certificado", confirmation["description"])
+        self.assertTrue(fingerprint["hidden"])
+        self.assertTrue(fingerprint["read_only"])
         self.assertIn('self.environment == "eCF"', settings_controller)
-        self.assertIn("previous.certificate_file != self.certificate_file", settings_controller)
+        self.assertIn("_validate_production_certificate_authorization(previous)", settings_controller)
+        self.assertIn("production_certificate_authorization_fingerprint(self)", settings_controller)
+        self.assertIn('frm.set_value("dgii_certificate_authorization_confirmed", 0)', settings_script)
+        self.assertIn("certificate_file(frm)", settings_script)
         self.assertIn("_assert_production_certificate_authorization(settings)", ecf_document)
+        self.assertIn("production_certificate_authorization_fingerprint(settings)", ecf_document)
 
     def test_unused_sequence_anecf_is_registered_and_blocks_reserved_range(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
