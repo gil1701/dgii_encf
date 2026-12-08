@@ -230,6 +230,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Received Document",
                 "ECF Sequence",
                 "ECF Settings",
+                "DGII Electronic Issuer",
             },
         )
         settings = json.loads(

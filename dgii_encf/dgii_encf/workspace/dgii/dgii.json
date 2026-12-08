@@ -1,0 +1,96 @@
+{
+ "app": "dgii_encf",
+ "charts": [],
+ "content": "[{\"id\":\"emision\",\"type\":\"card\",\"data\":{\"card_name\":\"Emisión\",\"col\":4}},{\"id\":\"recepcion\",\"type\":\"card\",\"data\":{\"card_name\":\"Recepción\",\"col\":4}},{\"id\":\"configuracion\",\"type\":\"card\",\"data\":{\"card_name\":\"Configuración\",\"col\":4}}]",
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "octicon octicon-file-directory",
+ "is_hidden": 0,
+ "label": "Facturación Electrónica",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Emisión",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Comprobantes e-CF emitidos",
+   "link_count": 0,
+   "link_to": "ECF Document",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Secuencias e-CF",
+   "link_count": 0,
+   "link_to": "ECF Sequence",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Gastos menores",
+   "link_count": 0,
+   "link_to": "ECF Minor Expense",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Recepción",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Comprobantes e-CF recibidos",
+   "link_count": 0,
+   "link_to": "ECF Received Document",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Configuración",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Configuración e-CF",
+   "link_count": 0,
+   "link_to": "ECF Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "module": "dgii_encf",
+ "name": "DGII",
+ "public": 1,
+ "roles": [],
+ "sequence_id": 10,
+ "shortcuts": [],
+ "standard": 1,
+ "title": "Facturación Electrónica",
+ "type": "Workspace"
+}
