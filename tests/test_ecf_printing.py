@@ -260,6 +260,23 @@ class ECFPrintingTests(unittest.TestCase):
 
         self.assertNotIn("documento de prueba, sin validez fiscal", html)
 
+    def test_contingency_representation_includes_exact_dgii_notice_only_for_production_network_failure(self):
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        notice = (
+            "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, "
+            "a partir de las setenta y dos (72) horas."
+        )
+
+        html = render_ecf_print_html(data, "qr", environment="eCF", dgii_status="Fallo de red", contingency=True)
+        self.assertIn(notice, html)
+
+        uncertain = render_ecf_print_html(data, "qr", environment="eCF", dgii_status="Envío incierto", contingency=True)
+        test_environment = render_ecf_print_html(
+            data, "qr", environment="TesteCF", dgii_status="Fallo de red", contingency=True
+        )
+        self.assertNotIn(notice, uncertain)
+        self.assertNotIn(notice, test_environment)
+
     def test_item_table_separates_discount_and_surcharge_and_labels_dop_currency(self):
         xml = SAMPLE_ECF.replace(
             b"<PrecioUnitarioItem>50.00</PrecioUnitarioItem>",

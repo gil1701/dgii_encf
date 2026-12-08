@@ -1,7 +1,12 @@
 import frappe
 from frappe import _
 
-from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_manual_invoice_retry_allowed
+from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import RETRYABLE_DELIVERY_STATUSES
+from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+    is_contingency_ri_allowed,
+    is_manual_invoice_retry_allowed,
+)
 
 
 @frappe.whitelist()
@@ -14,15 +19,29 @@ def get_sales_invoice_ecf_state(name):
     document = frappe.db.get_value(
         "ECF Document",
         {"sales_invoice": invoice.name},
-        ["name", "dgii_status", "signed_xml", "track_id"],
+        [
+            "name",
+            "dgii_status",
+            "dgii_environment",
+            "signed_xml",
+            "track_id",
+            "recipient_directory_status",
+            "buyer_delivery_status",
+        ],
         as_dict=True,
     )
     if not document:
         return None
 
-    document.printable = bool(
-        document.signed_xml and document.dgii_status in {"Aceptado", "Aceptado condicional"}
+    accepted_printable = document.dgii_status in {"Aceptado", "Aceptado condicional"} and is_ri_alternative_allowed(
+        document.recipient_directory_status
     )
+    contingency_printable = is_contingency_ri_allowed(
+        document.dgii_status,
+        document.signed_xml,
+        document.dgii_environment,
+    )
+    document.printable = bool(document.signed_xml and (accepted_printable or contingency_printable))
     document.pop("signed_xml", None)
     return document
 
@@ -70,7 +89,7 @@ def retry_sales_invoice_ecf(name):
         )
 
     job = frappe.enqueue(
-        "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_sales_invoice_ecf_submission",
+        "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_pending_ecf_submission_retries",
         queue="long",
         timeout=300,
         enqueue_after_commit=True,
@@ -79,5 +98,39 @@ def retry_sales_invoice_ecf(name):
     return {
         "queued": True,
         "job_name": getattr(job, "id", None),
-        "message": _("Se encoló el reintento del mismo e-CF; no se generará otro número."),
+        "message": _(
+            "El reintento respetará la disponibilidad DGII y el intervalo programado; no se generará otro número."
+        ),
     }
+
+
+@frappe.whitelist()
+def retry_sales_invoice_recipient_delivery(name):
+    invoice = frappe.get_doc("Sales Invoice", name)
+    invoice.check_permission("write")
+    if invoice.docstatus != 1:
+        frappe.throw(_("Solo se puede reintentar la entrega del e-CF de una factura enviada."), frappe.ValidationError)
+
+    document = frappe.db.get_value(
+        "ECF Document",
+        {"sales_invoice": invoice.name},
+        ["name", "dgii_status", "buyer_delivery_status"],
+        as_dict=True,
+    )
+    if not document or document.dgii_status not in {"Aceptado", "Aceptado condicional"}:
+        frappe.throw(_("Solo se puede entregar al comprador un e-CF aceptado por DGII."), frappe.ValidationError)
+    if document.buyer_delivery_status not in RETRYABLE_DELIVERY_STATUSES:
+        frappe.throw(
+            _("El reintento solo se permite ante un error de consulta o una conexión que no entregó el XML."),
+            frappe.ValidationError,
+        )
+
+    frappe.db.set_value("ECF Document", document.name, "buyer_delivery_status", "Pendiente", update_modified=False)
+    frappe.enqueue(
+        "dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery.process_accepted_ecf_delivery",
+        queue="long",
+        timeout=300,
+        enqueue_after_commit=True,
+        document_name=document.name,
+    )
+    return {"queued": True, "message": _("Se encoló la consulta y entrega al comprador.")}

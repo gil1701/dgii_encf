@@ -4,7 +4,9 @@ frappe.ui.form.on("ECF Document", {
 		if (frm.is_new() || !(frm.doc.sales_invoice || frm.doc.purchase_invoice || frm.doc.minor_expense)) {
 			return;
 		}
-		if (frm.doc.signed_xml && ["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_status)) {
+		const is_accepted = ["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_status);
+		const is_contingency = frm.doc.dgii_status === "Fallo de red" && frm.doc.dgii_environment === "eCF";
+		if (frm.doc.signed_xml && (is_accepted || is_contingency)) {
 			frm.add_custom_button(
 				__("Representación impresa"),
 				() => {
@@ -48,10 +50,10 @@ function add_ecf_transmission_actions(frm) {
 	) {
 		frm.add_custom_button(__("Firmar XML"), () => run_action(frm, "sign_ecf_xml"));
 	}
-	if (frm.doc.signed_xml && ["No enviado", "Fallo de red"].includes(frm.doc.dgii_status)) {
+	if (frm.doc.signed_xml && frm.doc.dgii_status === "No enviado") {
 		frm.add_custom_button(__("Enviar a DGII"), () => run_action(frm, "send_ecf_to_dgii"));
 	}
-	if (["No enviado", "Fallo de red"].includes(frm.doc.dgii_status)) {
+	if (frm.doc.dgii_status === "No enviado") {
 		frm.add_custom_button(__("Validar, firmar y enviar"), () => {
 			frappe.confirm(
 				__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
@@ -59,20 +61,20 @@ function add_ecf_transmission_actions(frm) {
 			);
 		});
 	}
-	const is_rfce_without_track =
-		String(frm.doc.ecf_type) === "32" &&
-		frm.doc.currency === "DOP" &&
-		Number(frm.doc.grand_total) < 250000 &&
+	const is_signed_ecf_without_track =
 		frm.doc.signed_xml &&
+		!frm.doc.track_id &&
 		[
+			"Envío en curso",
 			"Envío incierto",
+			"Enviado",
 			"En proceso",
 			"Aceptado",
 			"Aceptado condicional",
 			"Rechazado",
 			"No encontrado",
 		].includes(frm.doc.dgii_status);
-	if (frm.doc.track_id || is_rfce_without_track) {
+	if (frm.doc.track_id || is_signed_ecf_without_track) {
 		frm.add_custom_button(__("Consultar estado DGII"), () => run_action(frm, "query_dgii_status"));
 	}
 }

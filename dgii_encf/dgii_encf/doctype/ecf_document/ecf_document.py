@@ -1,13 +1,14 @@
 import json
 import re
 import time
+from datetime import timedelta
 from decimal import Decimal
 
 import frappe
 from frappe import _
 from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
-from frappe.utils import getdate
+from frappe.utils import get_datetime, getdate, now_datetime
 import requests
 
 from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
@@ -16,6 +17,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
     SubmissionUncertainError,
     sanitize_dgii_response,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status import query_reception_availability
 from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
 from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_rfce_xml
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import (
@@ -46,9 +48,14 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     BULK_ECF_ACTIONS,
+    build_submission_idempotency_key,
     is_bulk_candidate,
+    recovery_deadline_status,
     is_definite_connection_failure,
     is_submission_allowed,
+    submission_retry_backoff_minutes,
+    validate_submission_payload_hash,
+    status_check_backoff_minutes,
 )
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     ensure_electronic_invoicing_enabled,
@@ -247,11 +254,20 @@ def sign_ecf_xml(name):
 
 @frappe.whitelist()
 def send_ecf_to_dgii(name):
+    return _send_ecf_to_dgii(name)
+
+
+def _send_ecf_to_dgii(name, recovery_retry=False):
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
     if not document.signed_xml:
         frappe.throw(_("Firma el e-CF antes de enviarlo."))
+    if document.dgii_status == "Fallo de red" and not recovery_retry:
+        frappe.throw(
+            _("El reintento por fallo de red debe pasar por la cola, que verifica disponibilidad y respeta el intervalo."),
+            frappe.ValidationError,
+        )
     if not is_submission_allowed(document.dgii_status):
         frappe.throw(_("Este comprobante ya se intentó enviar y no puede volver a transmitirse."))
 
@@ -317,6 +333,8 @@ def send_ecf_to_dgii(name):
             xml_content = signed_ecf_content
         if not document.dgii_environment:
             document.db_set("dgii_environment", settings.environment, update_modified=False)
+        _record_submission_attempt(document, settings.environment, xml_content)
+        frappe.db.commit()
         token = client.ensure_authenticated()
     except requests.exceptions.RequestException as error:
         return _record_submission_outcome(
@@ -380,10 +398,24 @@ def send_ecf_to_dgii(name):
             }
         document.db_set("dgii_status", status, update_modified=False)
         _save_dgii_response(document, result)
+        _sync_recovery_checkpoint(document.name, status)
+        if status in {"Aceptado", "Aceptado condicional"} and document.sales_invoice:
+            from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import enqueue_accepted_ecf_delivery
+
+            enqueue_accepted_ecf_delivery(document.name)
         return {"status": status, "message": "DGII procesó sincrónicamente el RFCE; no se genera TrackId."}
+
+    if not track_id:
+        document.db_set("dgii_status", "Envío incierto", update_modified=False)
+        _save_dgii_response(document, result)
+        return {
+            "status": "Envío incierto",
+            "message": "DGII no devolvió un TrackId. No reenvíes; consulta primero el estado del comprobante.",
+        }
 
     document.db_set("track_id", track_id, update_modified=False)
     document.db_set("dgii_status", "Enviado", update_modified=False)
+    frappe.db.set_value("ECF Document", document.name, "next_submission_retry_at", None, update_modified=False)
     _save_dgii_response(document, result)
     return {"status": "Enviado", "track_id": track_id, "message": "DGII recibió el archivo; consulta el TrackId para conocer su estado final."}
 
@@ -394,6 +426,11 @@ def validate_sign_and_send_ecf(name):
     document = _get_document(name)
     document.check_permission("write")
     ensure_electronic_invoicing_enabled(document.company)
+    if document.dgii_status == "Fallo de red":
+        frappe.throw(
+            _("El reintento por fallo de red se procesa mediante la cola de recuperación DGII."),
+            frappe.ValidationError,
+        )
     if not is_submission_allowed(document.dgii_status):
         frappe.throw(_("Este comprobante ya fue enviado o su resultado no permite volver a transmitirlo."))
 
@@ -431,37 +468,299 @@ def process_sales_invoice_ecf_submission(name):
 
 
 def poll_pending_sales_invoice_ecf_statuses():
-    """Keep checking submitted sales e-CFs until DGII returns a terminal result."""
+    """Keep checking submitted e-CFs until DGII returns a terminal result."""
     original_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
         pending_documents = frappe.get_all(
             "ECF Document",
             filters={
-                "sales_invoice": ["is", "set"],
                 "track_id": ["is", "set"],
                 "dgii_environment": ["is", "set"],
-                "dgii_status": ["in", ["Enviado", "En proceso", "No encontrado"]],
+                "dgii_status": ["in", ["Envío incierto", "Enviado", "En proceso", "No encontrado"]],
             },
-            fields=["name", "company"],
+            fields=["name", "company", "status_check_attempts", "next_status_check_at"],
             order_by="modified asc",
         )
+        rfce_documents = frappe.get_all(
+            "ECF Document",
+            filters={
+                "track_id": ["is", "not set"],
+                "signed_xml": ["is", "set"],
+                "dgii_environment": ["is", "set"],
+                "dgii_status": ["in", ["Envío incierto", "Enviado", "En proceso", "No encontrado"]],
+            },
+            fields=["name", "company", "status_check_attempts", "next_status_check_at"],
+            order_by="modified asc",
+        )
+        pending_documents.extend(rfce_documents)
+        now = now_datetime()
         return process_pending_status_checks(
             [
                 document.name
                 for document in pending_documents
                 if is_electronic_invoicing_enabled(document.company)
+                and (
+                    not document.next_status_check_at
+                    or get_datetime(document.next_status_check_at) <= now
+                )
             ],
             query_status=query_dgii_status,
             commit=frappe.db.commit,
             rollback=frappe.db.rollback,
             log_error=lambda name, error: frappe.log_error(
-                title="Error consultando estado e-CF de venta",
+                title="Error consultando estado e-CF",
                 message=f"Documento {name}: {error}",
             ),
+            on_success=lambda name, result: _record_status_check_schedule(name, result),
+            on_failure=lambda name, error: _record_status_check_schedule(name),
         )
     finally:
         frappe.set_user(original_user)
+
+
+def process_pending_ecf_submission_retries(name=None):
+    """Retry one oldest confirmed pre-transmission failure after DGII reports reception available."""
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        now = now_datetime()
+        candidates = frappe.get_all(
+            "ECF Document",
+            filters={
+                "dgii_status": "Fallo de red",
+                "signed_xml": ["is", "set"],
+                "next_submission_retry_at": ["<=", now],
+                **({"name": name} if name else {}),
+            },
+            fields=["name", "company"],
+            order_by="creation asc, name asc",
+            limit_page_length=100,
+        )
+        if not candidates:
+            return {"status": "Sin reintentos pendientes", "sent": False}
+
+        deferred_environments = set()
+        for candidate in candidates:
+            if not is_electronic_invoicing_enabled(candidate.company):
+                continue
+
+            settings = None
+            try:
+                document = frappe.get_doc("ECF Document", candidate.name)
+                settings = _get_settings(document.company)
+                validate_dgii_environment_snapshot(document.dgii_environment, settings.environment)
+                if _pending_submission_recovery_checkpoint(document.company, settings.environment):
+                    continue
+                if settings.environment in deferred_environments:
+                    _defer_submission_retry(candidate.name, minutes=5)
+                    continue
+                api_key = settings.get_password("dgii_status_api_key")
+                if not api_key:
+                    _record_dgii_service_check(
+                        settings,
+                        error=ValueError("No está configurada la API Key de estatus DGII."),
+                    )
+                    _defer_submission_retry(candidate.name, minutes=15)
+                    continue
+                available = query_reception_availability(
+                    api_key,
+                    settings.environment,
+                    rfce=_is_rfce(document),
+                )
+            except Exception as error:
+                if settings:
+                    _record_dgii_service_check(settings, error=error)
+                _defer_submission_retry(candidate.name, minutes=15)
+                frappe.log_error(
+                    title="No se pudo consultar la disponibilidad DGII",
+                    message=f"Documento {candidate.name}: {error}",
+                )
+                return {"status": "Error de consulta", "sent": False}
+
+            if available is None:
+                error = ValueError("El API de estatus no informó disponibilidad del servicio de recepción para este ambiente.")
+                _record_dgii_service_check(settings, error=error)
+                _defer_submission_retry(candidate.name, minutes=15)
+                return {"status": "Error de consulta", "sent": False}
+
+            _record_dgii_service_check(settings, available=available)
+            if not available:
+                deferred_environments.add(settings.environment)
+                _defer_submission_retry(candidate.name, minutes=5)
+                continue
+
+            # Do not stop a queued fiscal submission after the target deadline; record that it is late and keep delivering.
+            recovery_deadline = frappe.db.get_value(
+                "ECF Settings", settings.name, "dgii_recovery_deadline_at"
+            )
+            recovery_status = recovery_deadline_status(
+                get_datetime(recovery_deadline) if recovery_deadline else None,
+                now_datetime(),
+            )
+            frappe.db.set_value(
+                "ECF Settings", settings.name, "dgii_recovery_status", recovery_status, update_modified=False
+            )
+
+            frappe.db.set_value(
+                "ECF Document",
+                candidate.name,
+                "submission_recovery_checkpoint",
+                1,
+                update_modified=False,
+            )
+            frappe.db.commit()
+            try:
+                result = _send_ecf_to_dgii(candidate.name, recovery_retry=True)
+                refreshed = frappe.get_doc("ECF Document", candidate.name)
+                if result.get("status") in {"Envío incierto", "Enviado", "En proceso", "No encontrado"} and (
+                    refreshed.track_id or refreshed.signed_xml
+                ):
+                    result = poll_dgii_status_until_terminal(
+                        result,
+                        query_status=lambda: query_dgii_status(candidate.name),
+                        wait=time.sleep,
+                    )
+                _sync_recovery_checkpoint(candidate.name, result.get("status"))
+                frappe.db.commit()
+                return {**result, "sent": result.get("status") != "Fallo de red"}
+            except Exception as error:
+                frappe.db.rollback()
+                current_status = frappe.db.get_value("ECF Document", candidate.name, "dgii_status")
+                if current_status not in _RECOVERY_CHECKPOINT_PENDING_STATUSES:
+                    frappe.db.set_value(
+                        "ECF Document",
+                        candidate.name,
+                        "submission_recovery_checkpoint",
+                        0,
+                        update_modified=False,
+                    )
+                frappe.log_error(
+                    title="Error reintentando envío e-CF",
+                    message=f"Documento {candidate.name}: {error}",
+                )
+                return {"status": current_status or "Error", "sent": False}
+
+        return {"status": "No hay documentos habilitados para reintento", "sent": False}
+    finally:
+        frappe.set_user(original_user)
+
+
+_RECOVERY_CHECKPOINT_PENDING_STATUSES = {
+    "Envío en curso",
+    "Envío incierto",
+    "Enviado",
+    "En proceso",
+    "No encontrado",
+}
+
+
+def _pending_submission_recovery_checkpoint(company, environment):
+    return frappe.db.get_value(
+        "ECF Document",
+        {
+            "company": company,
+            "dgii_environment": environment,
+            "submission_recovery_checkpoint": 1,
+            "dgii_status": ["in", sorted(_RECOVERY_CHECKPOINT_PENDING_STATUSES)],
+        },
+        "name",
+    )
+
+
+def _record_submission_attempt(document, environment, xml_content):
+    issuer_rnc = re.sub(r"\D", "", str(_issuer_rnc(document.company) or ""))
+    idempotency_key = document.submission_idempotency_key or build_submission_idempotency_key(
+        environment,
+        issuer_rnc,
+        document.encf,
+    )
+    payload_hash = validate_submission_payload_hash(document.submission_payload_hash, xml_content)
+    frappe.db.set_value(
+        "ECF Document",
+        document.name,
+        {
+            "submission_idempotency_key": idempotency_key,
+            "submission_payload_hash": payload_hash,
+            "submission_last_attempt_at": now_datetime(),
+        },
+        update_modified=False,
+    )
+    document.submission_idempotency_key = idempotency_key
+    document.submission_payload_hash = payload_hash
+
+
+def _record_dgii_service_check(settings, available=None, error=None):
+    now = now_datetime()
+    values = {"dgii_service_status_checked_at": now}
+    if error is not None:
+        values["dgii_service_status"] = "Error de consulta"
+    elif available:
+        values["dgii_service_status"] = "Disponible"
+        if settings.dgii_service_unavailable_since or not settings.dgii_recovery_deadline_at:
+            values.update(
+                {
+                    "dgii_service_unavailable_since": None,
+                    "dgii_recovery_started_at": now,
+                    "dgii_recovery_deadline_at": now + timedelta(hours=72),
+                    "dgii_recovery_status": "Dentro del plazo",
+                }
+            )
+        else:
+            deadline = get_datetime(settings.dgii_recovery_deadline_at)
+            values["dgii_recovery_status"] = recovery_deadline_status(deadline, now)
+    else:
+        values["dgii_service_status"] = "No disponible"
+        if not settings.dgii_service_unavailable_since:
+            values["dgii_service_unavailable_since"] = now
+        values["dgii_recovery_started_at"] = None
+        values["dgii_recovery_deadline_at"] = None
+        values["dgii_recovery_status"] = "Sin ventana de recuperación"
+    frappe.db.set_value("ECF Settings", settings.name, values, update_modified=False)
+
+
+def _defer_submission_retry(name, minutes):
+    frappe.db.set_value(
+        "ECF Document",
+        name,
+        "next_submission_retry_at",
+        now_datetime() + timedelta(minutes=minutes),
+        update_modified=False,
+    )
+
+
+def _sync_recovery_checkpoint(name, status):
+    if status not in _RECOVERY_CHECKPOINT_PENDING_STATUSES:
+        frappe.db.set_value(
+            "ECF Document",
+            name,
+            "submission_recovery_checkpoint",
+            0,
+            update_modified=False,
+        )
+
+
+def _record_status_check_schedule(name, result=None):
+    current_status = (result or {}).get("status") or frappe.db.get_value(
+        "ECF Document", name, "dgii_status"
+    )
+    if current_status not in {"Envío incierto", "Enviado", "En proceso", "No encontrado"}:
+        frappe.db.set_value(
+            "ECF Document",
+            name,
+            {"status_check_attempts": 0, "next_status_check_at": None},
+            update_modified=False,
+        )
+        return
+
+    attempts = int(frappe.db.get_value("ECF Document", name, "status_check_attempts") or 0) + 1
+    next_check = now_datetime() + timedelta(minutes=status_check_backoff_minutes(attempts))
+    frappe.db.set_value(
+        "ECF Document",
+        name,
+        {"status_check_attempts": attempts, "next_status_check_at": next_check},
+        update_modified=False,
+    )
 
 
 @frappe.whitelist()
@@ -585,6 +884,20 @@ def _claim_ecf_submission(document):
 
 def _record_submission_outcome(document, status, error, message):
     document.db_set("dgii_status", status, update_modified=False)
+    values = {"next_submission_retry_at": None}
+    if status == "Fallo de red":
+        attempts = int(frappe.db.get_value("ECF Document", document.name, "submission_retry_attempts") or 0) + 1
+        values.update(
+            {
+                "submission_retry_attempts": attempts,
+                "next_submission_retry_at": now_datetime()
+                + timedelta(minutes=submission_retry_backoff_minutes(attempts)),
+                "submission_recovery_checkpoint": 0,
+            }
+        )
+    elif status not in _RECOVERY_CHECKPOINT_PENDING_STATUSES:
+        values["submission_recovery_checkpoint"] = 0
+    frappe.db.set_value("ECF Document", document.name, values, update_modified=False)
     response = getattr(error, "response_data", None) or {"error": str(error)}
     _save_dgii_response(document, response)
     return {"status": status, "message": message}
@@ -605,7 +918,7 @@ def query_dgii_status(name):
         client = _dgii_client(settings, p12_content, password)
         if document.track_id:
             result = client.query_status(document.track_id)
-        elif _is_rfce(document) and document.signed_xml:
+        elif document.signed_xml:
             signed_ecf_content = _private_file_content(document.signed_xml)
             security_code = document.security_code or get_security_code(signed_ecf_content)
             if not document.security_code:
@@ -613,11 +926,11 @@ def query_dgii_status(name):
             result = client.query_ecf_status(
                 _issuer_rnc(document.company),
                 document.encf,
-                re.sub(r"\D", "", str(document.buyer_rnc or "")),
+                re.sub(r"\D", "", str(_expected_buyer_rnc(document) or "")),
                 security_code,
             )
         else:
-            frappe.throw(_("El documento no tiene TrackId ni corresponde a un RFCE consultable por e-NCF."))
+            frappe.throw(_("El documento no tiene TrackId ni XML firmado para consultar por e-NCF."))
     except DGIIAPIError as error:
         _save_dgii_response(document, error.response_data or {"error": str(error)})
         return {"status": document.dgii_status, "message": str(error)}
@@ -640,8 +953,16 @@ def query_dgii_status(name):
         document.db_set("dgii_environment", settings.environment, update_modified=False)
     if sequence_usage is not None:
         document.db_set("sequence_usage_status", sequence_usage, update_modified=False)
+    track_id = _value_case_insensitive(result, "trackId")
+    if track_id and not document.track_id:
+        document.db_set("track_id", track_id, update_modified=False)
     document.db_set("dgii_status", status, update_modified=False)
     _save_dgii_response(document, result)
+    _sync_recovery_checkpoint(document.name, status)
+    if status in {"Aceptado", "Aceptado condicional"} and document.sales_invoice:
+        from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import enqueue_accepted_ecf_delivery
+
+        enqueue_accepted_ecf_delivery(document.name)
     return {"status": status, "message": json.dumps(sanitize_dgii_response(result), ensure_ascii=False)}
 
 

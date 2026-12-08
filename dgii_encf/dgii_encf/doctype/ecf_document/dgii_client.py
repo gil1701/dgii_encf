@@ -7,6 +7,15 @@ import requests
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml, verify_xml_signature
+from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import (
+    RECIPIENT_AUTH_SEED_PATH,
+    RECIPIENT_AUTH_VALIDATE_PATH,
+    RECIPIENT_RECEPTION_PATH,
+    build_recipient_service_url,
+    normalize_directory_entry,
+    normalize_rnc,
+    validate_arecf_response,
+)
 
 
 class SubmissionUncertainError(ValueError):
@@ -40,7 +49,25 @@ class DGIIClient:
     def authenticate(self):
         seed_url = self._required_url("seed_url")
         validation_url = self._required_url("validate_seed_url")
-        response = requests.get(seed_url, headers={"Accept": "application/xml"}, timeout=self.timeout)
+        return self._authenticate(seed_url, validation_url, persist_authentication=True)
+
+    def authenticate_recipient(self, authentication_base_url):
+        seed_url = build_recipient_service_url(authentication_base_url, RECIPIENT_AUTH_SEED_PATH)
+        validation_url = build_recipient_service_url(authentication_base_url, RECIPIENT_AUTH_VALIDATE_PATH)
+        return self._authenticate(
+            seed_url,
+            validation_url,
+            persist_authentication=False,
+            allow_redirects=False,
+        )
+
+    def _authenticate(self, seed_url, validation_url, persist_authentication, allow_redirects=True):
+        response = requests.get(
+            seed_url,
+            headers={"Accept": "application/xml"},
+            timeout=self.timeout,
+            allow_redirects=allow_redirects,
+        )
         _raise_for_status(response)
         _validate_seed_response(response.content)
         signed_seed = sign_xml(response.content, self.p12_content, self.password)
@@ -50,6 +77,7 @@ class DGIIClient:
             files={"xml": ("semilla.xml", signed_seed, "text/xml")},
             headers={"Accept": "application/json"},
             timeout=self.timeout,
+            allow_redirects=allow_redirects,
         )
         _raise_for_status(response)
         result = _response_data(response)
@@ -58,9 +86,69 @@ class DGIIClient:
             raise ValueError("DGII no devolvió un token válido al validar la semilla.")
         self._token = str(token)
         self._token_expires_at = _get_case_insensitive(result, "expira")
-        if self.on_authentication:
+        if persist_authentication and self.on_authentication:
             self.on_authentication(result)
         return result
+
+    def query_recipient_directory(self, directory_url, rnc):
+        rnc = normalize_rnc(rnc)
+        if not re.fullmatch(r"\d{9}|\d{11}", rnc):
+            raise ValueError("El RNC comprador debe contener 9 u 11 dígitos para consultar el directorio DGII.")
+        response = requests.get(
+            directory_url,
+            params={"RNC": rnc},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            timeout=self.timeout,
+            allow_redirects=False,
+        )
+        if response.status_code == 204:
+            return None
+        _raise_for_status(response)
+        try:
+            payload = response.json()
+        except (ValueError, json.JSONDecodeError) as error:
+            raise ValueError("La consulta del directorio DGII no devolvió JSON válido.") from error
+        return normalize_directory_entry(payload, rnc)
+
+    def deliver_ecf_to_recipient(
+        self,
+        directory_entry,
+        xml_content,
+        filename,
+        issuer_rnc,
+        buyer_rnc,
+        encf,
+        on_delivery_start=None,
+    ):
+        if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
+            raise ValueError("El nombre del XML e-CF debe seguir el formato RNC+e-NCF.xml de DGII.")
+        if normalize_rnc(directory_entry.get("rnc")) != normalize_rnc(buyer_rnc):
+            raise ValueError("El RNC del directorio DGII no coincide con el comprador del e-CF.")
+        if not os.path.basename(filename).upper().startswith(f"{normalize_rnc(issuer_rnc)}E"):
+            raise ValueError("El nombre del XML no corresponde al RNC emisor del e-CF.")
+        if not os.path.basename(filename).upper().endswith(f"{str(encf or '').upper()}.XML"):
+            raise ValueError("El nombre del XML no corresponde al e-NCF que se va a entregar.")
+        endpoint = build_recipient_service_url(
+            directory_entry.get("reception_url"), RECIPIENT_RECEPTION_PATH
+        )
+        headers = {"Accept": "application/xml"}
+        authentication_url = directory_entry.get("authentication_url")
+        if authentication_url:
+            self.authenticate_recipient(authentication_url)
+            headers["Authorization"] = f"Bearer {self._token}"
+
+        if on_delivery_start:
+            on_delivery_start()
+        response = requests.post(
+            endpoint,
+            files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
+            headers=headers,
+            timeout=self.timeout,
+            allow_redirects=False,
+        )
+        _raise_for_status(response)
+        acknowledgement = validate_arecf_response(response.content, issuer_rnc, buyer_rnc, encf)
+        return {"acknowledgement": acknowledgement, "xml_content": response.content}
 
     def submit_xml(self, xml_content, filename, rfce=False, token=None):
         endpoint_key = "receive_rfce_url" if rfce else "receive_ecf_url"

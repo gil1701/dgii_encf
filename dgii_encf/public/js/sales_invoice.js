@@ -199,6 +199,18 @@ function add_ecf_print_and_retry_actions(frm, allow_retry = true) {
 					);
 					return;
 				}
+				if (["Error de consulta", "Fallo de conexión"].includes(document.buyer_delivery_status)) {
+					frm.add_custom_button(
+						__("Reintentar entrega al comprador"),
+						() => retry_ecf_recipient_delivery(frm),
+						__("e-CF")
+					);
+					return;
+				}
+				const deliveryPending = ["Pendiente", "En curso"].includes(document.buyer_delivery_status);
+				if (deliveryPending && Date.now() - startedAt < 1800000) {
+					frm._dgii_ecf_poll_timer = setTimeout(pollStatus, 10000);
+				}
 				if (!allow_retry) return;
 
 				if (document.dgii_status === "Fallo de red") {
@@ -265,6 +277,18 @@ function retry_ecf_submission(frm) {
 		freeze: true,
 		callback(response) {
 			frappe.msgprint(response.message?.message || __("Se encoló el reintento de envío a DGII."));
+			frm.reload_doc();
+		},
+	});
+}
+
+function retry_ecf_recipient_delivery(frm) {
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice.retry_sales_invoice_recipient_delivery",
+		args: { name: frm.doc.name },
+		freeze: true,
+		callback(response) {
+			frappe.msgprint(response.message?.message || __("Se encoló la consulta y entrega al comprador."));
 			frm.reload_doc();
 		},
 	});

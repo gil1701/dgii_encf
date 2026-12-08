@@ -31,6 +31,14 @@
   "ecf_status_url",
   "commercial_approval_url",
   "timeout_seconds",
+  "section_break_status_service",
+  "dgii_status_api_key",
+  "dgii_service_status",
+  "dgii_service_status_checked_at",
+  "dgii_service_unavailable_since",
+  "dgii_recovery_started_at",
+  "dgii_recovery_deadline_at",
+  "dgii_recovery_status",
   "section_break_auth_state",
   "dgii_access_token",
   "dgii_token_expires_at",
@@ -203,6 +211,57 @@
    "fieldtype": "Int",
    "label": "Tiempo de espera (segundos)",
    "reqd": 1
+  },
+  {
+   "fieldname": "section_break_status_service",
+   "fieldtype": "Section Break",
+   "label": "Disponibilidad DGII y contingencia"
+  },
+  {
+   "description": "API Key autorizada por DGII para consultar https://statusecf.dgii.gov.do. Sin esta clave los reintentos controlados quedan pendientes.",
+   "fieldname": "dgii_status_api_key",
+   "fieldtype": "Password",
+   "label": "API Key de estatus DGII"
+  },
+  {
+   "default": "No consultado",
+   "fieldname": "dgii_service_status",
+   "fieldtype": "Select",
+   "label": "Disponibilidad del servicio de recepción",
+   "options": "No consultado\nDisponible\nNo disponible\nError de consulta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_service_status_checked_at",
+   "fieldtype": "Datetime",
+   "label": "Última consulta de disponibilidad",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_service_unavailable_since",
+   "fieldtype": "Datetime",
+   "label": "Servicio DGII no disponible desde",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_recovery_started_at",
+   "fieldtype": "Datetime",
+   "label": "Reanudación de comunicación detectada",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dgii_recovery_deadline_at",
+   "fieldtype": "Datetime",
+   "label": "Límite operativo de recuperación (72 horas)",
+   "read_only": 1
+  },
+  {
+   "default": "Sin ventana de recuperación",
+   "fieldname": "dgii_recovery_status",
+   "fieldtype": "Select",
+   "label": "Seguimiento del plazo de recuperación",
+   "options": "Sin ventana de recuperación\nDentro del plazo\nPlazo excedido",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_auth_state",

@@ -422,7 +422,7 @@ def extract_ecf_print_data(xml_content):
     }
 
 
-def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Aceptado"):
+def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Aceptado", contingency=False):
     """Render a self-contained printable representation with escaped XML content."""
     issuer = data["issuer"]
     buyer = data["buyer"]
@@ -503,6 +503,12 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     test_notice = ""
     if environment in {"TesteCF", "CerteCF"}:
         test_notice = f'<div class="test-notice">Ambiente {escape(environment)}: documento de prueba, sin validez fiscal.</div>'
+    contingency_notice = ""
+    if contingency and dgii_status == "Fallo de red" and environment == "eCF":
+        contingency_notice = (
+            '<div class="contingency-notice">e-CF emitido en modalidad de Contingencia, el cual podrá ser '
+            "consultado para su validez fiscal, a partir de las setenta y dos (72) horas.</div>"
+        )
     return f"""<style>
 @page {{ size: A4; margin: 20mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
@@ -543,6 +549,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .qr {{ display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }}
 .qr-caption {{ font-size: 8pt; margin-top: 2px; }}
 .test-notice {{ border: 1px solid #a33; color: #8a1f11; font-weight: bold; text-align: center; padding: 5px; margin: 8px 0; }}
+.contingency-notice {{ border: 1px solid #a66a00; color: #704700; font-weight: bold; text-align: center; padding: 7px; margin: 8px 0; }}
 </style>
 <main class="dgii-ri">
   <table class="ri-items">
@@ -557,6 +564,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
           <p><strong>Fecha de emisión:</strong> {_text_value(data.get("issue_date"))}</p>
         </div>
         {test_notice}
+        {contingency_notice}
         {buyer_html}
         <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
           <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
@@ -585,7 +593,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 
 
 def ecf_print_html(name):
-    """Jinja entry point; only print accepted, cryptographically valid, authorized e-CF XML."""
+    """Jinja entry point for accepted e-CF and signed connectivity-contingency representations."""
     import frappe
     from frappe import _
     from frappe.utils import getdate
@@ -593,11 +601,29 @@ def ecf_print_html(name):
 
     from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
     from dgii_encf.dgii_encf.doctype.ecf_document.signing import verify_xml_signature
+    from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_contingency_ri_allowed
 
     document = frappe.get_doc("ECF Document", name)
     document.check_permission("read")
-    if not document.signed_xml or document.dgii_status not in {"Aceptado", "Aceptado condicional"}:
-        frappe.throw(_("Solo se puede generar la representación impresa de un e-CF firmado y aceptado por DGII."))
+    is_accepted = document.dgii_status in {"Aceptado", "Aceptado condicional"}
+    is_contingency = is_contingency_ri_allowed(
+        document.dgii_status,
+        bool(document.signed_xml),
+        document.dgii_environment,
+    )
+    if not document.signed_xml or not (is_accepted or is_contingency):
+        frappe.throw(
+            _("La representación requiere aceptación DGII o un XML firmado con fallo de conexión confirmado en eCF."),
+            frappe.ValidationError,
+        )
+    if document.sales_invoice and is_accepted:
+        from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
+
+        if not is_ri_alternative_allowed(document.recipient_directory_status):
+            frappe.throw(
+                _("La representación impresa no se ofrece porque falta confirmar el directorio DGII."),
+                frappe.ValidationError,
+            )
     environment = document.dgii_environment
     if not environment:
         frappe.throw(_("Consulta el estado en DGII para registrar el ambiente usado antes de imprimir."))
@@ -642,7 +668,9 @@ def ecf_print_html(name):
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
-    return Markup(render_ecf_print_html(data, qr_svg, environment, document.dgii_status))
+    return Markup(
+        render_ecf_print_html(data, qr_svg, environment, document.dgii_status, contingency=is_contingency)
+    )
 
 
 def ensure_ecf_print_formats():

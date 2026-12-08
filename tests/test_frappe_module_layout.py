@@ -247,6 +247,11 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "dgii_card_payment_account",
             }.issubset(settings_fieldnames)
         )
+        self.assertIn("dgii_status_api_key", settings_fieldnames)
+        self.assertEqual(
+            next(field for field in settings["fields"] if field["fieldname"] == "dgii_status_api_key")["fieldtype"],
+            "Password",
+        )
 
         self.assertEqual(
             set(hook_values["doc_events"]),
@@ -265,6 +270,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
+            hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
+        )
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_pending_ecf_submission_retries",
             hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
         )
 
@@ -1011,7 +1020,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("_build_signed_rfce_content", controller)
         self.assertIn("client.query_ecf_status(", controller)
         self.assertIn('document.db_set("dgii_status", "Envío incierto"', controller)
-        self.assertIn("is_rfce_without_track", form_script)
+        self.assertIn("is_signed_ecf_without_track", form_script)
+        self.assertIn("elif document.signed_xml:", controller)
         self.assertIn("No encontrado", fields["dgii_status"]["options"])
 
     def test_outbound_ecf_submission_is_guarded_and_has_three_bulk_actions(self):
@@ -1075,8 +1085,28 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('query_status=lambda: query_dgii_status(name)', controller)
         self.assertIn("poll_dgii_status_until_terminal", controller)
         self.assertIn("poll_pending_sales_invoice_ecf_statuses", controller)
+        self.assertIn("process_pending_ecf_submission_retries", controller)
+        self.assertIn("query_reception_availability", controller)
+        self.assertIn("submission_retry_backoff_minutes", controller)
+        self.assertIn("submission_recovery_checkpoint", controller)
+        self.assertIn("validate_submission_payload_hash", controller)
         self.assertIn("process_pending_status_checks", controller)
         self.assertIn('"track_id": ["is", "set"]', controller)
+        self.assertIn("status_check_backoff_minutes", controller)
+        self.assertIn('"status_check_attempts": 0', controller)
+        self.assertIn('"next_status_check_at": next_check', controller)
+        ecf_document = json.loads(
+            (module_package / "doctype" / "ecf_document" / "ecf_document.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        ecf_document_fields = {field["fieldname"]: field for field in ecf_document["fields"]}
+        self.assertEqual(ecf_document_fields["status_check_attempts"]["fieldtype"], "Int")
+        self.assertEqual(ecf_document_fields["next_status_check_at"]["fieldtype"], "Datetime")
+        self.assertEqual(ecf_document_fields["submission_retry_attempts"]["fieldtype"], "Int")
+        self.assertEqual(ecf_document_fields["next_submission_retry_at"]["fieldtype"], "Datetime")
+        self.assertEqual(ecf_document_fields["submission_idempotency_key"]["hidden"], 1)
+        self.assertEqual(ecf_document_fields["submission_payload_hash"]["hidden"], 1)
         self.assertIn('"*/1 * * * *"', hooks)
         self.assertIn("poll_pending_sales_invoice_ecf_statuses", hooks)
         self.assertIn("is_manual_invoice_retry_allowed(document.dgii_status)", invoice_ecf)
@@ -1149,6 +1179,94 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             with self.subTest(fieldname=fieldname):
                 self.assertIn(fieldname, fields_by_name)
                 self.assertIn(fieldname, hooks)
+
+    def test_dgii_recipient_directory_and_delivery_are_official_and_fail_closed(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        issuer_doctype = json.loads(
+            (module_package / "doctype" / "dgii_electronic_issuer" / "dgii_electronic_issuer.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        ecf_document = json.loads(
+            (module_package / "doctype" / "ecf_document" / "ecf_document.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        directory = (module_package / "doctype" / "ecf_document" / "recipient_directory.py").read_text(
+            encoding="utf-8"
+        )
+        client = (module_package / "doctype" / "ecf_document" / "dgii_client.py").read_text(
+            encoding="utf-8"
+        )
+        delivery = (module_package / "doctype" / "ecf_document" / "recipient_delivery.py").read_text(
+            encoding="utf-8"
+        )
+        printing = (module_package / "doctype" / "ecf_document" / "printing.py").read_text(
+            encoding="utf-8"
+        )
+        invoice_controller = (module_package / "doctype" / "ecf_document" / "sales_invoice.py").read_text(
+            encoding="utf-8"
+        )
+        invoice_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(
+            encoding="utf-8"
+        )
+        issuer_fields = {field["fieldname"]: field for field in issuer_doctype["fields"]}
+        ecf_fields = {field["fieldname"]: field for field in ecf_document["fields"]}
+
+        self.assertEqual(issuer_doctype["autoname"], "field:directory_key")
+        self.assertEqual(issuer_doctype["module"], "dgii_encf")
+        for fieldname in (
+            "environment",
+            "rnc",
+            "legal_name",
+            "reception_url",
+            "commercial_approval_url",
+            "authentication_url",
+            "directory_checked_at",
+        ):
+            self.assertIn(fieldname, issuer_fields)
+            self.assertTrue(issuer_fields[fieldname]["read_only"])
+
+        self.assertIn('"TesteCF": "https://ecf.dgii.gov.do/testecf/consultadirectorio"', directory)
+        self.assertIn('"eCF": "https://ecf.dgii.gov.do/eCF/ConsultaDirectorio"', directory)
+        self.assertNotIn('"CerteCF":', directory)
+        self.assertIn("/api/Consultas/ObtenerDirectorioPorRnc", directory)
+        self.assertIn('params={"RNC": rnc}', client)
+        self.assertIn("response.status_code == 204", client)
+        self.assertIn("normalize_directory_entry(payload, rnc)", client)
+        self.assertIn('"recipient_directory_status"', delivery)
+        self.assertIn('"buyer_delivery_status"', delivery)
+        self.assertIn('"Envío incierto"', delivery)
+        self.assertIn("enqueue_after_commit=True", delivery)
+        self.assertIn("on_delivery_start=mark_recipient_request_started", delivery)
+        self.assertIn("recipient_acknowledgement_file", ecf_fields)
+        self.assertEqual(ecf_fields["recipient_directory_entry"]["options"], "DGII Electronic Issuer")
+        self.assertIn("is_ri_alternative_allowed", printing)
+        self.assertIn("accepted_printable", invoice_controller)
+        self.assertIn("is_contingency_ri_allowed", invoice_controller)
+        self.assertIn("retry_sales_invoice_recipient_delivery", invoice_script)
+        self.assertIn("invoice.check_permission(\"write\")", invoice_controller)
+        self.assertIn("Encontrado", ecf_fields["recipient_directory_status"]["options"])
+        self.assertIn("Pendiente", ecf_fields["buyer_delivery_status"]["options"])
+
+    def test_confirmed_network_failure_retry_uses_the_controlled_recovery_queue(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        ecf_document = (module_package / "doctype" / "ecf_document" / "ecf_document.py").read_text(
+            encoding="utf-8"
+        )
+        invoice_controller = (module_package / "doctype" / "ecf_document" / "sales_invoice.py").read_text(
+            encoding="utf-8"
+        )
+        form_script = (app_package / "public" / "js" / "ecf_document.js").read_text(encoding="utf-8")
+
+        self.assertIn('if document.dgii_status == "Fallo de red" and not recovery_retry:', ecf_document)
+        self.assertIn('"next_submission_retry_at": ["<=", now]', ecf_document)
+        self.assertIn("query_reception_availability", ecf_document)
+        self.assertIn("process_pending_ecf_submission_retries", invoice_controller)
+        self.assertIn('frm.doc.dgii_status === "Fallo de red" && frm.doc.dgii_environment === "eCF"', form_script)
+        self.assertIn('if (frm.doc.signed_xml && frm.doc.dgii_status === "No enviado")', form_script)
 
     def test_minor_expense_posts_and_cancels_linked_journal_entry(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

@@ -62,6 +62,130 @@ class DGIITokenTests(unittest.TestCase):
         self.assertIn("codigoseguridad=AbC%2B%2F1", prepared_request.url)
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
 
+    def test_queries_directory_by_rnc_using_the_configured_dgii_token(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=expiry)
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "rnc": "101010101",
+            "nombre": "Comprador Electrónico",
+            "urlRecepcion": "https://receiver.example",
+        }
+
+        with patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
+            return_value=response,
+        ) as get:
+            result = client.query_recipient_directory(
+                "https://ecf.dgii.gov.do/testecf/consultadirectorio/api/Consultas/ObtenerDirectorioPorRnc",
+                "101-01010-1",
+            )
+
+        self.assertEqual(result["rnc"], "101010101")
+        self.assertEqual(get.call_args.kwargs["params"], {"RNC": "101010101"})
+        self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
+
+    def test_directory_404_is_an_error_even_when_message_says_not_found(self):
+        client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=datetime.now(timezone.utc) + timedelta(minutes=5))
+        response = Response()
+        response.status_code = 404
+        response._content = b'{"mensaje":"RNC no encontrado"}'
+        response.headers["Content-Type"] = "application/json"
+
+        with (
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
+                return_value=response,
+            ),
+            self.assertRaises(DGIIAPIError),
+        ):
+            client.query_recipient_directory("https://ecf.dgii.gov.do/directory", "101010101")
+
+    def test_directory_204_is_the_official_not_registered_result(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=expiry)
+        response = Mock(status_code=204)
+
+        with patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
+            return_value=response,
+        ) as get:
+            result = client.query_recipient_directory(
+                "https://ecf.dgii.gov.do/testecf/consultadirectorio/api/Consultas/ObtenerDirectorioPorRnc",
+                "101010101",
+            )
+
+        self.assertIsNone(result)
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+
+    def test_recipient_delivery_uses_recipient_authentication_not_dgii_token(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", token="dgii-token", token_expires_at=expiry)
+        client.authenticate_recipient = Mock(side_effect=lambda url: setattr(client, "_token", "recipient-token"))
+        response = Mock(status_code=200, content=b"<ARECF/>")
+        directory_entry = {
+            "rnc": "131313131",
+            "reception_url": "https://receiver.example",
+            "authentication_url": "https://receiver.example",
+        }
+
+        with (
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
+                return_value=response,
+            ) as post,
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.validate_arecf_response",
+                return_value={"status": "0"},
+            ),
+        ):
+            client.deliver_ecf_to_recipient(
+                directory_entry,
+                b"<ECF/>",
+                "101010101E310000000001.xml",
+                "101010101",
+                "131313131",
+                "E310000000001",
+            )
+
+        self.assertEqual(
+            client.authenticate_recipient.call_args.args[0], "https://receiver.example"
+        )
+        self.assertEqual(
+            post.call_args.kwargs["headers"]["Authorization"], "Bearer recipient-token"
+        )
+        self.assertEqual(post.call_args.args[0], "https://receiver.example/fe/recepcion/api/ecf")
+
+    def test_recipient_delivery_does_not_send_the_dgii_token_without_recipient_auth_url(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient({}, b"", "", token="dgii-token", token_expires_at=expiry)
+        response = Mock(status_code=200, content=b"<ARECF/>")
+
+        with (
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
+                return_value=response,
+            ) as post,
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.validate_arecf_response",
+                return_value={"status": "0"},
+            ),
+        ):
+            client.deliver_ecf_to_recipient(
+                {
+                    "rnc": "131313131",
+                    "reception_url": "https://receiver.example",
+                    "authentication_url": "",
+                },
+                b"<ECF/>",
+                "101010101E310000000001.xml",
+                "101010101",
+                "131313131",
+                "E310000000001",
+            )
+
+        self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+
     def test_rejects_invalid_receiver_status_lookup_identifiers(self):
         client = DGIIClient({"ecf_status_url": "https://dgii.test/status"}, b"", "")
 

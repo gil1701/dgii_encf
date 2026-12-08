@@ -92,7 +92,8 @@ doc_events = {
 scheduler_events = {
     "cron": {
         "*/1 * * * *": [
-            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses"
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_pending_ecf_submission_retries",
         ],
     },
 }

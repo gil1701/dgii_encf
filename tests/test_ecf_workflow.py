@@ -132,6 +132,31 @@ class ECFValidationWorkflowTests(unittest.TestCase):
                 self.assertEqual(queries, [])
                 self.assertEqual(waits, [])
 
+    def test_polls_rfce_by_ecfn_when_no_track_id_was_returned(self):
+        waits = []
+
+        result = poll_dgii_status_until_terminal(
+            {"status": "No encontrado"},
+            query_status=lambda: {"status": "Aceptado"},
+            wait=waits.append,
+            attempts=1,
+            interval=5,
+        )
+
+        self.assertEqual(result["status"], "Aceptado")
+        self.assertNotIn("track_id", result)
+        self.assertEqual(waits, [5])
+
+    def test_polls_uncertain_signed_ecf_by_ecfn_before_resuming_recovery(self):
+        result = poll_dgii_status_until_terminal(
+            {"status": "Envío incierto"},
+            query_status=lambda: {"status": "Aceptado"},
+            wait=lambda _interval: None,
+            attempts=1,
+        )
+
+        self.assertEqual(result["status"], "Aceptado")
+
     def test_pending_status_batch_keeps_processing_after_a_query_error(self):
         actions = []
 
@@ -159,6 +184,40 @@ class ECFValidationWorkflowTests(unittest.TestCase):
                 ("error", "broken", "DGII temporalmente no disponible"),
                 ("query", "pending"),
                 ("commit",),
+            ],
+        )
+
+    def test_pending_status_batch_records_schedule_for_success_and_failure(self):
+        actions = []
+
+        def query_status(name):
+            actions.append(("query", name))
+            if name == "broken":
+                raise RuntimeError("DGII temporalmente no disponible")
+            return {"status": "En proceso"}
+
+        result = process_pending_status_checks(
+            ["pending", "broken"],
+            query_status=query_status,
+            commit=lambda: actions.append(("commit",)),
+            rollback=lambda: actions.append(("rollback",)),
+            log_error=lambda name, error: actions.append(("error", name, str(error))),
+            on_success=lambda name, response: actions.append(("scheduled", name, response["status"])),
+            on_failure=lambda name, error: actions.append(("scheduled", name, str(error))),
+        )
+
+        self.assertEqual(result, {"checked": 1, "failed": 1})
+        self.assertEqual(
+            actions,
+            [
+                ("query", "pending"),
+                ("scheduled", "pending", "En proceso"),
+                ("commit",),
+                ("query", "broken"),
+                ("rollback",),
+                ("scheduled", "broken", "DGII temporalmente no disponible"),
+                ("commit",),
+                ("error", "broken", "DGII temporalmente no disponible"),
             ],
         )
 

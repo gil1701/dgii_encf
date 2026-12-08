@@ -7,12 +7,58 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_bulk_candidate,
     is_definite_connection_failure,
     is_manual_invoice_retry_allowed,
+    build_submission_idempotency_key,
+    is_contingency_ri_allowed,
+    recovery_deadline_status,
+    submission_retry_backoff_minutes,
     is_sales_invoice_auto_submission_ready,
     is_submission_allowed,
+    status_check_backoff_minutes,
+    validate_submission_payload_hash,
 )
 
 
 class ECFSubmissionPolicyTests(unittest.TestCase):
+    def test_status_check_backoff_grows_exponentially_and_is_capped(self):
+        self.assertEqual(
+            [status_check_backoff_minutes(attempt) for attempt in range(1, 8)],
+            [1, 2, 4, 8, 16, 32, 60],
+        )
+        self.assertEqual(status_check_backoff_minutes(100), 60)
+
+    def test_submission_retry_backoff_grows_and_is_capped(self):
+        self.assertEqual(
+            [submission_retry_backoff_minutes(attempt) for attempt in range(1, 8)],
+            [1, 2, 4, 8, 16, 32, 60],
+        )
+        self.assertEqual(submission_retry_backoff_minutes(100), 60)
+
+    def test_retry_identity_is_stable_and_rejects_changed_signed_payload(self):
+        key = build_submission_idempotency_key("TesteCF", "00112226261", "E310000000001")
+        self.assertEqual(key, build_submission_idempotency_key("TesteCF", "00112226261", "E310000000001"))
+        self.assertNotEqual(key, build_submission_idempotency_key("eCF", "00112226261", "E310000000001"))
+
+        payload_hash = validate_submission_payload_hash(None, b"signed-xml")
+        self.assertEqual(validate_submission_payload_hash(payload_hash, b"signed-xml"), payload_hash)
+        with self.assertRaisesRegex(ValueError, "XML firmado cambió"):
+            validate_submission_payload_hash(payload_hash, b"different-xml")
+
+    def test_contingency_print_is_limited_to_signed_confirmed_network_failures(self):
+        self.assertTrue(is_contingency_ri_allowed("Fallo de red", True, "eCF"))
+        self.assertFalse(is_contingency_ri_allowed("Fallo de red", False, "eCF"))
+        self.assertFalse(is_contingency_ri_allowed("Fallo de red", True, "TesteCF"))
+        self.assertFalse(is_contingency_ri_allowed("Envío incierto", True, "eCF"))
+        self.assertFalse(is_contingency_ri_allowed("Rechazado", True, "eCF"))
+
+    def test_recovery_deadline_reports_expired_without_blocking_queued_submission(self):
+        from datetime import datetime, timedelta
+
+        deadline = datetime(2026, 12, 10, 12, 0, 0)
+        self.assertEqual(recovery_deadline_status(deadline, deadline - timedelta(seconds=1)), "Dentro del plazo")
+        self.assertEqual(recovery_deadline_status(deadline, deadline), "Dentro del plazo")
+        self.assertEqual(recovery_deadline_status(deadline, deadline + timedelta(seconds=1)), "Plazo excedido")
+        self.assertEqual(recovery_deadline_status(None, deadline), "Sin ventana de recuperación")
+
     def test_only_unsent_documents_and_known_network_failures_can_be_sent(self):
         self.assertTrue(is_submission_allowed("No enviado"))
         self.assertTrue(is_submission_allowed("Fallo de red"))

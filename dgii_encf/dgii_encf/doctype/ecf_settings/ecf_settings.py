@@ -50,6 +50,13 @@ class ECFSettings(Document):
         validate_payment_accounts(self)
         validate_payment_withholding_accounts(self)
         previous = self.get_doc_before_save()
+        if previous and previous.environment != self.environment:
+            self.dgii_service_status = "No consultado"
+            self.dgii_service_status_checked_at = None
+            self.dgii_service_unavailable_since = None
+            self.dgii_recovery_started_at = None
+            self.dgii_recovery_deadline_at = None
+            self.dgii_recovery_status = "Sin ventana de recuperación"
         clear_stale_dgii_endpoints(self, previous)
 
         try:

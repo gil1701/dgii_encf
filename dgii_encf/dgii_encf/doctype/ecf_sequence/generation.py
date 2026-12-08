@@ -293,6 +293,13 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
         "currency": source.get("currency") or "DOP",
         "grand_total": grand_total,
     }
+    if source_doctype == "Sales Invoice":
+        document_values.update(
+            {
+                "recipient_directory_status": "No consultado",
+                "buyer_delivery_status": "Pendiente",
+            }
+        )
     if source_doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
         document_values.update(_sales_invoice_note_reference(source))
         document_values.update(
@@ -338,6 +345,14 @@ def _reassign_amended_ecf(
     ecf_document.dgii_response_message = None
     ecf_document.track_id = None
     ecf_document.sequence_usage_status = "No informado"
+    if source.doctype == "Sales Invoice":
+        ecf_document.recipient_directory_status = "No consultado"
+        ecf_document.recipient_directory_entry = None
+        ecf_document.recipient_directory_checked_at = None
+        ecf_document.buyer_delivery_status = "Pendiente"
+        ecf_document.recipient_delivery_at = None
+        ecf_document.recipient_acknowledgement_file = None
+        ecf_document.recipient_delivery_message = None
     ecf_document.save(ignore_permissions=True)
     source.db_set(encf_field, ecf_document.encf, update_modified=False)
     return ecf_document

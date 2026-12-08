@@ -1,0 +1,122 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:directory_key",
+ "creation": "2026-12-07 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "directory_key",
+  "environment",
+  "rnc",
+  "legal_name",
+  "section_break_endpoints",
+  "reception_url",
+  "commercial_approval_url",
+  "authentication_url",
+  "directory_checked_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "directory_key",
+   "fieldtype": "Data",
+   "label": "Clave del directorio",
+   "reqd": 1,
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "Ambiente DGII",
+   "options": "TesteCF\nCerteCF\neCF",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rnc",
+   "fieldtype": "Data",
+   "label": "RNC",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "legal_name",
+   "fieldtype": "Data",
+   "label": "Razón social",
+   "length": 255,
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_break_endpoints",
+   "fieldtype": "Section Break",
+   "label": "Endpoints publicados por DGII"
+  },
+  {
+   "fieldname": "reception_url",
+   "fieldtype": "Data",
+   "label": "URL del servicio de recepción",
+   "length": 500,
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "commercial_approval_url",
+   "fieldtype": "Data",
+   "label": "URL de aprobación comercial",
+   "length": 500,
+   "read_only": 1
+  },
+  {
+   "fieldname": "authentication_url",
+   "fieldtype": "Data",
+   "label": "URL de autenticación",
+   "length": 500,
+   "read_only": 1
+  },
+  {
+   "fieldname": "directory_checked_at",
+   "fieldtype": "Datetime",
+   "label": "Última consulta a DGII",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-07 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "DGII Electronic Issuer",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

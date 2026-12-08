@@ -56,8 +56,24 @@
   "dgii_status",
   "dgii_environment",
   "track_id",
+  "status_check_attempts",
+  "next_status_check_at",
+  "submission_retry_attempts",
+  "next_submission_retry_at",
+  "submission_last_attempt_at",
+  "submission_idempotency_key",
+  "submission_payload_hash",
+  "submission_recovery_checkpoint",
   "sequence_usage_status",
   "dgii_response_message",
+  "section_break_recipient_delivery",
+  "recipient_directory_status",
+  "recipient_directory_entry",
+  "recipient_directory_checked_at",
+  "buyer_delivery_status",
+  "recipient_delivery_at",
+  "recipient_acknowledgement_file",
+  "recipient_delivery_message",
   "section_break_commercial_approval",
   "commercial_status",
   "commercial_reason",
@@ -374,6 +390,60 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "fieldname": "status_check_attempts",
+   "fieldtype": "Int",
+   "label": "Intentos de consulta DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_status_check_at",
+   "fieldtype": "Datetime",
+   "label": "Próxima consulta DGII",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "submission_retry_attempts",
+   "fieldtype": "Int",
+   "label": "Reintentos de envío por contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_submission_retry_at",
+   "fieldtype": "Datetime",
+   "label": "Próximo reintento de envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_last_attempt_at",
+   "fieldtype": "Datetime",
+   "label": "Último intento de envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_idempotency_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Identificador estable de reintento",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_payload_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Huella del XML usado en reintentos",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "submission_recovery_checkpoint",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Esperar estado final de recuperación",
+   "read_only": 1
+  },
+  {
    "default": "No informado",
    "fieldname": "sequence_usage_status",
    "fieldtype": "Select",
@@ -385,6 +455,58 @@
    "fieldname": "dgii_response_message",
    "fieldtype": "Long Text",
    "label": "Respuesta DGII completa (JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_recipient_delivery",
+   "fieldtype": "Section Break",
+   "label": "Directorio y entrega al comprador"
+  },
+  {
+   "default": "No evaluado",
+   "fieldname": "recipient_directory_status",
+   "fieldtype": "Select",
+   "label": "Estado en directorio DGII",
+   "options": "No evaluado\nNo consultado\nEncontrado\nNo registrado\nSin RNC para consultar\nError de consulta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipient_directory_entry",
+   "fieldtype": "Link",
+   "label": "Registro de emisor electrónico",
+   "options": "DGII Electronic Issuer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipient_directory_checked_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha de consulta al directorio",
+   "read_only": 1
+  },
+  {
+   "default": "No evaluado",
+   "fieldname": "buyer_delivery_status",
+   "fieldtype": "Select",
+   "label": "Estado de entrega al comprador",
+   "options": "No evaluado\nPendiente\nEn curso\nXML recibido\nARECF rechazado\nRI requerida\nError de consulta\nFallo de conexión\nEnvío incierto\nError de respuesta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipient_delivery_at",
+   "fieldtype": "Datetime",
+   "label": "Fecha del último intento de entrega",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipient_acknowledgement_file",
+   "fieldtype": "Attach",
+   "label": "ARECF firmado por el comprador",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipient_delivery_message",
+   "fieldtype": "Long Text",
+   "label": "Respuesta de entrega al comprador",
    "read_only": 1
   },
   {

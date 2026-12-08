@@ -1,4 +1,5 @@
 import errno
+import hashlib
 import socket
 
 import requests
@@ -7,6 +8,8 @@ import requests
 RETRYABLE_SUBMISSION_STATUSES = frozenset({"No enviado", "Fallo de red"})
 BULK_ECF_ACTIONS = frozenset({"sign_and_send", "send_signed", "sign_only"})
 SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
+STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
+SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 
 
 def is_submission_allowed(status):
@@ -19,6 +22,47 @@ def is_manual_invoice_retry_allowed(status):
 
 def is_sales_invoice_auto_submission_ready(ecf_type, status, has_signed_xml):
     return str(ecf_type or "") in SALES_INVOICE_ECF_TYPES and status == "No enviado" and bool(has_signed_xml)
+
+
+def status_check_backoff_minutes(attempt):
+    try:
+        attempt = max(int(attempt or 1), 1)
+    except (TypeError, ValueError):
+        attempt = 1
+    return STATUS_CHECK_BACKOFF_MINUTES[min(attempt - 1, len(STATUS_CHECK_BACKOFF_MINUTES) - 1)]
+
+
+def submission_retry_backoff_minutes(attempt):
+    try:
+        attempt = max(int(attempt or 1), 1)
+    except (TypeError, ValueError):
+        attempt = 1
+    return SUBMISSION_RETRY_BACKOFF_MINUTES[
+        min(attempt - 1, len(SUBMISSION_RETRY_BACKOFF_MINUTES) - 1)
+    ]
+
+
+def is_contingency_ri_allowed(status, has_signed_xml, environment):
+    return status == "Fallo de red" and bool(has_signed_xml) and environment == "eCF"
+
+
+def recovery_deadline_status(deadline, current_time):
+    if not deadline:
+        return "Sin ventana de recuperación"
+    return "Plazo excedido" if current_time > deadline else "Dentro del plazo"
+
+
+def build_submission_idempotency_key(environment, issuer_rnc, encf):
+    identity = f"{environment}|{issuer_rnc}|{encf}"
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def validate_submission_payload_hash(expected_hash, xml_content):
+    payload = xml_content if isinstance(xml_content, bytes) else str(xml_content).encode("utf-8")
+    payload_hash = hashlib.sha256(payload).hexdigest()
+    if expected_hash and expected_hash != payload_hash:
+        raise ValueError("El XML firmado cambió después del primer intento; se bloquea el reenvío para evitar duplicados.")
+    return payload_hash
 
 
 def is_definite_connection_failure(error):
