@@ -18,6 +18,7 @@ REQUIRED_DOCTYPES = {
     "ECF Received Document",
     "ECF Sequence",
     "ECF Settings",
+    "DGII Electronic Issuer",
     "DGII Fiscal Report",
     "DGII Fiscal Report Line",
     "DGII Fiscal Report 606",
