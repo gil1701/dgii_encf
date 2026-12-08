@@ -6,6 +6,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_a
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_anecf_state_blocking,
     is_contingency_ri_allowed,
+    is_deferred_submission_ri_allowed,
     is_manual_invoice_retry_allowed,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
@@ -27,6 +28,7 @@ def get_sales_invoice_ecf_state(name):
             "dgii_environment",
             "anecf_status",
             "signed_xml",
+            "deferred_submission",
             "track_id",
             "recipient_directory_status",
             "buyer_delivery_status",
@@ -50,7 +52,16 @@ def get_sales_invoice_ecf_state(name):
         document.dgii_environment,
         document.anecf_status,
     ) and not is_cancelled and not is_contingency_replacement(document.contingency_replacement)
-    document.printable = bool(document.signed_xml and (accepted_printable or contingency_printable))
+    deferred_printable = is_deferred_submission_ri_allowed(
+        document.dgii_status,
+        document.signed_xml,
+        document.dgii_environment,
+        document.deferred_submission,
+        document.anecf_status,
+    ) and not is_contingency_replacement(document.contingency_replacement)
+    document.printable = bool(
+        document.signed_xml and (accepted_printable or contingency_printable or deferred_printable)
+    )
     document.pop("signed_xml", None)
     return document
 

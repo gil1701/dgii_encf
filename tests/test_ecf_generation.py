@@ -102,6 +102,109 @@ def settings_data():
 
 
 class ECFGenerationTests(unittest.TestCase):
+    def test_deferred_indicator_is_valid_for_each_supported_full_ecf_type(self):
+        p12, password = make_test_certificate()
+        settings = settings_data()
+        settings.update({"environment": "eCF", "dgii_deferred_submission_authorized": 1})
+
+        for ecf_type in ("31", "32", "33", "34", "44", "45", "46"):
+            invoice = invoice_data(ecf_type)
+            invoice["deferred_submission"] = True
+            invoice["source_doctype"] = "Sales Invoice"
+            if ecf_type in {"33", "34"}:
+                invoice["reference"] = {
+                    "encf": "E3100000000009",
+                    "date": "2026-11-01" if ecf_type == "33" else "2026-10-25",
+                    "modification_code": "3",
+                    "reason": "Ajuste de prueba",
+                    "total": "236.00",
+                }
+            elif ecf_type == "32":
+                invoice["items"][0].update(
+                    {"dgii_tax_indicator": "3", "rate": "125000.00", "net_amount": "250000.00"}
+                )
+                invoice.update(
+                    {"grand_total": "250000.00", "total_taxes_and_charges": "0.00", "taxes": [], "outstanding_amount": "250000.00"}
+                )
+            elif ecf_type == "44":
+                invoice["items"][0].update({"dgii_tax_indicator": "4", "rate": "100.00", "net_amount": "200.00"})
+                invoice.update(
+                    {"grand_total": "200.00", "total_taxes_and_charges": "0.00", "taxes": [], "outstanding_amount": "200.00"}
+                )
+            elif ecf_type == "46":
+                invoice["items"][0].update({"dgii_tax_indicator": "3", "rate": "100.00", "net_amount": "200.00"})
+                invoice.update(
+                    {"grand_total": "200.00", "total_taxes_and_charges": "0.00", "taxes": [], "outstanding_amount": "200.00"}
+                )
+                invoice["buyer"].update({"foreign_id": "EXT-123", "country": "Estados Unidos"})
+                invoice["export"] = {
+                    "destination_country": "Estados Unidos",
+                    "shipment_date": "2026-11-25",
+                    "shipment_number": "EMB-2026-01",
+                    "container_number": "CONT-123",
+                    "port_of_loading": "Puerto Caucedo",
+                    "delivery_terms": "FOB",
+                    "fob_total": "200.00",
+                    "insurance": "1.00",
+                    "freight": "2.00",
+                    "other_charges": "3.00",
+                    "customs_regime": "Exportación definitiva",
+                    "port_of_exit": "Puerto Caucedo",
+                    "port_of_discharge": "Miami",
+                }
+
+            with self.subTest(ecf_type=ecf_type):
+                signed_xml = sign_xml(build_ecf_xml(invoice, settings), p12, password)
+                root = etree.fromstring(signed_xml)
+                self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorEnvioDiferido"), "1")
+                validate_ecf_xml(signed_xml, ecf_type, f"E{ecf_type}0000000001")
+
+    def test_deferred_type_32_below_rfce_threshold_is_rejected(self):
+        invoice = invoice_data("32")
+        invoice["deferred_submission"] = True
+        settings = settings_data()
+        settings.update({"environment": "eCF", "dgii_deferred_submission_authorized": 1})
+
+        with self.assertRaisesRegex(ValueError, "RFCE.*no admite el indicador"):
+            build_ecf_xml(invoice, settings)
+
+    def test_authorized_deferred_submission_is_marked_in_the_signed_ecf_payload(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("31")
+        invoice["deferred_submission"] = True
+        settings = settings_data()
+        settings.update(
+            {
+                "environment": "eCF",
+                "dgii_deferred_submission_authorized": 1,
+            }
+        )
+
+        xml = sign_xml(build_ecf_xml(invoice, settings), p12, password)
+        root = etree.fromstring(xml)
+
+        self.assertEqual(root.findtext("Encabezado/IdDoc/IndicadorEnvioDiferido"), "1")
+        validate_ecf_xml(xml, "31", "E310000000001")
+
+    def test_deferred_submission_rejects_missing_authorization_and_non_production(self):
+        invoice = invoice_data("31")
+        invoice["deferred_submission"] = True
+
+        for environment, authorized, message in (
+            ("eCF", 0, "autorización previa"),
+            ("TesteCF", 1, "solo puede usarse en producción"),
+        ):
+            settings = settings_data()
+            settings.update(
+                {
+                    "environment": environment,
+                    "dgii_deferred_submission_authorized": authorized,
+                }
+            )
+            with self.subTest(environment=environment):
+                with self.assertRaisesRegex(ValueError, message):
+                    build_ecf_xml(invoice, settings)
+
     def test_builds_all_remaining_ecf_types_against_their_dgii_schemas(self):
         p12, password = make_test_certificate()
         cases = {}

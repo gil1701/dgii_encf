@@ -6,6 +6,10 @@ frappe.ui.form.on("ECF Document", {
 		}
 		const is_accepted = ["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_status);
 		const is_contingency = frm.doc.dgii_status === "Fallo de red" && frm.doc.dgii_environment === "eCF";
+		const is_deferred_submission =
+			frm.doc.deferred_submission &&
+			frm.doc.dgii_environment === "eCF" &&
+			["No enviado", "Envío en curso", "Fallo de red", "Enviado", "En proceso", "No encontrado", "Envío incierto"].includes(frm.doc.dgii_status);
 		const is_cancelled = [
 			"Preparada",
 			"Anulando",
@@ -14,7 +18,7 @@ frappe.ui.form.on("ECF Document", {
 			"Resultado parcial",
 			"Resultado incierto",
 		].includes(frm.doc.anecf_status);
-		if (!is_cancelled && frm.doc.signed_xml && (is_accepted || is_contingency)) {
+		if (!is_cancelled && frm.doc.signed_xml && (is_accepted || is_contingency || is_deferred_submission)) {
 			frm.add_custom_button(
 				__("Representación impresa"),
 				() => {

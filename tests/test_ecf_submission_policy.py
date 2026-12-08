@@ -10,16 +10,65 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_manual_invoice_retry_allowed,
     build_submission_idempotency_key,
     is_contingency_ri_allowed,
+    is_deferred_submission_ri_allowed,
+    deferred_submission_deadline,
+    deferred_submission_deadline_status,
     recovery_deadline_status,
     submission_retry_backoff_minutes,
     is_sales_invoice_auto_submission_ready,
     is_submission_allowed,
     status_check_backoff_minutes,
     validate_submission_payload_hash,
+    validate_deferred_submission,
 )
 
 
 class ECFSubmissionPolicyTests(unittest.TestCase):
+    def test_deferred_submission_requires_production_authorization_and_supported_type(self):
+        self.assertFalse(validate_deferred_submission(0, "31", "TesteCF", 0))
+        self.assertTrue(validate_deferred_submission("1", "31", "eCF", 1))
+
+        for ecf_type, environment, authorized, message in (
+            ("31", "eCF", 0, "autorización previa"),
+            ("31", "TesteCF", 1, "solo puede usarse en producción"),
+            ("41", "eCF", 1, "no admite el indicador"),
+        ):
+            with self.subTest(ecf_type=ecf_type, environment=environment):
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_deferred_submission(1, ecf_type, environment, authorized)
+
+    def test_deferred_ri_requires_signed_production_xml_and_non_rejected_state(self):
+        self.assertTrue(is_deferred_submission_ri_allowed("En proceso", True, "eCF", True))
+        self.assertTrue(is_deferred_submission_ri_allowed("Aceptado", True, "eCF", True))
+        self.assertFalse(is_deferred_submission_ri_allowed("Rechazado", True, "eCF", True))
+        self.assertFalse(is_deferred_submission_ri_allowed("En proceso", False, "eCF", True))
+        self.assertFalse(is_deferred_submission_ri_allowed("En proceso", True, "TesteCF", True))
+        self.assertFalse(is_deferred_submission_ri_allowed("En proceso", True, "eCF", False))
+        self.assertFalse(
+            is_deferred_submission_ri_allowed("En proceso", True, "eCF", True, "Resultado incierto")
+        )
+
+    def test_deferred_submission_deadline_supports_only_the_authorized_windows(self):
+        from datetime import datetime, timedelta
+
+        issue_date = "2026-12-08"
+        issue_time = "07:18:00"
+        deadline_24h = deferred_submission_deadline(issue_date, issue_time, "24")
+        deadline_96h = deferred_submission_deadline(issue_date, issue_time, "96")
+        self.assertEqual(deadline_24h, datetime(2026, 12, 9, 7, 18))
+        self.assertEqual(deadline_96h, datetime(2026, 12, 12, 7, 18))
+        with self.assertRaisesRegex(ValueError, "24 horas o 96 horas"):
+            deferred_submission_deadline(issue_date, issue_time, "48")
+
+        self.assertEqual(
+            deferred_submission_deadline_status(deadline_24h, deadline_24h), "Dentro del plazo"
+        )
+        self.assertEqual(
+            deferred_submission_deadline_status(deadline_24h, deadline_24h + timedelta(seconds=1)),
+            "Plazo excedido",
+        )
+        self.assertEqual(deferred_submission_deadline_status(None, deadline_24h), "No aplica")
+
     def test_status_check_backoff_grows_exponentially_and_is_capped(self):
         self.assertEqual(
             [status_check_backoff_minutes(attempt) for attempt in range(1, 8)],
@@ -121,6 +170,7 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         self.assertFalse(is_sales_invoice_auto_submission_ready("33", "Aceptado", True))
         self.assertFalse(is_sales_invoice_auto_submission_ready("34", "No enviado", False))
         self.assertFalse(is_sales_invoice_auto_submission_ready("41", "No enviado", True))
+        self.assertFalse(is_sales_invoice_auto_submission_ready("31", "No enviado", True, True))
 
 
 if __name__ == "__main__":

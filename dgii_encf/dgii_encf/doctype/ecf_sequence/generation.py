@@ -12,7 +12,13 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     validate_sales_invoice_note_fields,
     validate_sales_invoice_ecf_type,
 )
-from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_sales_invoice_auto_submission_ready
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+    deferred_submission_deadline,
+    deferred_submission_deadline_status,
+    is_sales_invoice_auto_submission_ready,
+    validate_deferred_submission,
+)
+from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import is_rfce_required
 from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
     is_contingency_replacement,
     validate_replacement_context,
@@ -26,8 +32,22 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax import (
 )
 
 
+def _deferred_submission_requested(document):
+    getter = getattr(document, "get", None)
+    value = getter("dgii_deferred_submission") if callable(getter) else getattr(
+        document, "dgii_deferred_submission", None
+    )
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def validate_sales_invoice_ecf(invoice, method=None):
+    deferred_submission = _deferred_submission_requested(invoice)
     if not is_electronic_invoicing_enabled(invoice.company):
+        if deferred_submission:
+            frappe.throw(
+                _("No se puede usar el envío diferido mientras la facturación electrónica esté pausada."),
+                frappe.ValidationError,
+            )
         if is_contingency_replacement(getattr(invoice, "dgii_contingency_replacement", 0)):
             frappe.throw(
                 _("Activa la facturación electrónica para emitir el e-CF de reemplazo de contingencia."),
@@ -43,6 +63,38 @@ def validate_sales_invoice_ecf(invoice, method=None):
         )
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
+
+    if deferred_submission:
+        if is_contingency_replacement(invoice.get("dgii_contingency_replacement")):
+            frappe.throw(
+                _("Un reemplazo de comprobante físico por contingencia no puede emitirse en modalidad diferida."),
+                frappe.ValidationError,
+            )
+        settings = frappe.get_cached_doc("ECF Settings", invoice.company)
+        try:
+            validate_deferred_submission(
+                deferred_submission,
+                ecf_type,
+                settings.environment,
+                settings.dgii_deferred_submission_authorized,
+            )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
+        try:
+            if is_rfce_required(
+                ecf_type,
+                invoice.get("currency"),
+                invoice.get("grand_total"),
+                invoice.get("dgii_contingency_replacement"),
+            ):
+                frappe.throw(
+                    _(
+                        "El e-CF 32 menor a RD$250,000 se transmite como RFCE, cuyo formato no admite el indicador de envío diferido."
+                    ),
+                    frappe.ValidationError,
+                )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
 
     if is_contingency_replacement(invoice.get("dgii_contingency_replacement")):
         if not ecf_type:
@@ -172,6 +224,7 @@ def generate_ecf_for_sales_invoice(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
     validate_sales_invoice_ecf(invoice, method)
+    deferred_submission = _deferred_submission_requested(invoice)
     original_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
@@ -206,6 +259,7 @@ def generate_ecf_for_sales_invoice(invoice, method=None):
         ecf_document.ecf_type,
         ecf_document.dgii_status,
         ecf_document.signed_xml,
+        deferred_submission=deferred_submission,
     ):
         frappe.enqueue(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_sales_invoice_ecf_submission",
@@ -278,7 +332,7 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
     existing = frappe.db.get_value(
         "ECF Document",
         {source_field: source.name},
-        ["ecf_type", "encf", "contingency_replacement"],
+        ["ecf_type", "encf", "contingency_replacement", "deferred_submission"],
         as_dict=True,
     )
     if existing:
@@ -290,6 +344,12 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
         if is_contingency_replacement(existing.contingency_replacement) != source_is_replacement:
             frappe.throw(
                 _("La clasificación de reemplazo de contingencia no coincide con el e-CF ya asociado."),
+                frappe.ValidationError,
+            )
+        source_deferred_submission = _deferred_submission_requested(source)
+        if source_doctype == "Sales Invoice" and bool(existing.deferred_submission) != source_deferred_submission:
+            frappe.throw(
+                _("La modalidad de envío diferido no coincide con el e-CF ya asociado."),
                 frappe.ValidationError,
             )
         source.db_set(encf_field, existing.encf, update_modified=False)
@@ -337,6 +397,7 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
     grand_total = _source_total(source, source_doctype)
     if ecf_type == "34":
         grand_total = abs(grand_total)
+    deferred_submission = source_doctype == "Sales Invoice" and _deferred_submission_requested(source)
 
     document_values = {
         "doctype": "ECF Document",
@@ -366,7 +427,30 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
             "contingency_receipt_number": (
                 str(source.get("dgii_contingency_receipt_number") or "").strip() if is_replacement else None
             ),
+            "deferred_submission": int(deferred_submission),
         })
+        if deferred_submission:
+            settings = frappe.get_cached_doc("ECF Settings", source.company)
+            try:
+                deadline = deferred_submission_deadline(
+                    source.get("posting_date") or source.get("transaction_date") or today(),
+                    source.get("posting_time") or now_datetime().time(),
+                    settings.dgii_deferred_submission_deadline_hours,
+                )
+            except ValueError as error:
+                frappe.throw(_(str(error)), frappe.ValidationError)
+            document_values.update(
+                {
+                    "deferred_submission": 1,
+                    "deferred_submission_deadline_hours": int(
+                        settings.dgii_deferred_submission_deadline_hours or 24
+                    ),
+                    "deferred_submission_deadline_at": deadline,
+                    "deferred_submission_deadline_status": deferred_submission_deadline_status(
+                        deadline, now_datetime()
+                    ),
+                }
+            )
     if (
         source_doctype == "Sales Invoice"
         and ecf_type in {"33", "34"}

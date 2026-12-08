@@ -110,6 +110,21 @@
  {
   "doctype": "Custom Field",
   "dt": "Sales Invoice",
+  "fieldname": "dgii_deferred_submission",
+  "fieldtype": "Check",
+  "label": "Emitir en modalidad de envío diferido",
+  "description": "Marca solo para una operación bajo la modalidad de envío diferido y si DGII autorizó previamente a esta empresa. Se incluye el indicador DGII en el e-CF.",
+  "default": "0",
+  "insert_after": "dgii_contingency_receipt_number",
+  "depends_on": "eval:['31', '32', '33', '34', '44', '45', '46'].includes(doc.dgii_ecf_type) && !doc.dgii_contingency_replacement",
+  "module": "dgii_encf",
+  "name": "Sales Invoice-dgii_deferred_submission",
+  "read_only": 0,
+  "reqd": 0
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Sales Invoice",
   "fieldname": "dgii_modified_ecf_document",
   "fieldtype": "Link",
   "label": "e-CF original modificado",

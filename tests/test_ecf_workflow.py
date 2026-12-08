@@ -1,13 +1,101 @@
 import unittest
+from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import (
     poll_dgii_status_until_terminal,
     process_pending_status_checks,
     run_validate_sign_send,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document import ecf_document as ecf_document_controller
 
 
 class ECFValidationWorkflowTests(unittest.TestCase):
+    def test_deferred_xml_requires_matching_document_flag_and_current_authorization(self):
+        document = SimpleNamespace(deferred_submission=1, ecf_type="31")
+        settings = SimpleNamespace(
+            environment="eCF",
+            dgii_deferred_submission_authorized=0,
+        )
+        xml = b"<ECF><Encabezado><IdDoc><IndicadorEnvioDiferido>1</IndicadorEnvioDiferido></IdDoc></Encabezado></ECF>"
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        fake_frappe = SimpleNamespace(ValidationError=ValueError, throw=throw)
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "_", lambda message: message
+        ):
+            with self.assertRaisesRegex(ValueError, "autorización previa"):
+                ecf_document_controller._assert_deferred_submission_configuration(document, settings, xml)
+
+    def test_deferred_xml_indicator_must_match_document_state(self):
+        document = SimpleNamespace(deferred_submission=0, ecf_type="31")
+        settings = SimpleNamespace(environment="eCF", dgii_deferred_submission_authorized=1)
+        xml = b"<ECF><Encabezado><IdDoc><IndicadorEnvioDiferido>1</IndicadorEnvioDiferido></IdDoc></Encabezado></ECF>"
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        fake_frappe = SimpleNamespace(ValidationError=ValueError, throw=throw)
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "_", lambda message: message
+        ):
+            with self.assertRaisesRegex(ValueError, "no coincide con su XML firmado"):
+                ecf_document_controller._assert_deferred_submission_configuration(document, settings, xml)
+    def test_deadline_scheduler_marks_only_past_due_unsent_deferred_documents(self):
+        now = datetime(2026, 12, 9, 7, 18, 1)
+        get_all = Mock(return_value=[SimpleNamespace(name="ECF-1")])
+        set_value = Mock()
+        fake_frappe = SimpleNamespace(get_all=get_all, db=SimpleNamespace(set_value=set_value))
+
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "now_datetime", return_value=now
+        ):
+            self.assertEqual(ecf_document_controller.update_deferred_submission_deadlines(), 1)
+
+        self.assertEqual(
+            get_all.call_args.kwargs["filters"],
+            {
+                "deferred_submission": 1,
+                "deferred_submission_deadline_status": "Dentro del plazo",
+                "deferred_submission_deadline_at": ["<", now],
+                "dgii_status": ["in", ["No enviado", "Fallo de red"]],
+            },
+        )
+        set_value.assert_called_once_with(
+            "ECF Document",
+            "ECF-1",
+            "deferred_submission_deadline_status",
+            "Plazo excedido",
+            update_modified=False,
+        )
+
+    def test_submission_attempt_updates_an_expired_deferred_window(self):
+        set_value = Mock()
+        fake_frappe = SimpleNamespace(db=SimpleNamespace(set_value=set_value))
+        now = datetime(2026, 12, 9, 7, 18, 1)
+        deadline = datetime(2026, 12, 9, 7, 18)
+        document = SimpleNamespace(
+            name="ECF-1",
+            deferred_submission=1,
+            deferred_submission_deadline_at=deadline,
+            deferred_submission_deadline_status="Dentro del plazo",
+        )
+
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "now_datetime", return_value=now
+        ), patch.object(ecf_document_controller, "get_datetime", return_value=deadline):
+            ecf_document_controller._update_deferred_submission_deadline_status(document)
+
+        set_value.assert_called_once_with(
+            "ECF Document",
+            "ECF-1",
+            "deferred_submission_deadline_status",
+            "Plazo excedido",
+            update_modified=False,
+        )
     def test_generates_signs_persists_and_sends_in_order(self):
         actions = []
 

@@ -57,6 +57,16 @@ class ECFSettings(Document):
         validate_payment_withholding_accounts(self)
         previous = self.get_doc_before_save()
         self._validate_production_certificate_authorization(previous)
+        if self.environment != "eCF":
+            self.dgii_deferred_submission_authorized = 0
+        if self.dgii_deferred_submission_authorized:
+            if str(self.dgii_deferred_submission_deadline_hours or "24") not in {"24", "96"}:
+                frappe.throw(
+                    _("El plazo autorizado de envío diferido debe ser 24 horas o 96 horas para aerolíneas."),
+                    frappe.ValidationError,
+                )
+        else:
+            self.dgii_deferred_submission_deadline_hours = "24"
         if (
             self.environment == "eCF"
             and self.certificate_file

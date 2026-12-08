@@ -393,6 +393,7 @@ def extract_ecf_print_data(xml_content):
     return {
         "ecf_type": ecf_type,
         "ecf_type_label": ECF_TYPE_LABELS[ecf_type],
+        "deferred_submission": _text(id_doc, "IndicadorEnvioDiferido") == "1",
         "encf": _text(id_doc, "eNCF"),
         "sequence_expiry": _text(id_doc, "FechaVencimientoSecuencia"),
         "issue_date": _text(issuer, "FechaEmision"),
@@ -521,10 +522,23 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     if environment in {"TesteCF", "CerteCF"}:
         test_notice = f'<div class="test-notice">Ambiente {escape(environment)}: documento de prueba, sin validez fiscal.</div>'
     contingency_notice = ""
-    if contingency and dgii_status == "Fallo de red" and environment == "eCF":
+    if contingency and dgii_status == "Fallo de red" and environment == "eCF" and not data.get("deferred_submission"):
         contingency_notice = (
             '<div class="contingency-notice">e-CF emitido en modalidad de Contingencia, el cual podrá ser '
             "consultado para su validez fiscal, a partir de las setenta y dos (72) horas.</div>"
+        )
+    deferred_notice = ""
+    if data.get("deferred_submission") and environment == "eCF":
+        try:
+            consultation_hours = int(data.get("deferred_submission_deadline_hours") or 24)
+        except (TypeError, ValueError):
+            consultation_hours = 24
+        if consultation_hours not in {24, 96}:
+            consultation_hours = 24
+        deferred_notice = (
+            '<div class="contingency-notice"><strong>e-CF emitido en modalidad Envío Diferido.</strong> '
+            f"Podrá consultarse a partir de las {consultation_hours} horas mediante el código QR para verificar "
+            "su validez fiscal.</div>"
         )
     other_currency = data.get("other_currency") or {}
     other_currency_notice = ""
@@ -593,6 +607,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
         </div>
         {test_notice}
         {contingency_notice}
+        {deferred_notice}
         {other_currency_notice}
         {buyer_html}
         <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
@@ -631,6 +646,7 @@ def ecf_print_html(name):
     from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
         is_anecf_state_blocking,
         is_contingency_ri_allowed,
+        is_deferred_submission_ri_allowed,
     )
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _expected_ecf_total
     from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
@@ -651,19 +667,8 @@ def ecf_print_html(name):
         document.dgii_environment,
         document.anecf_status,
     )
-    if not document.signed_xml or not (is_accepted or is_contingency):
-        frappe.throw(
-            _("La representación requiere aceptación DGII o un XML firmado con fallo de conexión confirmado en eCF."),
-            frappe.ValidationError,
-        )
-    if document.sales_invoice and is_accepted:
-        from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
-
-        if not is_ri_alternative_allowed(document.recipient_directory_status):
-            frappe.throw(
-                _("La representación impresa no se ofrece porque falta confirmar el directorio DGII."),
-                frappe.ValidationError,
-            )
+    if not document.signed_xml:
+        frappe.throw(_("La representación impresa requiere un XML firmado."), frappe.ValidationError)
     environment = document.dgii_environment
     if not environment:
         frappe.throw(_("Consulta el estado en DGII para registrar el ambiente usado antes de imprimir."))
@@ -689,8 +694,25 @@ def ecf_print_html(name):
         )
         verify_xml_signature(signed_content)
         data = extract_ecf_print_data(signed_content)
+        data["deferred_submission_deadline_hours"] = document.deferred_submission_deadline_hours
         if data["ecf_type"] != str(document.ecf_type):
             raise ValueError("El tipo de e-CF del XML no coincide con el documento.")
+        is_deferred_submission = is_deferred_submission_ri_allowed(
+            document.dgii_status,
+            bool(document.signed_xml),
+            environment,
+            data["deferred_submission"],
+            document.anecf_status,
+        )
+        if not (is_accepted or is_contingency or is_deferred_submission):
+            raise ValueError(
+                "La RI requiere aceptación DGII, una contingencia de conexión confirmada o una modalidad de envío diferido autorizada."
+            )
+        if document.sales_invoice and is_accepted and not data["deferred_submission"]:
+            from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
+
+            if not is_ri_alternative_allowed(document.recipient_directory_status):
+                raise ValueError("La representación impresa no se ofrece porque falta confirmar el directorio DGII.")
         qr_url = build_dgii_qr_url(
             ecf_type=data["ecf_type"],
             environment=environment,

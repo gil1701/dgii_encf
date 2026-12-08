@@ -95,6 +95,7 @@ scheduler_events = {
         "*/1 * * * *": [
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_pending_ecf_submission_retries",
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.update_deferred_submission_deadlines",
         ],
     },
 }
@@ -112,6 +113,7 @@ fixtures = [
                     "Sales Invoice-dgii_contingency_replacement",
                     "Sales Invoice-dgii_contingency_record",
                     "Sales Invoice-dgii_contingency_receipt_number",
+                    "Sales Invoice-dgii_deferred_submission",
                     "Sales Invoice-dgii_modified_ecf_document",
                     "Sales Invoice-dgii_modification_code",
                     "Sales Invoice-dgii_modification_reason",

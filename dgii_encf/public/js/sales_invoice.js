@@ -74,6 +74,7 @@ function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {
 	const fields = [
 		"dgii_ecf_type",
 		"dgii_encf",
+		"dgii_deferred_submission",
 		"dgii_modified_ecf_document",
 		"dgii_modification_code",
 		"dgii_modification_reason",

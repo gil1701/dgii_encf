@@ -75,6 +75,10 @@
   "contingency_replacement",
   "contingency_record",
   "contingency_receipt_number",
+  "deferred_submission",
+  "deferred_submission_deadline_hours",
+  "deferred_submission_deadline_at",
+  "deferred_submission_deadline_status",
   "section_break_recipient_delivery",
   "recipient_directory_status",
   "recipient_directory_entry",
@@ -527,6 +531,34 @@
    "fieldname": "contingency_receipt_number",
    "fieldtype": "Data",
    "label": "Comprobante físico reemplazado",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "deferred_submission",
+   "fieldtype": "Check",
+   "label": "Envío diferido autorizado",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.deferred_submission",
+   "fieldname": "deferred_submission_deadline_hours",
+   "fieldtype": "Int",
+   "label": "Plazo autorizado (horas)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deferred_submission_deadline_at",
+   "fieldtype": "Datetime",
+   "label": "Límite de envío diferido",
+   "read_only": 1
+  },
+  {
+   "default": "No aplica",
+   "fieldname": "deferred_submission_deadline_status",
+   "fieldtype": "Select",
+   "label": "Estado del plazo diferido",
+   "options": "No aplica\nDentro del plazo\nPlazo excedido",
    "read_only": 1
   },
   {

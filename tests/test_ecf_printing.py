@@ -134,6 +134,42 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(data["items"][0]["tax_amount"], "18.00")
         self.assertEqual(data["totals"]["MontoTotal"], "118.00")
 
+    def test_deferred_ri_shows_the_required_consultation_window(self):
+        xml = SAMPLE_ECF.replace(
+            b"<FechaVencimientoSecuencia>31-12-2028</FechaVencimientoSecuencia>",
+            b"<FechaVencimientoSecuencia>31-12-2028</FechaVencimientoSecuencia>"
+            b"<IndicadorEnvioDiferido>1</IndicadorEnvioDiferido>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(
+            data,
+            "qr",
+            environment="eCF",
+            dgii_status="Fallo de red",
+            contingency=True,
+        )
+
+        self.assertTrue(data["deferred_submission"])
+        self.assertIn("e-CF emitido en modalidad Envío Diferido", html)
+        self.assertIn("consultarse a partir de las 24 horas mediante el código QR", html)
+        self.assertNotIn("DOCUMENTO NO VÁLIDO PARA FINES FISCALES", html)
+        self.assertNotIn("modalidad de Contingencia", html)
+
+    def test_deferred_ri_uses_the_authorized_airline_consultation_window(self):
+        data = extract_ecf_print_data(
+            SAMPLE_ECF.replace(
+                b"<FechaVencimientoSecuencia>31-12-2028</FechaVencimientoSecuencia>",
+                b"<FechaVencimientoSecuencia>31-12-2028</FechaVencimientoSecuencia>"
+                b"<IndicadorEnvioDiferido>1</IndicadorEnvioDiferido>",
+            )
+        )
+        data["deferred_submission_deadline_hours"] = 96
+
+        html = render_ecf_print_html(data, "qr", environment="eCF", dgii_status="En proceso")
+
+        self.assertIn("consultarse a partir de las 96 horas mediante el código QR", html)
+
     def test_received_ecf_print_requires_a_dgii_accepted_status_and_official_environment(self):
         document = SimpleNamespace(
             document_kind="e-CF recibido",

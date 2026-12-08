@@ -1,6 +1,7 @@
 import errno
 import hashlib
 import socket
+from datetime import datetime, time, timedelta
 
 import requests
 
@@ -10,6 +11,20 @@ BULK_ECF_ACTIONS = frozenset({"sign_and_send", "send_signed", "sign_only"})
 SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
 STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
+DEFERRED_SUBMISSION_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
+DEFERRED_RI_STATUSES = frozenset(
+    {
+        "No enviado",
+        "Envío en curso",
+        "Fallo de red",
+        "Enviado",
+        "En proceso",
+        "No encontrado",
+        "Envío incierto",
+        "Aceptado",
+        "Aceptado condicional",
+    }
+)
 ANECF_UNCERTAIN_STATUSES = frozenset(
     {"Preparada", "Anulando", "Anulación confirmada", "Rechazada", "Resultado parcial", "Resultado incierto"}
 )
@@ -23,8 +38,13 @@ def is_manual_invoice_retry_allowed(status):
     return status == "Fallo de red"
 
 
-def is_sales_invoice_auto_submission_ready(ecf_type, status, has_signed_xml):
-    return str(ecf_type or "") in SALES_INVOICE_ECF_TYPES and status == "No enviado" and bool(has_signed_xml)
+def is_sales_invoice_auto_submission_ready(ecf_type, status, has_signed_xml, deferred_submission=False):
+    return (
+        not deferred_submission
+        and str(ecf_type or "") in SALES_INVOICE_ECF_TYPES
+        and status == "No enviado"
+        and bool(has_signed_xml)
+    )
 
 
 def status_check_backoff_minutes(attempt):
@@ -56,6 +76,53 @@ def is_contingency_ri_allowed(status, has_signed_xml, environment, anecf_status=
         and environment == "eCF"
         and not is_anecf_state_blocking(anecf_status)
     )
+
+
+def validate_deferred_submission(requested, ecf_type, environment, authorized):
+    requested = str(requested or "").strip().lower() in {"1", "true", "yes", "on"}
+    if not requested:
+        return False
+    authorized = str(authorized or "").strip().lower() in {"1", "true", "yes", "on"}
+    if not authorized:
+        raise ValueError("La modalidad de envío diferido requiere autorización previa de DGII registrada en ECF Settings.")
+    if environment != "eCF":
+        raise ValueError("El envío diferido solo puede usarse en producción después de la autorización de DGII.")
+    if str(ecf_type or "") not in DEFERRED_SUBMISSION_ECF_TYPES:
+        raise ValueError(f"El e-CF {ecf_type or '(vacío)'} no admite el indicador de envío diferido en su XSD DGII.")
+    return True
+
+
+def is_deferred_submission_ri_allowed(status, has_signed_xml, environment, deferred_submission, anecf_status=None):
+    return (
+        deferred_submission
+        and status in DEFERRED_RI_STATUSES
+        and bool(has_signed_xml)
+        and environment == "eCF"
+        and not is_anecf_state_blocking(anecf_status)
+    )
+
+
+def deferred_submission_deadline(posting_date, posting_time, authorized_hours):
+    try:
+        authorized_hours = int(authorized_hours or 24)
+        issue_date = datetime.fromisoformat(str(posting_date)).date()
+        issue_time = time.fromisoformat(str(posting_time or "00:00:00"))
+    except (TypeError, ValueError) as error:
+        raise ValueError("La fecha u hora de la operación no permite calcular el plazo de envío diferido.") from error
+    if authorized_hours not in {24, 96}:
+        raise ValueError("El plazo autorizado de envío diferido debe ser 24 horas o 96 horas para aerolíneas.")
+    return datetime.combine(issue_date, issue_time) + timedelta(hours=authorized_hours)
+
+
+def deferred_submission_deadline_status(deadline, now):
+    if not deadline:
+        return "No aplica"
+    try:
+        deadline = deadline if isinstance(deadline, datetime) else datetime.fromisoformat(str(deadline))
+        now = now if isinstance(now, datetime) else datetime.fromisoformat(str(now))
+    except (TypeError, ValueError):
+        return "No aplica"
+    return "Plazo excedido" if now > deadline else "Dentro del plazo"
 
 
 def recovery_deadline_status(deadline, current_time):

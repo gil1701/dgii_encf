@@ -10,6 +10,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy impor
     is_contingency_replacement,
     validate_physical_receipt_number,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import validate_deferred_submission
 
 
 ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
@@ -60,11 +61,19 @@ def build_ecf_xml(invoice, settings):
             f"El e-CF {ecf_type} debe generarse desde {SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]}, "
             f"no desde {source_doctype}."
         )
+    deferred_submission = validate_deferred_submission(
+        _value(invoice, "deferred_submission"),
+        ecf_type,
+        _value(settings, "environment"),
+        _value(settings, "dgii_deferred_submission_authorized"),
+    )
     contingency_replacement = is_contingency_replacement(
         _value(invoice, "contingency_replacement")
     )
     if contingency_replacement and source_doctype != "Sales Invoice":
         raise ValueError("El reemplazo de contingencia requiere una factura de venta.")
+    if contingency_replacement and deferred_submission:
+        raise ValueError("Un e-CF de reemplazo por contingencia no puede emitirse en modalidad de envío diferido.")
 
     encf = validate_encf(_value(invoice, "encf"), ecf_type)
     currency = str(_value(invoice, "currency", "") or "").strip()
@@ -125,6 +134,10 @@ def build_ecf_xml(invoice, settings):
 
     line_data, totals = _build_lines_and_totals(lines, generation_invoice, ecf_type)
     grand_total = _money(_value(generation_invoice, "grand_total"), "Total de la factura")
+    if deferred_submission and is_rfce_required(ecf_type, currency, grand_total, contingency_replacement):
+        raise ValueError(
+            "El e-CF 32 menor a RD$250,000 se transmite como RFCE, cuyo formato no admite el indicador de envío diferido."
+        )
     if ecf_type == "34":
         grand_total = abs(grand_total)
         if foreign_totals:
@@ -204,6 +217,8 @@ def build_ecf_xml(invoice, settings):
         _append(id_doc, "FechaVencimientoSecuencia", _dgii_date(sequence_expiry))
     if ecf_type == "34":
         _append(id_doc, "IndicadorNotaCredito", credit_note_indicator)
+    if deferred_submission:
+        _append(id_doc, "IndicadorEnvioDiferido", "1")
     if ecf_type not in {"43", "44", "46", "47"}:
         _append(id_doc, "IndicadorMontoGravado", "0")
     if income_type and ecf_type not in {"41", "43", "47"}:

@@ -1259,6 +1259,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("is_ri_alternative_allowed", printing)
         self.assertIn("accepted_printable", invoice_controller)
         self.assertIn("is_contingency_ri_allowed", invoice_controller)
+        self.assertIn("is_deferred_submission_ri_allowed", invoice_controller)
         self.assertIn("retry_sales_invoice_recipient_delivery", invoice_script)
         self.assertIn("invoice.check_permission(\"write\")", invoice_controller)
         self.assertIn("Encontrado", ecf_fields["recipient_directory_status"]["options"])
@@ -1337,6 +1338,44 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('"buyer_delivery_status"', ecf_document)
         self.assertIn('current.buyer_delivery_status not in {None, "", "No evaluado"}', ecf_document)
         self.assertIn("Hay una solicitud ANECF pendiente o incierta", ecf_document)
+
+    def test_authorized_deferred_submission_is_configured_end_to_end(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        settings_schema = json.loads(
+            (module_package / "doctype" / "ecf_settings" / "ecf_settings.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        document_schema = json.loads(
+            (module_package / "doctype" / "ecf_document" / "ecf_document.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        custom_fields = json.loads((app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8"))
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+        generation = (module_package / "doctype" / "ecf_sequence" / "generation.py").read_text(
+            encoding="utf-8"
+        )
+        invoice_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(
+            encoding="utf-8"
+        )
+        printing = (module_package / "doctype" / "ecf_document" / "printing.py").read_text(
+            encoding="utf-8"
+        )
+        settings_fields = {field["fieldname"]: field for field in settings_schema["fields"]}
+        document_fields = {field["fieldname"]: field for field in document_schema["fields"]}
+        invoice_fields = {field["fieldname"] for field in custom_fields if field["dt"] == "Sales Invoice"}
+
+        self.assertEqual(settings_fields["dgii_deferred_submission_authorized"]["fieldtype"], "Check")
+        self.assertEqual(settings_fields["dgii_deferred_submission_deadline_hours"]["options"], "24\n96")
+        self.assertIn("dgii_deferred_submission", invoice_fields)
+        self.assertIn("deferred_submission_deadline_at", document_fields)
+        self.assertIn("deferred_submission_deadline_status", document_fields)
+        self.assertIn("deferred_submission=deferred_submission", generation)
+        self.assertIn('"dgii_deferred_submission"', invoice_script)
+        self.assertIn("update_deferred_submission_deadlines", hooks)
+        self.assertIn("deferred_submission_deadline_hours", printing)
 
     def test_production_signing_requires_explicit_dgii_certificate_confirmation(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

@@ -10,6 +10,8 @@
   "electronic_invoicing_enabled",
   "environment",
   "allow_production",
+  "dgii_deferred_submission_authorized",
+  "dgii_deferred_submission_deadline_hours",
   "issuer_address",
   "income_type",
   "default_payment_form",
@@ -84,6 +86,23 @@
    "fieldtype": "Check",
    "label": "Confirmo uso del ambiente de producción",
    "depends_on": "eval:doc.environment == 'eCF'"
+  },
+  {
+   "default": "0",
+   "description": "Activa solo después de recibir autorización expresa de DGII, una vez certificado el emisor. La app no puede consultar esa autorización; el indicador se habilita únicamente en producción y se selecciona por factura.",
+   "depends_on": "eval:doc.environment == 'eCF'",
+   "fieldname": "dgii_deferred_submission_authorized",
+   "fieldtype": "Check",
+   "label": "DGII autorizó el envío diferido"
+  },
+  {
+   "default": "24",
+   "description": "Usa 24 horas como regla general. Selecciona 96 solo si la autorización DGII aplica a una aerolínea y lo indica expresamente.",
+   "depends_on": "eval:doc.environment == 'eCF' && doc.dgii_deferred_submission_authorized",
+   "fieldname": "dgii_deferred_submission_deadline_hours",
+   "fieldtype": "Select",
+   "label": "Plazo autorizado de envío diferido (horas)",
+   "options": "24\n96"
   },
   {
    "description": "Se carga automáticamente desde la dirección predeterminada de Company; puedes editarla si necesitas una dirección fiscal distinta.",

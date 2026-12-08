@@ -11,6 +11,7 @@ from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
 from frappe.utils import get_datetime, getdate, now_datetime
 import requests
+from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
     DGIIAPIError,
@@ -57,11 +58,13 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation_workflow import (
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     BULK_ECF_ACTIONS,
     build_submission_idempotency_key,
+    deferred_submission_deadline_status,
     is_bulk_candidate,
     recovery_deadline_status,
     is_definite_connection_failure,
     is_submission_allowed,
     submission_retry_backoff_minutes,
+    validate_deferred_submission,
     validate_submission_payload_hash,
     status_check_backoff_minutes,
 )
@@ -215,6 +218,7 @@ def sign_ecf_xml(name):
     _assert_production_certificate_authorization(settings)
     p12_content, password = _certificate_material(settings)
     xml_content = update_signature_datetime(_private_file_content(document.generated_xml))
+    _assert_deferred_submission_configuration(document, settings, xml_content)
     rfce_content = None
     try:
         signed_content = sign_xml(xml_content, p12_content, password)
@@ -250,6 +254,8 @@ def sign_ecf_xml(name):
     document.db_set("xml_validation_status", document.xml_validation_status, update_modified=False)
     document.db_set("signed_xml", file_url, update_modified=False)
     document.db_set("security_code", get_security_code(signed_content), update_modified=False)
+    if not document.dgii_environment:
+        document.db_set("dgii_environment", settings.environment, update_modified=False)
 
     if rfce_content is not None:
         rfce_url = _save_private_xml(
@@ -272,6 +278,7 @@ def send_ecf_to_dgii(name):
 def _send_ecf_to_dgii(name, recovery_retry=False):
     document = _get_document(name)
     document.check_permission("write")
+    _update_deferred_submission_deadline_status(document)
     ensure_electronic_invoicing_enabled(document.company)
     _assert_ecf_not_anecf_blocked(document)
     if not document.signed_xml:
@@ -311,6 +318,7 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
         certificate = load_pkcs12_certificate(p12_content, password)
         client = _dgii_client(settings, p12_content, password)
         signed_ecf_content = _private_file_content(document.signed_xml)
+        _assert_deferred_submission_configuration(document, settings, signed_ecf_content)
         validate_ecf_xml(
             signed_ecf_content,
             document.ecf_type,
@@ -717,6 +725,47 @@ def poll_pending_sales_invoice_ecf_statuses():
         )
     finally:
         frappe.set_user(original_user)
+
+
+def update_deferred_submission_deadlines():
+    """Flag unsent deferred e-CFs whose authorized submission window has elapsed."""
+    now = now_datetime()
+    overdue = frappe.get_all(
+        "ECF Document",
+        filters={
+            "deferred_submission": 1,
+            "deferred_submission_deadline_status": "Dentro del plazo",
+            "deferred_submission_deadline_at": ["<", now],
+            "dgii_status": ["in", ["No enviado", "Fallo de red"]],
+        },
+        fields=["name"],
+    )
+    for row in overdue:
+        frappe.db.set_value(
+            "ECF Document",
+            row.name,
+            "deferred_submission_deadline_status",
+            "Plazo excedido",
+            update_modified=False,
+        )
+    return len(overdue)
+
+
+def _update_deferred_submission_deadline_status(document):
+    if not document.deferred_submission or not document.deferred_submission_deadline_at:
+        return
+    status = deferred_submission_deadline_status(
+        get_datetime(document.deferred_submission_deadline_at),
+        now_datetime(),
+    )
+    if status != document.deferred_submission_deadline_status:
+        frappe.db.set_value(
+            "ECF Document",
+            document.name,
+            "deferred_submission_deadline_status",
+            status,
+            update_modified=False,
+        )
 
 
 def process_pending_ecf_submission_retries(name=None):
@@ -1547,6 +1596,7 @@ def _sales_invoice_mapping(invoice, document, settings):
         "items": items,
         "reference": reference,
         "contingency_replacement": contingency_replacement,
+        "deferred_submission": bool(invoice.get("dgii_deferred_submission")),
         "export": export,
     }
 
@@ -1757,6 +1807,34 @@ def _assert_production_certificate_authorization(settings):
             ),
             frappe.ValidationError,
         )
+
+
+def _assert_deferred_submission_configuration(document, settings, xml_content):
+    deferred_submission = str(document.deferred_submission or "").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+    try:
+        root = etree.fromstring(xml_content, parser)
+    except (TypeError, etree.XMLSyntaxError):
+        frappe.throw(_("El XML no permite verificar la modalidad de envío diferido."), frappe.ValidationError)
+    indicator = root.findtext("./Encabezado/IdDoc/IndicadorEnvioDiferido") == "1"
+    if indicator != deferred_submission:
+        frappe.throw(
+            _("La modalidad de envío diferido del e-CF no coincide con su XML firmado."),
+            frappe.ValidationError,
+        )
+    if not indicator:
+        return
+    try:
+        validate_deferred_submission(
+            True,
+            document.ecf_type,
+            settings.environment,
+            settings.dgii_deferred_submission_authorized,
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
 
 
 def _assert_ecf_not_anecf_blocked(document):
