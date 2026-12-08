@@ -109,6 +109,9 @@ fixtures = [
                 [
                     "Sales Invoice-dgii_ecf_type",
                     "Sales Invoice-dgii_encf",
+                    "Sales Invoice-dgii_contingency_replacement",
+                    "Sales Invoice-dgii_contingency_record",
+                    "Sales Invoice-dgii_contingency_receipt_number",
                     "Sales Invoice-dgii_modified_ecf_document",
                     "Sales Invoice-dgii_modification_code",
                     "Sales Invoice-dgii_modification_reason",

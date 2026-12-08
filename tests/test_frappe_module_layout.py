@@ -28,6 +28,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "ECF Settings",
                     "ECF Minor Expense",
                     "ECF Received Document",
+                    "ECF Technical Contingency",
                     "dgii_fiscal_reports",
                     "DGII Fiscal Reports",
                     "DGII Fiscal Report",
@@ -46,6 +47,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Settings": "Configuración e-CF",
                 "ECF Minor Expense": "Gastos menores",
                 "ECF Received Document": "Comprobantes e-CF recibidos",
+                "ECF Technical Contingency": "Contingencias técnicas e-CF",
                 "dgii_fiscal_reports": "Reportes Fiscales",
                 "DGII Fiscal Reports": "Reportes Fiscales",
                 "DGII Fiscal Report": "Reporte Fiscal DGII",
@@ -109,7 +111,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         }
         self.assertEqual(
             workspace_links,
-            {"ECF Document", "ECF Received Document", "ECF Sequence", "ECF Settings", "ECF Minor Expense"},
+            {
+                "ECF Document",
+                "ECF Received Document",
+                "ECF Sequence",
+                "ECF Settings",
+                "ECF Minor Expense",
+                "ECF Technical Contingency",
+            },
         )
         workspace_link_labels = {
             link["link_to"]: link["label"]
@@ -124,6 +133,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Sequence": "Secuencias e-CF",
                 "ECF Received Document": "Comprobantes e-CF recibidos",
                 "ECF Settings": "Configuración e-CF",
+                "ECF Technical Contingency": "Contingencias técnicas e-CF",
             },
         )
         installed_doctypes = {
@@ -168,7 +178,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         printing = printing_path.read_text(encoding="utf-8")
         self.assertIn("def ensure_ecf_print_formats():", printing)
         self.assertIn('"html": "{{ ecf_print_html(doc.name) }}"', printing)
-        self.assertIn(".summary-layout .verification {{ position: static;", printing)
+        self.assertIn(".ri-items tfoot td {{ border: 0;", printing)
+        self.assertIn("<tfoot><tr><td class=\"verification\"", printing)
         self.assertNotIn(".verification {{ position: fixed;", printing)
         print_format_path = app_package / "fixtures" / "print_format.json"
         print_formats = json.loads(print_format_path.read_text(encoding="utf-8"))
@@ -228,6 +239,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Minor Expense",
                 "ECF Minor Expense Item",
                 "ECF Received Document",
+                "ECF Contingency Receipt",
+                "ECF Technical Contingency",
                 "ECF Sequence",
                 "ECF Settings",
                 "DGII Electronic Issuer",
@@ -1250,6 +1263,59 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("invoice.check_permission(\"write\")", invoice_controller)
         self.assertIn("Encontrado", ecf_fields["recipient_directory_status"]["options"])
         self.assertIn("Pendiente", ecf_fields["buyer_delivery_status"]["options"])
+
+    def test_technical_contingency_replacements_are_audited_and_not_delivered_to_buyers(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        contingency = json.loads(
+            (module_package / "doctype/ecf_technical_contingency/ecf_technical_contingency.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        contingency_receipt = json.loads(
+            (module_package / "doctype/ecf_contingency_receipt/ecf_contingency_receipt.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        ecf_document = json.loads(
+            (module_package / "doctype/ecf_document/ecf_document.json").read_text(encoding="utf-8")
+        )
+        custom_fields = json.loads((app_package / "fixtures/custom_field.json").read_text(encoding="utf-8"))
+        fields_by_name = {field["name"]: field for field in custom_fields}
+        generation = (module_package / "doctype/ecf_sequence/generation.py").read_text(encoding="utf-8")
+        delivery = (module_package / "doctype/ecf_document/recipient_delivery.py").read_text(encoding="utf-8")
+        sales_invoice = (module_package / "doctype/ecf_document/sales_invoice.py").read_text(encoding="utf-8")
+        printing = (module_package / "doctype/ecf_document/printing.py").read_text(encoding="utf-8")
+
+        self.assertEqual(contingency["name"], "ECF Technical Contingency")
+        self.assertEqual(contingency_receipt["name"], "ECF Contingency Receipt")
+        self.assertEqual(contingency_receipt["istable"], 1)
+        contingency_fields = {field["fieldname"] for field in contingency["fields"]}
+        self.assertTrue(
+            {
+                "ofv_entry_date",
+                "ofv_entry_reference",
+                "ofv_exit_date",
+                "ofv_exit_reference",
+                "contingency_deadline",
+                "replacement_deadline",
+                "receipts",
+            }.issubset(contingency_fields)
+        )
+        for fieldname in (
+            "Sales Invoice-dgii_contingency_replacement",
+            "Sales Invoice-dgii_contingency_record",
+            "Sales Invoice-dgii_contingency_receipt_number",
+        ):
+            self.assertIn(fieldname, fields_by_name)
+        ecf_fields = {field["fieldname"]: field for field in ecf_document["fields"]}
+        self.assertIn("No requerida: reemplazo de contingencia", ecf_fields["buyer_delivery_status"]["options"])
+        self.assertIn("_record_contingency_replacement", generation)
+        self.assertIn("validate_replacement_context", generation)
+        self.assertIn("is_contingency_replacement", delivery)
+        self.assertIn("El e-CF de reemplazo por contingencia se envía únicamente a DGII", delivery)
+        self.assertIn("is_contingency_replacement", sales_invoice)
+        self.assertIn("is_contingency_replacement", printing)
 
     def test_confirmed_network_failure_retry_uses_the_controlled_recovery_queue(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

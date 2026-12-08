@@ -22,16 +22,18 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 16)
+        self.assertEqual(result["doctypes"], 18)
         self.assertGreater(result["custom_fields"], 0)
         self.assertEqual(result["print_formats"], 3)
-        self.assertGreaterEqual(database.exists.call_count, 16 + result["custom_fields"] + 3)
+        self.assertGreaterEqual(database.exists.call_count, 18 + result["custom_fields"] + 3)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
             ("DocType", "DGII Fiscal Report 607"),
             ("DocType", "DGII Fiscal Report IR17"),
             ("DocType", "DGII Electronic Issuer"),
+            ("DocType", "ECF Technical Contingency"),
+            ("DocType", "ECF Contingency Receipt"),
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
             ("Print Format", "DGII e-CF RI"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
@@ -56,6 +58,8 @@ class InstallationVerificationTests(unittest.TestCase):
 
         for name in (
             "DGII Electronic Issuer",
+            "ECF Technical Contingency",
+            "ECF Contingency Receipt",
             "Sales Invoice-dgii_ecf_type",
             "DGII e-CF RI",
             "DGII IR-17 Papel de Trabajo",

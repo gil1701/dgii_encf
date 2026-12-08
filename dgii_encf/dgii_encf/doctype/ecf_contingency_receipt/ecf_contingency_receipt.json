@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-08 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "receipt_type",
+  "receipt_number",
+  "issue_date",
+  "amount",
+  "dgii_notification_date",
+  "dgii_notification_reference",
+  "replacement_sales_invoice",
+  "replacement_ecf_document"
+ ],
+ "fields": [
+  {
+   "fieldname": "receipt_type",
+   "fieldtype": "Select",
+   "label": "Tipo de comprobante físico",
+   "options": "B01\nB02\nB03\nB04\nB05\nB06\nB07\nB08\nB09\nB10\nB11\nB12\nB13\nB14\nB15\nB16\nB17",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "label": "Número del comprobante autorizado",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "label": "Fecha de emisión",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Monto",
+   "options": "parent.currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "dgii_notification_date",
+   "fieldtype": "Datetime",
+   "label": "Fecha/hora de notificación a DGII"
+  },
+  {
+   "fieldname": "dgii_notification_reference",
+   "fieldtype": "Data",
+   "label": "Referencia de notificación a DGII"
+  },
+  {
+   "fieldname": "replacement_sales_invoice",
+   "fieldtype": "Link",
+   "label": "Factura e-CF de reemplazo",
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "replacement_ecf_document",
+   "fieldtype": "Link",
+   "label": "Registro e-CF de reemplazo",
+   "options": "ECF Document",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-08 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Contingency Receipt",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

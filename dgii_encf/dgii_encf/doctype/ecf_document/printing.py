@@ -633,9 +633,15 @@ def ecf_print_html(name):
         is_contingency_ri_allowed,
     )
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _expected_ecf_total
+    from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
 
     document = frappe.get_doc("ECF Document", name)
     document.check_permission("read")
+    if is_contingency_replacement(document.contingency_replacement):
+        frappe.throw(
+            _("El e-CF de reemplazo por contingencia se envía únicamente a DGII y no se entrega como RI al comprador."),
+            frappe.ValidationError,
+        )
     if is_anecf_state_blocking(document.anecf_status):
         frappe.throw(_("La solicitud ANECF está pendiente o requiere verificación manual; no se puede imprimir el e-NCF."))
     is_accepted = document.dgii_status in {"Aceptado", "Aceptado condicional"}

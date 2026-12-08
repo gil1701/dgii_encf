@@ -49,6 +49,7 @@ class RecipientDeliveryQueueTests(unittest.TestCase):
             sales_invoice="SI-0001",
             dgii_status="Aceptado",
             buyer_delivery_status="No evaluado",
+            contingency_replacement=0,
         )
 
         queued = recipient_delivery.enqueue_accepted_ecf_delivery("ECF-0001")
@@ -74,12 +75,26 @@ class RecipientDeliveryQueueTests(unittest.TestCase):
                     sales_invoice="SI-0001",
                     dgii_status=dgii_status,
                     buyer_delivery_status=delivery_status,
+                    contingency_replacement=0,
                 )
 
                 queued = recipient_delivery.enqueue_accepted_ecf_delivery("ECF-0001")
 
                 self.assertFalse(queued)
                 self.frappe.enqueue.assert_not_called()
+
+    def test_contingency_replacement_is_never_queued_to_the_buyer(self):
+        self.frappe.db.get_value.return_value = SimpleNamespace(
+            sales_invoice="SI-0001",
+            dgii_status="Aceptado",
+            buyer_delivery_status="No evaluado",
+            contingency_replacement=1,
+        )
+
+        queued = recipient_delivery.enqueue_accepted_ecf_delivery("ECF-0001")
+
+        self.assertFalse(queued)
+        self.frappe.enqueue.assert_not_called()
 
 
 if __name__ == "__main__":

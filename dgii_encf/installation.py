@@ -19,6 +19,8 @@ REQUIRED_DOCTYPES = {
     "ECF Sequence",
     "ECF Settings",
     "DGII Electronic Issuer",
+    "ECF Technical Contingency",
+    "ECF Contingency Receipt",
     "DGII Fiscal Report",
     "DGII Fiscal Report Line",
     "DGII Fiscal Report 606",

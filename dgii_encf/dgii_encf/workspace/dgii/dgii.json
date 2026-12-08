@@ -50,6 +50,16 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Contingencias técnicas e-CF",
+   "link_count": 0,
+   "link_to": "ECF Technical Contingency",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Recepción",
    "link_count": 0,
    "onboard": 0,

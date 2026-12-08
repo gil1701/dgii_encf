@@ -71,6 +71,10 @@
   "submission_recovery_checkpoint",
   "sequence_usage_status",
   "dgii_response_message",
+  "section_break_contingency",
+  "contingency_replacement",
+  "contingency_record",
+  "contingency_receipt_number",
   "section_break_recipient_delivery",
   "recipient_directory_status",
   "recipient_directory_entry",
@@ -498,6 +502,34 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.contingency_replacement",
+   "fieldname": "section_break_contingency",
+   "fieldtype": "Section Break",
+   "label": "Reemplazo por contingencia técnica"
+  },
+  {
+   "default": "0",
+   "fieldname": "contingency_replacement",
+   "fieldtype": "Check",
+   "label": "Reemplazo de comprobante no electrónico",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.contingency_replacement",
+   "fieldname": "contingency_record",
+   "fieldtype": "Link",
+   "label": "Registro de contingencia técnica",
+   "options": "ECF Technical Contingency",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.contingency_replacement",
+   "fieldname": "contingency_receipt_number",
+   "fieldtype": "Data",
+   "label": "Comprobante físico reemplazado",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_recipient_delivery",
    "fieldtype": "Section Break",
    "label": "Directorio y entrega al comprador"
@@ -528,7 +560,7 @@
    "fieldname": "buyer_delivery_status",
    "fieldtype": "Select",
    "label": "Estado de entrega al comprador",
-   "options": "No evaluado\nPendiente\nEn curso\nXML recibido\nARECF rechazado\nRI requerida\nError de consulta\nFallo de conexión\nEnvío incierto\nError de respuesta",
+   "options": "No evaluado\nPendiente\nEn curso\nXML recibido\nARECF rechazado\nRI requerida\nError de consulta\nFallo de conexión\nEnvío incierto\nError de respuesta\nNo requerida: reemplazo de contingencia",
    "read_only": 1
   },
   {

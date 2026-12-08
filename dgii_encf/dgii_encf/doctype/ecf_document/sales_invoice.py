@@ -8,6 +8,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_contingency_ri_allowed,
     is_manual_invoice_retry_allowed,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
 
 
 @frappe.whitelist()
@@ -29,6 +30,7 @@ def get_sales_invoice_ecf_state(name):
             "track_id",
             "recipient_directory_status",
             "buyer_delivery_status",
+            "contingency_replacement",
         ],
         as_dict=True,
     )
@@ -38,6 +40,7 @@ def get_sales_invoice_ecf_state(name):
     is_cancelled = is_anecf_state_blocking(document.anecf_status)
     accepted_printable = (
         not is_cancelled
+        and not is_contingency_replacement(document.contingency_replacement)
         and document.dgii_status in {"Aceptado", "Aceptado condicional"}
         and is_ri_alternative_allowed(document.recipient_directory_status)
     )
@@ -46,7 +49,7 @@ def get_sales_invoice_ecf_state(name):
         document.signed_xml,
         document.dgii_environment,
         document.anecf_status,
-    ) and not is_cancelled
+    ) and not is_cancelled and not is_contingency_replacement(document.contingency_replacement)
     document.printable = bool(document.signed_xml and (accepted_printable or contingency_printable))
     document.pop("signed_xml", None)
     return document
@@ -120,11 +123,16 @@ def retry_sales_invoice_recipient_delivery(name):
     document = frappe.db.get_value(
         "ECF Document",
         {"sales_invoice": invoice.name},
-        ["name", "dgii_status", "buyer_delivery_status"],
+        ["name", "dgii_status", "buyer_delivery_status", "contingency_replacement"],
         as_dict=True,
     )
     if not document or document.dgii_status not in {"Aceptado", "Aceptado condicional"}:
         frappe.throw(_("Solo se puede entregar al comprador un e-CF aceptado por DGII."), frappe.ValidationError)
+    if is_contingency_replacement(document.contingency_replacement):
+        frappe.throw(
+            _("El e-CF de reemplazo por contingencia se envía únicamente a DGII, no al comprador."),
+            frappe.ValidationError,
+        )
     if document.buyer_delivery_status not in RETRYABLE_DELIVERY_STATUSES:
         frappe.throw(
             _("El reintento solo se permite ante un error de consulta o una conexión que no entregó el XML."),

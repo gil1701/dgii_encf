@@ -1,0 +1,189 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ECF-CONT-.YYYY.-.#####",
+ "creation": "2026-12-08 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "currency",
+  "status",
+  "mode",
+  "affected_scope",
+  "incident_started_at",
+  "reason",
+  "section_break_entry",
+  "ofv_entry_date",
+  "ofv_entry_reference",
+  "contingency_deadline",
+  "contingency_term_status",
+  "section_break_exit",
+  "ofv_exit_date",
+  "ofv_exit_reference",
+  "replacement_deadline",
+  "replacement_deadline_status",
+  "receipts"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Moneda de la empresa",
+   "options": "Currency",
+   "fetch_from": "company.default_currency",
+   "fetch_if_empty": 1,
+   "read_only": 1
+  },
+  {
+   "default": "Borrador",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Estado del registro",
+   "description": "Este registro no declara ni modifica la contingencia en OFV; documenta el trámite manual y controla sus plazos.",
+   "options": "Borrador\nEn contingencia\nPendiente de regularización\nRegularizada",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Modalidad declarada en OFV",
+   "options": "Total\nParcial",
+   "reqd": 1
+  },
+  {
+   "fieldname": "affected_scope",
+   "fieldtype": "Data",
+   "label": "Sucursales/unidades afectadas",
+   "description": "Obligatorio para una contingencia parcial; registra las sucursales o unidades afectadas según la declaración OFV."
+  },
+  {
+   "fieldname": "incident_started_at",
+   "fieldtype": "Datetime",
+   "label": "Inicio de la imposibilidad técnica",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Descripción de la causa",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_entry",
+   "fieldtype": "Section Break",
+   "label": "Declaración de entrada en OFV"
+  },
+  {
+   "fieldname": "ofv_entry_date",
+   "fieldtype": "Datetime",
+   "label": "Fecha/hora de declaración de entrada"
+  },
+  {
+   "fieldname": "ofv_entry_reference",
+   "fieldtype": "Data",
+   "label": "Referencia de declaración de entrada"
+  },
+  {
+   "fieldname": "contingency_deadline",
+   "fieldtype": "Datetime",
+   "label": "Límite de 15 días calendario",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contingency_term_status",
+   "fieldtype": "Data",
+   "label": "Control del plazo de contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_exit",
+   "fieldtype": "Section Break",
+   "label": "Declaración de salida en OFV"
+  },
+  {
+   "fieldname": "ofv_exit_date",
+   "fieldtype": "Datetime",
+   "label": "Fecha/hora de declaración de salida"
+  },
+  {
+   "fieldname": "ofv_exit_reference",
+   "fieldtype": "Data",
+   "label": "Referencia de declaración de salida"
+  },
+  {
+   "fieldname": "replacement_deadline",
+   "fieldtype": "Datetime",
+   "label": "Límite de 30 días para enviar e-CF de reemplazo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "replacement_deadline_status",
+   "fieldtype": "Data",
+   "label": "Control del plazo de regularización",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipts",
+   "fieldtype": "Table",
+   "label": "Comprobantes no electrónicos emitidos",
+   "options": "ECF Contingency Receipt"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Technical Contingency",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Sales Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Sales User",
+   "write": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

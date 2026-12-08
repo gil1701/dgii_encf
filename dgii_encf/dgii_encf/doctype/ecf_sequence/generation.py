@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import frappe
 from frappe import _
-from frappe.utils import now, today
+from frappe.utils import now, now_datetime, today
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     can_reuse_amended_ecf,
@@ -13,6 +13,10 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     validate_sales_invoice_ecf_type,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_sales_invoice_auto_submission_ready
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
+    is_contingency_replacement,
+    validate_replacement_context,
+)
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     is_electronic_invoicing_enabled,
     lock_electronic_invoicing_enabled,
@@ -24,6 +28,11 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax import (
 
 def validate_sales_invoice_ecf(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
+        if is_contingency_replacement(getattr(invoice, "dgii_contingency_replacement", 0)):
+            frappe.throw(
+                _("Activa la facturación electrónica para emitir el e-CF de reemplazo de contingencia."),
+                frappe.ValidationError,
+            )
         return
 
     try:
@@ -35,8 +44,49 @@ def validate_sales_invoice_ecf(invoice, method=None):
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
+    if is_contingency_replacement(invoice.get("dgii_contingency_replacement")):
+        if not ecf_type:
+            frappe.throw(
+                _("Selecciona el tipo de e-CF para emitir el reemplazo del comprobante físico."),
+                frappe.ValidationError,
+            )
+        if ecf_type in {"33", "34"} or invoice.get("amended_from"):
+            frappe.throw(
+                _("Un reemplazo de contingencia no puede ser una nota de débito/crédito ni una factura rectificativa."),
+                frappe.ValidationError,
+            )
+        _validate_contingency_replacement(invoice)
+    elif invoice.get("dgii_contingency_record") or invoice.get("dgii_contingency_receipt_number"):
+        frappe.throw(
+            _("Marca la factura como reemplazo de contingencia para utilizar sus referencias."),
+            frappe.ValidationError,
+        )
+
     if ecf_type in {"33", "34"}:
         _validate_sales_invoice_note(invoice, ecf_type)
+
+
+def _validate_contingency_replacement(invoice):
+    contingency_name = invoice.get("dgii_contingency_record")
+    if not contingency_name:
+        frappe.throw(
+            _("Selecciona el registro de contingencia técnica."),
+            frappe.ValidationError,
+        )
+    contingency = frappe.get_doc("ECF Technical Contingency", contingency_name)
+    try:
+        validate_replacement_context(
+            contingency_status=contingency.status,
+            contingency_company=contingency.company,
+            invoice_company=invoice.company,
+            exit_date=contingency.ofv_exit_date,
+            receipts=contingency.receipts,
+            receipt_number=invoice.get("dgii_contingency_receipt_number"),
+            invoice_name=invoice.name,
+            now=now_datetime(),
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
 
 
 def apply_sales_invoice_ecf_44_exemption(invoice, method=None):
@@ -227,12 +277,20 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
     existing = frappe.db.get_value(
         "ECF Document",
         {source_field: source.name},
-        ["ecf_type", "encf"],
+        ["ecf_type", "encf", "contingency_replacement"],
         as_dict=True,
     )
     if existing:
         if existing.ecf_type != ecf_type:
             frappe.throw(_("El documento ya tiene un e-CF de otro tipo asociado."), frappe.ValidationError)
+        source_is_replacement = is_contingency_replacement(
+            source.get("dgii_contingency_replacement") if source_doctype == "Sales Invoice" else 0
+        )
+        if is_contingency_replacement(existing.contingency_replacement) != source_is_replacement:
+            frappe.throw(
+                _("La clasificación de reemplazo de contingencia no coincide con el e-CF ya asociado."),
+                frappe.ValidationError,
+            )
         source.db_set(encf_field, existing.encf, update_modified=False)
         return
 
@@ -294,12 +352,20 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
         "grand_total": grand_total,
     }
     if source_doctype == "Sales Invoice":
-        document_values.update(
-            {
-                "recipient_directory_status": "No consultado",
-                "buyer_delivery_status": "Pendiente",
-            }
+        is_replacement = is_contingency_replacement(
+            source.get("dgii_contingency_replacement")
         )
+        document_values.update({
+            "recipient_directory_status": "No consultado",
+            "buyer_delivery_status": (
+                "No requerida: reemplazo de contingencia" if is_replacement else "Pendiente"
+            ),
+            "contingency_replacement": int(is_replacement),
+            "contingency_record": source.get("dgii_contingency_record") if is_replacement else None,
+            "contingency_receipt_number": (
+                str(source.get("dgii_contingency_receipt_number") or "").strip() if is_replacement else None
+            ),
+        })
     if source_doctype == "Sales Invoice" and ecf_type in {"33", "34"}:
         document_values.update(_sales_invoice_note_reference(source))
         document_values.update(
@@ -311,7 +377,37 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
     ecf_document = frappe.get_doc(document_values)
     ecf_document.insert(ignore_permissions=True)
     source.db_set(encf_field, encf, update_modified=False)
+    if source_doctype == "Sales Invoice" and is_contingency_replacement(
+        source.get("dgii_contingency_replacement")
+    ):
+        _record_contingency_replacement(source, ecf_document)
     _generate_xml_if_configured(ecf_document, ecf_type, source.company)
+
+
+def _record_contingency_replacement(invoice, ecf_document):
+    contingency = frappe.get_doc("ECF Technical Contingency", invoice.dgii_contingency_record)
+    receipt_number = str(invoice.dgii_contingency_receipt_number or "").strip()
+    receipt = next(
+        (
+            row
+            for row in contingency.receipts
+            if str(row.receipt_number or "").strip() == receipt_number
+        ),
+        None,
+    )
+    if not receipt:
+        frappe.throw(
+            _("No se encontró el comprobante físico al que corresponde el e-CF de reemplazo."),
+            frappe.ValidationError,
+        )
+    if receipt.replacement_sales_invoice and receipt.replacement_sales_invoice != invoice.name:
+        frappe.throw(
+            _("El comprobante físico ya tiene asociada otra factura e-CF de reemplazo."),
+            frappe.ValidationError,
+        )
+    receipt.replacement_sales_invoice = invoice.name
+    receipt.replacement_ecf_document = ecf_document.name
+    contingency.save(ignore_permissions=True)
 
 
 def _reassign_amended_ecf(

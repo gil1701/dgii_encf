@@ -12,6 +12,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import (
     normalize_rnc,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_definite_connection_failure
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
 
 
 DGII_ACCEPTED_STATUSES = {"Aceptado", "Aceptado condicional"}
@@ -22,11 +23,12 @@ def enqueue_accepted_ecf_delivery(document_name):
     document = frappe.db.get_value(
         "ECF Document",
         document_name,
-        ["sales_invoice", "dgii_status", "buyer_delivery_status"],
+        ["sales_invoice", "dgii_status", "buyer_delivery_status", "contingency_replacement"],
         as_dict=True,
     )
     if (
         not document
+        or is_contingency_replacement(getattr(document, "contingency_replacement", 0))
         or not document.sales_invoice
         or document.dgii_status not in DGII_ACCEPTED_STATUSES
         or document.buyer_delivery_status not in {None, "", "No evaluado", "Pendiente"}
@@ -53,6 +55,15 @@ def process_accepted_ecf_delivery(document_name):
         document = frappe.get_doc("ECF Document", document_name)
         if not document.sales_invoice or document.dgii_status not in DGII_ACCEPTED_STATUSES:
             return {"status": "No aplica", "message": "El e-CF no está aceptado o no pertenece a una factura de venta."}
+        if is_contingency_replacement(getattr(document, "contingency_replacement", 0)):
+            document.db_set("buyer_delivery_status", "No requerida: reemplazo de contingencia", update_modified=False)
+            document.db_set(
+                "recipient_delivery_message",
+                "Los e-CF de reemplazo se envían únicamente a DGII; el comprobante no electrónico ya fue entregado al comprador.",
+                update_modified=False,
+            )
+            frappe.db.commit()
+            return {"status": "No requerida: reemplazo de contingencia"}
         if not _claim_recipient_delivery(document):
             return {"status": document.buyer_delivery_status, "message": "La entrega ya fue procesada o está en curso."}
 
@@ -170,6 +181,11 @@ def process_accepted_ecf_delivery(document_name):
 def retry_accepted_ecf_delivery(name):
     document = frappe.get_doc("ECF Document", name)
     document.check_permission("write")
+    if is_contingency_replacement(getattr(document, "contingency_replacement", 0)):
+        frappe.throw(
+            _("El e-CF de reemplazo por contingencia se envía únicamente a DGII, no al comprador."),
+            frappe.ValidationError,
+        )
     if document.dgii_status not in DGII_ACCEPTED_STATUSES:
         frappe.throw(_("Solo se puede entregar al comprador un e-CF aceptado por DGII."), frappe.ValidationError)
     if document.buyer_delivery_status not in RETRYABLE_DELIVERY_STATUSES:
