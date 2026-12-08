@@ -7,7 +7,7 @@ frappe.ui.form.on("ECF Settings", {
 		invalidate_certificate_authorization(frm);
 	},
 	environment(frm) {
-		["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"].forEach((fieldname) => {
+		["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "track_ids_url", "commercial_approval_url"].forEach((fieldname) => {
 			frm.set_value(fieldname, "");
 		});
 		load_official_endpoints(frm, true);
@@ -76,8 +76,11 @@ frappe.ui.form.on("ECF Settings", {
 		}
 
 		if (["TesteCF", "CerteCF", "eCF"].includes(frm.doc.environment)) {
-			const endpoint_fields = ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"];
-			if (endpoint_fields.some((fieldname) => !frm.doc[fieldname])) {
+			const endpoint_fields = ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "track_ids_url", "commercial_approval_url"];
+			const required_endpoint_fields = endpoint_fields.filter(
+				(fieldname) => fieldname !== "track_ids_url" || frm.doc.environment !== "CerteCF"
+			);
+			if (required_endpoint_fields.some((fieldname) => !frm.doc[fieldname])) {
 				load_official_endpoints(frm);
 			}
 			frm.add_custom_button(__("Volver a cargar endpoints oficiales"), () => load_official_endpoints(frm, true));
@@ -202,6 +205,14 @@ function open_testcf_access_diagnostic(frm) {
 		title: __("Diagnóstico técnico TesteCF"),
 		fields: [
 			{
+				fieldname: "issuer_encf",
+				fieldtype: "Data",
+				label: __("e-NCF ya remitido por esta empresa"),
+				description: __(
+					"Consulta TrackIds exige un e-NCF previamente recibido por DGII. La consulta es de solo lectura y prueba acceso delegado al RNC emisor; no genera ni transmite comprobantes."
+				),
+			},
+			{
 				fieldname: "encf",
 				fieldtype: "Data",
 				label: __("e-NCF de prueba existente"),
@@ -226,6 +237,7 @@ function open_testcf_access_diagnostic(frm) {
 				method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.diagnose_testcf_access",
 				args: {
 					settings_name: frm.doc.name,
+					issuer_encf: values.issuer_encf,
 					encf: values.encf,
 					rnc_comprador: values.rnc_comprador,
 					security_code: values.security_code,
@@ -236,8 +248,9 @@ function open_testcf_access_diagnostic(frm) {
 				const result = response.message || {};
 				const checks = [
 					[__("Certificado y token"), result.authentication],
+					[__("Delegación efectiva para consultas del emisor"), result.delegation],
 					[__("Consulta de estado del e-CF"), result.query],
-					[__("Representante y delegados"), result.legal],
+					[__("Representante legal"), result.representative],
 				];
 				const details = checks
 					.filter(([, check]) => check)
@@ -249,7 +262,9 @@ function open_testcf_access_diagnostic(frm) {
 					})
 					.join("");
 				const hasError =
-					result.authentication?.status === "failed" || ["denied", "error"].includes(result.query?.status);
+					result.authentication?.status === "failed" ||
+					["denied", "error"].includes(result.query?.status) ||
+					["denied", "error"].includes(result.delegation?.status);
 				frappe.msgprint({
 					title: __("Diagnóstico técnico TesteCF"),
 					indicator: hasError ? "red" : "orange",
@@ -266,7 +281,11 @@ function load_official_endpoints(frm, force = false) {
 	if (!["TesteCF", "CerteCF", "eCF"].includes(frm.doc.environment)) {
 		return;
 	}
-	if (!force && ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "commercial_approval_url"].every((fieldname) => frm.doc[fieldname])) {
+	const endpoint_fields = ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "track_ids_url", "commercial_approval_url"];
+	const required_endpoint_fields = endpoint_fields.filter(
+		(fieldname) => fieldname !== "track_ids_url" || frm.doc.environment !== "CerteCF"
+	);
+	if (!force && required_endpoint_fields.every((fieldname) => frm.doc[fieldname])) {
 		return;
 	}
 	frappe.call({

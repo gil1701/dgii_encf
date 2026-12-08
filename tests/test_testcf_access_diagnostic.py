@@ -18,6 +18,7 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
         )
         self.client = SimpleNamespace(
             authenticate=Mock(return_value={"token": "hidden-token"}),
+            query_track_ids=Mock(return_value={"trackId": "test-track", "estado": "Aceptado"}),
             query_ecf_status=Mock(
                 return_value={
                     "codigo": 1,
@@ -30,7 +31,13 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
             ),
         )
 
-    def _run_diagnostic(self, encf="E310000000001", buyer_rnc="131313131", security_code="AbC+/1"):
+    def _run_diagnostic(
+        self,
+        encf="E310000000001",
+        buyer_rnc="131313131",
+        security_code="AbC+/1",
+        issuer_encf="",
+    ):
         with patch.object(frappe, "get_doc", return_value=self.settings), patch.object(
             frappe.db, "get_value", return_value="101-01010-1"
         ), patch(
@@ -45,7 +52,31 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
                 encf=encf,
                 rnc_comprador=buyer_rnc,
                 security_code=security_code,
+                issuer_encf=issuer_encf,
             )
+
+    def test_confirms_delegated_issuer_access_only_when_dgii_returns_track_id(self):
+        result = self._run_diagnostic(issuer_encf="E310000000001")
+
+        self.assertEqual(result["delegation"]["status"], "confirmed")
+        self.assertIn("emisor", result["delegation"]["message"])
+        self.client.query_track_ids.assert_called_once_with("101010101", "E310000000001")
+
+    def test_track_id_not_found_does_not_confirm_delegation(self):
+        self.client.query_track_ids.return_value = {"trackId": None, "estado": None}
+
+        result = self._run_diagnostic(issuer_encf="E310000000001")
+
+        self.assertEqual(result["delegation"]["status"], "not_confirmed")
+
+    def test_track_id_forbidden_does_not_claim_delegate_role_is_missing(self):
+        self.client.query_track_ids.side_effect = DGIIAPIError("forbidden", response_data={"http_status": 403})
+
+        result = self._run_diagnostic(issuer_encf="E310000000001")
+
+        self.assertEqual(result["delegation"]["status"], "denied")
+        self.assertIn("delegación", result["delegation"]["message"].casefold())
+        self.assertEqual(result["representative"]["status"], "pending")
 
     def test_confirms_authentication_and_only_matching_existing_ecf_query(self):
         result = self._run_diagnostic()
@@ -54,7 +85,7 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
         self.assertEqual(result["authentication"]["status"], "confirmed")
         self.assertEqual(result["query"]["status"], "confirmed")
         self.assertEqual(result["query"]["dgii_status"], "Aceptado")
-        self.assertEqual(result["legal"]["status"], "pending")
+        self.assertEqual(result["representative"]["status"], "pending")
         self.client.query_ecf_status.assert_called_once_with(
             "101010101", "E310000000001", "131313131", "AbC+/1"
         )
@@ -82,6 +113,14 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
         self.assertEqual(result["query"]["status"], "not_run")
         self.client.query_ecf_status.assert_not_called()
 
+    def test_authentication_failure_skips_issuer_delegation_query(self):
+        self.client.authenticate.side_effect = ValueError("certificado de prueba inválido")
+
+        result = self._run_diagnostic(issuer_encf="E310000000001")
+
+        self.assertEqual(result["delegation"]["status"], "not_run")
+        self.client.query_track_ids.assert_not_called()
+
     def test_dgii_forbidden_response_does_not_claim_legal_role_failure(self):
         self.client.query_ecf_status.side_effect = DGIIAPIError(
             "forbidden", response_data={"http_status": 403}
@@ -90,7 +129,7 @@ class TestCFAccessDiagnosticTests(unittest.TestCase):
         result = self._run_diagnostic()
 
         self.assertEqual(result["query"]["status"], "denied")
-        self.assertEqual(result["legal"]["status"], "pending")
+        self.assertEqual(result["representative"]["status"], "pending")
         self.assertIn("OFV", result["query"]["message"])
 
     def test_mismatching_dgii_response_does_not_confirm_query_access(self):

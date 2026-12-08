@@ -242,6 +242,12 @@
    "description": "Servicio oficial ConsultaEstado GET /api/consultas/estado; consulta por RNC emisor, e-NCF, RNC comprador y código de seguridad."
   },
   {
+   "fieldname": "track_ids_url",
+   "fieldtype": "Data",
+   "label": "Consulta de TrackIds del emisor (GET)",
+   "description": "Servicio oficial ConsultaTrackId GET /api/TrackIds/Consulta; DGII exige que el usuario autenticado esté delegado para el RNC emisor. Disponible en TesteCF y producción."
+  },
+  {
    "default": "30",
    "fieldname": "timeout_seconds",
    "fieldtype": "Int",

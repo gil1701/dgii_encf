@@ -255,6 +255,25 @@ class DGIIClient:
         _raise_for_status(response)
         return _response_data(response)
 
+    def query_track_ids(self, rnc_emisor, encf):
+        endpoint = self._required_url("track_ids_url")
+        rnc_emisor = re.sub(r"\D", "", str(rnc_emisor or ""))
+        encf = str(encf or "").strip().upper()
+        if not re.fullmatch(r"\d{9}|\d{11}", rnc_emisor):
+            raise ValueError("El RNC emisor requerido para consultar TrackIds no es válido.")
+        if not re.fullmatch(r"E\d{12}", encf):
+            raise ValueError("El e-NCF requerido para consultar TrackIds no es válido.")
+
+        response = requests.get(
+            endpoint,
+            params={"RncEmisor": rnc_emisor, "Encf": encf},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            timeout=self.timeout,
+            allow_redirects=False,
+        )
+        _raise_for_status(response)
+        return _response_data(response)
+
     def _required_url(self, key):
         value = str(self.urls.get(key) or "").strip()
         if not value:

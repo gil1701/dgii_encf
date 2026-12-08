@@ -62,6 +62,46 @@ class DGIITokenTests(unittest.TestCase):
         self.assertIn("codigoseguridad=AbC%2B%2F1", prepared_request.url)
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
 
+    def test_queries_track_ids_by_issuer_and_encf(self):
+        expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        client = DGIIClient(
+            {"track_ids_url": "https://ecf.dgii.gov.do/testecf/consultatrackids/api/TrackIds/Consulta"},
+            b"",
+            "",
+            token="cached-token",
+            token_expires_at=expiry,
+        )
+        response = Mock(status_code=200)
+        response.json.return_value = {"trackId": "test-track", "estado": "Aceptado"}
+
+        with patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
+            return_value=response,
+        ) as get:
+            result = client.query_track_ids("101010101", "E310000000001")
+
+        self.assertEqual(result["trackId"], "test-track")
+        self.assertEqual(
+            get.call_args.kwargs["params"],
+            {"RncEmisor": "101010101", "Encf": "E310000000001"},
+        )
+        self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
+
+    def test_track_id_query_rejects_invalid_identifiers_before_network_request(self):
+        client = DGIIClient(
+            {"track_ids_url": "https://ecf.dgii.gov.do/testecf/consultatrackids/api/TrackIds/Consulta"},
+            b"",
+            "",
+        )
+
+        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get") as get:
+            with self.assertRaises(ValueError):
+                client.query_track_ids("bad-rnc", "E310000000001")
+            with self.assertRaises(ValueError):
+                client.query_track_ids("101010101", "invalid")
+
+        get.assert_not_called()
+
     def test_queries_directory_by_rnc_using_the_configured_dgii_token(self):
         expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
         client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=expiry)

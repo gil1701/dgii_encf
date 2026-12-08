@@ -19,6 +19,7 @@ class DGIIEndpointTests(unittest.TestCase):
                 "cancel_ecf_url": "https://ecf.dgii.gov.do/testecf/anulacionrangos/api/Operaciones/AnularRango",
                 "status_url": "https://ecf.dgii.gov.do/TesteCF/ConsultaResultado/api/Consultas/Estado",
                 "ecf_status_url": "https://ecf.dgii.gov.do/TesteCF/ConsultaEstado/api/consultas/estado",
+                "track_ids_url": "https://ecf.dgii.gov.do/testecf/consultatrackids/api/TrackIds/Consulta",
                 "commercial_approval_url": "https://ecf.dgii.gov.do/TesteCF/AprobacionComercial/api/aprobacioncomercial",
             },
         )
@@ -42,6 +43,11 @@ class DGIIEndpointTests(unittest.TestCase):
         self.assertEqual(
             production_endpoints["cancel_ecf_url"],
             "https://ecf.dgii.gov.do/eCF/anulacionrangos/api/Operaciones/AnularRango",
+        )
+        self.assertNotIn("track_ids_url", endpoints)
+        self.assertEqual(
+            production_endpoints["track_ids_url"],
+            "https://ecf.dgii.gov.do/ecf/consultatrackids/api/TrackIds/Consulta",
         )
 
     def test_applies_official_rfce_endpoint_to_settings(self):
@@ -74,16 +80,28 @@ class DGIIEndpointTests(unittest.TestCase):
             def set(self, fieldname, value):
                 self.values[fieldname] = value
 
-        previous = FakeSettings("TesteCF", {"seed_url": "https://test/seed", "receive_rfce_url": "https://test/rfce"})
+        previous = FakeSettings(
+            "TesteCF",
+            {
+                "seed_url": "https://test/seed",
+                "receive_rfce_url": "https://test/rfce",
+                "track_ids_url": "https://test/track-ids",
+            },
+        )
         current = FakeSettings(
             "Local/Personalizado",
-            {"seed_url": "https://test/seed", "receive_rfce_url": "http://dgii-mock/rfce"},
+            {
+                "seed_url": "https://test/seed",
+                "receive_rfce_url": "http://dgii-mock/rfce",
+                "track_ids_url": "https://test/track-ids",
+            },
         )
 
         clear_stale_dgii_endpoints(current, previous)
 
         self.assertIsNone(current.values["seed_url"])
         self.assertEqual(current.values["receive_rfce_url"], "http://dgii-mock/rfce")
+        self.assertIsNone(current.values["track_ids_url"])
 
     def test_does_not_invent_urls_for_local_or_unknown_environments(self):
         for environment in ("Local/Personalizado", "unknown"):

@@ -1,4 +1,5 @@
 import json
+import re
 from urllib.parse import urlparse
 
 import frappe
@@ -323,7 +324,7 @@ def test_dgii_connection(name):
 
 
 @frappe.whitelist()
-def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, security_code=None):
+def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, security_code=None, issuer_encf=None):
     settings = frappe.get_doc("ECF Settings", settings_name)
     settings.check_permission("write")
     if settings.environment != "TesteCF":
@@ -332,13 +333,14 @@ def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, securit
     from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import DGIIAPIError
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _certificate_material, _dgii_client
 
-    legal_check = {
+    representative_check = {
         "status": "pending",
         "message": _(
-            "La identidad legal del representante y los roles delegados no se consultan por este servicio. "
-            "Verifícalos en OFV y en el Portal de Certificación DGII."
+            "DGII no publica por TesteCF una consulta para comprobar qué persona está registrada como representante. "
+            "Verifica la identidad y el certificado en el Portal de Certificación; confirma la designación en OFV."
         ),
     }
+    delegation = _testcf_issuer_delegation_not_run(issuer_encf)
     try:
         p12_content, password = _certificate_material(settings)
         client = _dgii_client(settings, p12_content, password)
@@ -348,27 +350,91 @@ def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, securit
         query = _testcf_query_not_run(encf, rnc_comprador, security_code)
         if query["status"] == "ready":
             query = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
+        if delegation["status"] == "ready":
+            delegation = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
         return _testcf_diagnostic_result(
             "failed",
             _authentication_error_message(error),
             query,
-            legal_check,
+            delegation,
+            representative_check,
         )
     except (ValueError, frappe.ValidationError, requests.exceptions.RequestException) as error:
         _save_auth_response(settings, {"error": str(error)})
         query = _testcf_query_not_run(encf, rnc_comprador, security_code)
         if query["status"] == "ready":
             query = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
+        if delegation["status"] == "ready":
+            delegation = {"status": "not_run", "message": _("La consulta no se ejecutó porque falló la autenticación.")}
         return _testcf_diagnostic_result(
             "failed",
             _("No se pudo completar la autenticación: {0}").format(error),
             query,
-            legal_check,
+            delegation,
+            representative_check,
         )
 
     query = _testcf_query_not_run(encf, rnc_comprador, security_code)
+    issuer_rnc = normalize_rnc(frappe.db.get_value("Company", settings.company, "tax_id"))
+    if delegation["status"] == "ready":
+        try:
+            response = client.query_track_ids(issuer_rnc, issuer_encf)
+        except DGIIAPIError as error:
+            http_status = error.response_data.get("http_status")
+            if http_status in {401, 403}:
+                delegation = {
+                    "status": "denied",
+                    "message": _(
+                        "DGII rechazó ConsultaTrackId (HTTP {0}). Confirma que el certificado autenticado tiene "
+                        "delegación activa para el RNC emisor en OFV; la respuesta no identifica el rol asignado."
+                    ).format(http_status),
+                }
+            elif http_status == 404:
+                delegation = {
+                    "status": "not_confirmed",
+                    "message": _(
+                        "DGII no encontró TrackIds para ese e-NCF. Usa un e-CF que ya haya sido remitido por este "
+                        "emisor; no se puede inferir la delegación a partir de un e-NCF inexistente."
+                    ),
+                }
+            else:
+                delegation = {
+                    "status": "error",
+                    "message": _("No se pudo confirmar la consulta de TrackIds con DGII (HTTP {0}).").format(
+                        http_status or "?"
+                    ),
+                }
+        except requests.exceptions.RequestException:
+            delegation = {
+                "status": "error",
+                "message": _("No se pudo conectar con DGII para consultar TrackIds."),
+            }
+        except ValueError:
+            delegation = {
+                "status": "error",
+                "message": _("No se pudo procesar la respuesta de ConsultaTrackId."),
+            }
+        else:
+            track_id, dgii_status = _testcf_track_id_response(response)
+            if track_id:
+                delegation = {
+                    "status": "confirmed",
+                    "message": _(
+                        "DGII devolvió un TrackId para un e-CF de este RNC emisor. Esto confirma acceso efectivo "
+                        "a ConsultaTrackId para el emisor, pero no identifica el rol asignado ni verifica la relación legal."
+                    ),
+                    "dgii_status": dgii_status,
+                }
+            else:
+                delegation = {
+                    "status": "not_confirmed",
+                    "message": _(
+                        "DGII no devolvió un TrackId para ese e-NCF. Confirma que el comprobante fue recibido y que "
+                        "el e-NCF corresponde al RNC emisor indicado."
+                    ),
+                }
+
     if query["status"] == "ready":
-        issuer_rnc = normalize_rnc(frappe.db.get_value("Company", settings.company, "tax_id"))
         buyer_rnc = normalize_rnc(rnc_comprador)
         try:
             response = client.query_ecf_status(issuer_rnc, encf, buyer_rnc, security_code)
@@ -422,16 +488,19 @@ def diagnose_testcf_access(settings_name, encf=None, rnc_comprador=None, securit
         "confirmed",
         _("Autenticación técnica completada con el certificado."),
         query,
-        legal_check,
+        delegation,
+        representative_check,
     )
 
 
-def _testcf_diagnostic_result(authentication_status, authentication_message, query, legal_check):
+def _testcf_diagnostic_result(authentication_status, authentication_message, query, delegation, representative_check):
     return {
         "technical_access_confirmed": authentication_status == "confirmed" and query["status"] == "confirmed",
+        "issuer_delegation_confirmed": authentication_status == "confirmed" and delegation["status"] == "confirmed",
         "authentication": {"status": authentication_status, "message": authentication_message},
         "query": query,
-        "legal": legal_check,
+        "delegation": delegation,
+        "representative": representative_check,
     }
 
 
@@ -447,6 +516,30 @@ def _testcf_query_not_run(encf, buyer_rnc, security_code):
             "message": _("Para consultar un e-CF existente, completa e-NCF, RNC comprador y código de seguridad."),
         }
     return {"status": "ready", "message": ""}
+
+
+def _testcf_issuer_delegation_not_run(encf):
+    encf = str(encf or "").strip().upper()
+    if not encf:
+        return {
+            "status": "not_requested",
+            "message": _("Proporciona un e-NCF ya remitido por esta empresa para probar acceso delegado al emisor."),
+        }
+    if not re.fullmatch(r"E\d{12}", encf):
+        return {"status": "invalid", "message": _("El e-NCF para la prueba de delegación no tiene formato válido.")}
+    return {"status": "ready", "message": ""}
+
+
+def _testcf_track_id_response(response):
+    records = response if isinstance(response, list) else [response]
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        values = {str(key).casefold(): value for key, value in record.items()}
+        track_id = str(values.get("trackid") or "").strip()
+        if track_id:
+            return track_id, str(values.get("estado") or "").strip()
+    return "", ""
 
 
 def _testcf_query_response_matches(response, issuer_rnc, encf, buyer_rnc, security_code):

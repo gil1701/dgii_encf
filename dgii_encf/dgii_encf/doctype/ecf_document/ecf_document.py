@@ -1882,6 +1882,7 @@ def _dgii_client(settings, p12_content, password):
             "cancel_ecf_url": settings.cancel_ecf_url,
             "status_url": settings.status_url,
             "ecf_status_url": settings.ecf_status_url,
+            "track_ids_url": settings.track_ids_url,
             "commercial_approval_url": settings.commercial_approval_url,
         },
         p12_content,

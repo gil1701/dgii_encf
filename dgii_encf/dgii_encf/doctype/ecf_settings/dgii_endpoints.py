@@ -9,6 +9,10 @@ ANECF_ENDPOINTS = {
     "TesteCF": "https://ecf.dgii.gov.do/testecf/anulacionrangos/api/Operaciones/AnularRango",
     "eCF": "https://ecf.dgii.gov.do/eCF/anulacionrangos/api/Operaciones/AnularRango",
 }
+TRACK_IDS_ENDPOINTS = {
+    "TesteCF": "https://ecf.dgii.gov.do/testecf/consultatrackids/api/TrackIds/Consulta",
+    "eCF": "https://ecf.dgii.gov.do/ecf/consultatrackids/api/TrackIds/Consulta",
+}
 ENDPOINT_FIELDS = (
     "seed_url",
     "validate_seed_url",
@@ -17,6 +21,7 @@ ENDPOINT_FIELDS = (
     "cancel_ecf_url",
     "status_url",
     "ecf_status_url",
+    "track_ids_url",
     "commercial_approval_url",
 )
 
@@ -36,6 +41,8 @@ def official_dgii_endpoints(environment):
         "ecf_status_url": f"{base_url}/ConsultaEstado/api/consultas/estado",
         "commercial_approval_url": f"{base_url}/AprobacionComercial/api/aprobacioncomercial",
     }
+    if environment in TRACK_IDS_ENDPOINTS:
+        endpoints["track_ids_url"] = TRACK_IDS_ENDPOINTS[environment]
     if environment in ANECF_ENDPOINTS:
         endpoints["cancel_ecf_url"] = ANECF_ENDPOINTS[environment]
     return endpoints
