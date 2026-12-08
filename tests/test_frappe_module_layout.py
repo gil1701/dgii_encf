@@ -29,6 +29,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "ECF Minor Expense",
                     "ECF Received Document",
                     "ECF Technical Contingency",
+                    "ECF Deferred Submission",
                     "dgii_fiscal_reports",
                     "DGII Fiscal Reports",
                     "DGII Fiscal Report",
@@ -48,6 +49,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Minor Expense": "Gastos menores",
                 "ECF Received Document": "Comprobantes e-CF recibidos",
                 "ECF Technical Contingency": "Contingencias técnicas e-CF",
+                "ECF Deferred Submission": "Documentos temporales de envío diferido",
                 "dgii_fiscal_reports": "Reportes Fiscales",
                 "DGII Fiscal Reports": "Reportes Fiscales",
                 "DGII Fiscal Report": "Reporte Fiscal DGII",
@@ -118,6 +120,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Settings",
                 "ECF Minor Expense",
                 "ECF Technical Contingency",
+                "ECF Deferred Submission",
             },
         )
         workspace_link_labels = {
@@ -134,6 +137,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Received Document": "Comprobantes e-CF recibidos",
                 "ECF Settings": "Configuración e-CF",
                 "ECF Technical Contingency": "Contingencias técnicas e-CF",
+                "ECF Deferred Submission": "Documentos temporales de envío diferido",
             },
         )
         installed_doctypes = {
@@ -170,6 +174,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             hook_values["jinja"]["methods"],
         )
         self.assertIn(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
+            hook_values["jinja"]["methods"],
+        )
+        self.assertIn(
             "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
             hook_values["jinja"]["methods"],
         )
@@ -196,6 +204,11 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         received_ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
         self.assertEqual(received_ri_format["doc_type"], "ECF Received Document")
         self.assertIn("ecf_received_print_html(doc.name)", received_ri_format["html"])
+        deferred_format = next(
+            item for item in print_formats if item["name"] == "DGII e-CF envío diferido temporal"
+        )
+        self.assertEqual(deferred_format["doc_type"], "ECF Deferred Submission")
+        self.assertIn("ecf_deferred_submission_print_html(doc.name)", deferred_format["html"])
         ir17_format = next(item for item in print_formats if item["name"] == "DGII IR-17 Papel de Trabajo")
         self.assertEqual(ir17_format["doc_type"], "DGII Fiscal Report IR17")
         self.assertIn("ir17_workpaper_print_html(doc.name)", ir17_format["html"])
@@ -241,6 +254,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Received Document",
                 "ECF Contingency Receipt",
                 "ECF Technical Contingency",
+                "ECF Deferred Submission",
                 "ECF Sequence",
                 "ECF Settings",
                 "DGII Electronic Issuer",
@@ -262,6 +276,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             }.issubset(settings_fieldnames)
         )
         self.assertIn("dgii_status_api_key", settings_fieldnames)
+        self.assertIn("deferred_submission_public_base_url", settings_fieldnames)
         self.assertEqual(
             next(field for field in settings["fields"] if field["fieldname"] == "dgii_status_api_key")["fieldtype"],
             "Password",

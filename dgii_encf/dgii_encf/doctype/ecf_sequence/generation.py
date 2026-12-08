@@ -65,57 +65,87 @@ def validate_sales_invoice_ecf(invoice, method=None):
         frappe.throw(_(str(error)), frappe.ValidationError)
 
     if deferred_submission:
+        _validate_deferred_submission_request(invoice, ecf_type)
+
+    try:
         if is_contingency_replacement(invoice.get("dgii_contingency_replacement")):
-            frappe.throw(
-                _("Un reemplazo de comprobante físico por contingencia no puede emitirse en modalidad diferida."),
-                frappe.ValidationError,
-            )
-        settings = frappe.get_cached_doc("ECF Settings", invoice.company)
-        try:
-            validate_deferred_submission(
-                deferred_submission,
-                ecf_type,
-                settings.environment,
-                settings.dgii_deferred_submission_authorized,
-            )
-        except ValueError as error:
-            frappe.throw(_(str(error)), frappe.ValidationError)
-        try:
-            if is_rfce_required(
-                ecf_type,
-                invoice.get("currency"),
-                invoice.get("grand_total"),
-                invoice.get("dgii_contingency_replacement"),
-            ):
+            if not ecf_type:
                 frappe.throw(
-                    _(
-                        "El e-CF 32 menor a RD$250,000 se transmite como RFCE, cuyo formato no admite el indicador de envío diferido."
-                    ),
+                    _("Selecciona el tipo de e-CF para emitir el reemplazo del comprobante físico."),
                     frappe.ValidationError,
                 )
+            if invoice.get("amended_from"):
+                frappe.throw(
+                    _("Un reemplazo de contingencia no puede ser una factura rectificativa."),
+                    frappe.ValidationError,
+                )
+            _validate_contingency_replacement(invoice)
+        elif invoice.get("dgii_contingency_record") or invoice.get("dgii_contingency_receipt_number"):
+            frappe.throw(
+                _("Marca la factura como reemplazo de contingencia para utilizar sus referencias."),
+                frappe.ValidationError,
+            )
+        elif ecf_type in {"33", "34"}:
+            _validate_sales_invoice_note(invoice, ecf_type)
+    except frappe.ValidationError:
+        if deferred_submission:
+            return
+        raise
+
+
+def _validate_deferred_submission_request(invoice, ecf_type=None):
+    if not ecf_type:
+        try:
+            ecf_type = validate_sales_invoice_ecf_type(
+                invoice.get("dgii_ecf_type"),
+                invoice.get("is_return"),
+                invoice.get("is_debit_note"),
+            )
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
-
     if is_contingency_replacement(invoice.get("dgii_contingency_replacement")):
-        if not ecf_type:
-            frappe.throw(
-                _("Selecciona el tipo de e-CF para emitir el reemplazo del comprobante físico."),
-                frappe.ValidationError,
-            )
-        if invoice.get("amended_from"):
-            frappe.throw(
-                _("Un reemplazo de contingencia no puede ser una factura rectificativa."),
-                frappe.ValidationError,
-            )
-        _validate_contingency_replacement(invoice)
-    elif invoice.get("dgii_contingency_record") or invoice.get("dgii_contingency_receipt_number"):
         frappe.throw(
-            _("Marca la factura como reemplazo de contingencia para utilizar sus referencias."),
+            _("Un reemplazo de comprobante físico por contingencia no puede emitirse en modalidad diferida."),
             frappe.ValidationError,
         )
+    settings = frappe.get_cached_doc("ECF Settings", invoice.company)
+    try:
+        validate_deferred_submission(
+            True,
+            ecf_type,
+            settings.environment,
+            settings.dgii_deferred_submission_authorized,
+        )
+        from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission_policy import (
+            validate_consultation_base_url,
+        )
 
-    elif ecf_type in {"33", "34"}:
-        _validate_sales_invoice_note(invoice, ecf_type)
+        validate_consultation_base_url(settings.deferred_submission_public_base_url)
+        if is_rfce_required(
+            ecf_type,
+            invoice.get("currency"),
+            invoice.get("grand_total"),
+            invoice.get("dgii_contingency_replacement"),
+        ):
+            frappe.throw(
+                _(
+                    "El e-CF 32 menor a RD$250,000 se transmite como RFCE, cuyo formato no admite el indicador de envío diferido."
+                ),
+                frappe.ValidationError,
+            )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+
+def _validate_and_generate_deferred_sales_invoice_ecf(invoice, method=None):
+    validate_sales_invoice_ecf(invoice, method)
+    result = _generate_and_sign_sales_invoice_ecf(invoice)
+    if not result:
+        frappe.throw(
+            _("No se creó el documento e-CF para la factura diferida."),
+            frappe.ValidationError,
+        )
+    return result
 
 
 def _validate_contingency_replacement(invoice):
@@ -223,8 +253,71 @@ def _validate_sales_invoice_note(invoice, ecf_type):
 def generate_ecf_for_sales_invoice(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
-    validate_sales_invoice_ecf(invoice, method)
     deferred_submission = _deferred_submission_requested(invoice)
+    if deferred_submission:
+        _validate_deferred_submission_request(invoice)
+        from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission import (
+            AUTOMATIC_GENERATION_FAILURE_REASON,
+            create_deferred_temporary_document,
+        )
+        from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission_policy import (
+            run_generation_with_fallback,
+        )
+
+        savepoint_name = "dgii_deferred_ecf_generation"
+
+        def create_temporary_document(error):
+            invoice.dgii_encf = None
+            frappe.log_error(
+                title="No se pudo generar el e-CF diferido",
+                message=f"Factura: {invoice.name}\n{frappe.get_traceback()}",
+            )
+            create_deferred_temporary_document(invoice, AUTOMATIC_GENERATION_FAILURE_REASON)
+            return None
+
+        result = run_generation_with_fallback(
+            lambda: frappe.db.savepoint(savepoint_name),
+            lambda: frappe.db.rollback(save_point=savepoint_name),
+            lambda: _validate_and_generate_deferred_sales_invoice_ecf(invoice, method),
+            create_temporary_document,
+        )
+        if result is None:
+            return
+        ecf_document_name, ecf_document = result
+        temporary_document_name = frappe.db.get_value(
+            "ECF Deferred Submission", {"sales_invoice": invoice.name}, "name"
+        )
+        if temporary_document_name and ecf_document_name:
+            frappe.db.set_value(
+                "ECF Deferred Submission",
+                temporary_document_name,
+                "ecf_document",
+                ecf_document_name,
+                update_modified=False,
+            )
+    else:
+        validate_sales_invoice_ecf(invoice, method)
+        ecf_document_name, ecf_document = _generate_and_sign_sales_invoice_ecf(invoice)
+
+    if not ecf_document_name:
+        return
+
+    if is_sales_invoice_auto_submission_ready(
+        ecf_document.ecf_type,
+        ecf_document.dgii_status,
+        ecf_document.signed_xml,
+        deferred_submission=deferred_submission,
+    ):
+        frappe.enqueue(
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_sales_invoice_ecf_submission",
+            queue="long",
+            timeout=300,
+            enqueue_after_commit=True,
+            name=ecf_document_name,
+        )
+
+
+def _generate_and_sign_sales_invoice_ecf(invoice):
     original_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
@@ -254,20 +347,7 @@ def generate_ecf_for_sales_invoice(invoice, method=None):
         ecf_document.reload()
     finally:
         frappe.set_user(original_user)
-
-    if is_sales_invoice_auto_submission_ready(
-        ecf_document.ecf_type,
-        ecf_document.dgii_status,
-        ecf_document.signed_xml,
-        deferred_submission=deferred_submission,
-    ):
-        frappe.enqueue(
-            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_sales_invoice_ecf_submission",
-            queue="long",
-            timeout=300,
-            enqueue_after_commit=True,
-            name=ecf_document_name,
-        )
+    return ecf_document_name, ecf_document
 
 
 def generate_ecf_for_purchase_invoice(invoice, method=None):

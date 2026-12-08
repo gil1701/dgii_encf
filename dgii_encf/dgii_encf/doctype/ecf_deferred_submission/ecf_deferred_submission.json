@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ECF-DIF-.YYYY.-.#####",
+ "creation": "2026-12-08 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "sales_invoice",
+  "failure_reason",
+  "available_from",
+  "ecf_document",
+  "section_break_consultation",
+  "consultation_token_hash",
+  "consultation_token"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Factura de venta",
+   "options": "Sales Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "failure_reason",
+   "fieldtype": "Select",
+   "label": "Causa del documento temporal",
+   "options": "e-CF no generado o no validado integralmente\nRepresentación impresa no disponible",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "available_from",
+   "fieldtype": "Datetime",
+   "label": "Consulta habilitada a partir de",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "ecf_document",
+   "fieldtype": "Link",
+   "label": "e-CF asociado",
+   "options": "ECF Document",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_consultation",
+   "fieldtype": "Section Break",
+   "label": "Enlace de consulta"
+  },
+  {
+   "fieldname": "consultation_token_hash",
+   "fieldtype": "Data",
+   "label": "Huella del token de consulta",
+   "hidden": 1,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "consultation_token",
+   "fieldtype": "Password",
+   "label": "Token de consulta",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Deferred Submission",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Sales Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Sales User",
+   "write": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

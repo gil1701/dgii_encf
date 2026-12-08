@@ -634,6 +634,85 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 </main>"""
 
 
+def render_deferred_temporary_html(data):
+    items = data.get("items") or []
+    if not items:
+        raise ValueError("El documento temporal requiere al menos una línea legible de bienes o servicios.")
+    if not data.get("issuer_name") or not data.get("issuer_tax_id"):
+        raise ValueError("El documento temporal requiere la razón social y el RNC/cédula del emisor.")
+    if not data.get("buyer_name") or not data.get("issue_date") or not data.get("total"):
+        raise ValueError("El documento temporal requiere el comprador, la fecha de emisión y el monto total.")
+    if not data.get("consultation_url") or not data.get("available_at"):
+        raise ValueError("El documento temporal requiere un enlace seguro y la fecha de consulta.")
+
+    item_rows = "".join(
+        "<tr>"
+        f"<td>{escape(str(item.get('description') or ''))}</td>"
+        f"<td class=\"number\">{escape(str(item.get('quantity') or ''))}</td>"
+        f"<td class=\"number\">{escape(str(item.get('unit_price') or ''))}</td>"
+        f"<td class=\"number\">{escape(str(item.get('amount') or ''))}</td>"
+        "</tr>"
+        for item in items
+    )
+    tax_rows = "".join(
+        "<tr>"
+        f"<td>{escape(str(tax.get('label') or 'Impuesto'))}</td>"
+        f"<td class=\"number\">{escape(str(tax.get('amount') or ''))}</td>"
+        "</tr>"
+        for tax in data.get("taxes") or []
+        if tax.get("amount") not in (None, "")
+    )
+    consultation_url = escape(str(data["consultation_url"]), quote=True)
+    issuer_address = escape(str(data.get("issuer_address") or ""))
+    buyer_tax_id = escape(str(data.get("buyer_tax_id") or ""))
+    buyer_address = escape(str(data.get("buyer_address") or ""))
+    invoice_reference = escape(str(data.get("invoice_reference") or ""))
+    subtotal = escape(str(data.get("subtotal") or ""))
+    currency = escape(str(data.get("currency") or "DOP"))
+    return f"""<style>
+@page {{ size: A4; margin: 18mm; }}
+* {{ box-sizing: border-box; }}
+body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; }}
+.temporary {{ width: 100%; }}
+.temporary h1 {{ font-size: 15pt; margin: 0 0 8px; }}
+.temporary table {{ border-collapse: collapse; width: 100%; margin-top: 12px; }}
+.temporary th, .temporary td {{ border: 1px solid #999; padding: 6px; vertical-align: top; }}
+.temporary th {{ background: #e8e8e8; }}
+.number {{ text-align: right; }}
+.warning {{ border: 2px solid #a33; color: #8a1f11; font-size: 13pt; font-weight: bold; text-align: center; padding: 10px; margin: 14px 0; }}
+.consultation {{ border: 1px solid #555; padding: 10px; margin-top: 14px; overflow-wrap: anywhere; }}
+.total {{ font-size: 12pt; font-weight: bold; }}
+</style>
+<main class="temporary">
+  <h1>Documento temporal para e-CF en modalidad de Envío Diferido</h1>
+  <div class="warning">Documento no válido para fines fiscales</div>
+  <section>
+    <strong>Emisor:</strong> {escape(str(data['issuer_name']))}<br>
+    <strong>RNC / Cédula del emisor:</strong> {escape(str(data['issuer_tax_id']))}<br>
+    {f'<strong>Dirección:</strong> {issuer_address}<br>' if issuer_address else ''}
+    <strong>Comprador:</strong> {escape(str(data['buyer_name']))}<br>
+    {f'<strong>RNC / Cédula del comprador:</strong> {buyer_tax_id}<br>' if buyer_tax_id else ''}
+    {f'<strong>Dirección del comprador:</strong> {buyer_address}<br>' if buyer_address else ''}
+    <strong>Fecha de emisión:</strong> {escape(str(data['issue_date']))}<br>
+    {f'<strong>Referencia interna:</strong> {invoice_reference}<br>' if invoice_reference else ''}
+  </section>
+  <table><thead><tr><th>Bien o servicio</th><th>Cantidad</th><th>Valor unitario</th><th>Valor</th></tr></thead>
+    <tbody>{item_rows}</tbody>
+  </table>
+  <table><tbody>
+    {f'<tr><td>Subtotal</td><td class="number">{subtotal} {currency}</td></tr>' if subtotal else ''}
+    {tax_rows}
+    <tr class="total"><td>Monto total</td><td class="number">{escape(str(data['total']))} {currency}</td></tr>
+  </tbody></table>
+  <section class="consultation">
+    <strong>Consulta del e-CF:</strong> este documento no sustituye al comprobante electrónico.<br>
+    El e-CF podrá consultarse a partir de las veinticuatro (24) horas, para verificar su validez fiscal.<br>
+    <strong>Disponible a partir de:</strong> {escape(str(data['available_at']))}<br>
+    <a href="{consultation_url}">{consultation_url}</a>
+  </section>
+</main>"""
+
+
 def ecf_print_html(name):
     """Jinja entry point for accepted e-CF and signed connectivity-contingency representations."""
     import frappe
@@ -735,6 +814,68 @@ def ecf_print_html(name):
     )
 
 
+def ecf_deferred_submission_print_html(name):
+    import frappe
+    from frappe import _
+    from frappe.utils import getdate, get_datetime
+    from markupsafe import Markup
+
+    from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission_policy import (
+        build_deferred_consultation_url,
+        validate_consultation_base_url,
+    )
+
+    record = frappe.get_doc("ECF Deferred Submission", name)
+    record.check_permission("read")
+    invoice = frappe.get_doc("Sales Invoice", record.sales_invoice)
+    invoice.check_permission("read")
+    if invoice.docstatus != 1 or invoice.company != record.company:
+        frappe.throw(_("La factura del documento temporal ya no está disponible."), frappe.ValidationError)
+
+    settings = frappe.get_cached_doc("ECF Settings", record.company)
+    try:
+        base_url = validate_consultation_base_url(settings.deferred_submission_public_base_url)
+        token = record.get_password("consultation_token", raise_exception=False)
+        consultation_url = build_deferred_consultation_url(base_url, token)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    company = frappe.get_cached_doc("Company", invoice.company)
+    customer = frappe.get_cached_doc("Customer", invoice.customer)
+    data = {
+        "issuer_name": company.company_name or company.name,
+        "issuer_tax_id": company.tax_id,
+        "issuer_address": settings.issuer_address,
+        "buyer_name": invoice.customer_name or customer.customer_name or customer.name,
+        "buyer_tax_id": invoice.tax_id or customer.tax_id,
+        "issue_date": getdate(invoice.posting_date).strftime("%d-%m-%Y"),
+        "items": [
+            {
+                "description": item.description or item.item_name or item.item_code,
+                "quantity": _format_decimal(abs(Decimal(str(item.qty or 0)))),
+                "unit_price": _format_decimal(abs(Decimal(str(item.rate or 0)))),
+                "amount": _format_decimal(abs(Decimal(str(item.amount or 0)))),
+            }
+            for item in invoice.items
+        ],
+        "subtotal": _format_decimal(abs(Decimal(str(invoice.net_total or 0)))),
+        "taxes": [
+            {
+                "label": tax.description or tax.account_head or "Impuesto",
+                "amount": _format_decimal(abs(Decimal(str(tax.tax_amount_after_discount_amount or tax.tax_amount or 0)))),
+            }
+            for tax in invoice.taxes
+            if tax.tax_amount_after_discount_amount or tax.tax_amount
+        ],
+        "total": _format_decimal(abs(Decimal(str(invoice.grand_total or 0)))),
+        "currency": invoice.currency or "DOP",
+        "consultation_url": consultation_url,
+        "available_at": get_datetime(record.available_from).strftime("%d-%m-%Y %H:%M"),
+        "invoice_reference": invoice.name,
+    }
+    return Markup(render_deferred_temporary_html(data))
+
+
 def ensure_ecf_print_formats():
     """Create or repair the named print formats used by DGII documents and reports."""
     import frappe
@@ -764,6 +905,19 @@ def ensure_ecf_print_formats():
             "raw_printing": 0,
             "disabled": 0,
             "html": "{{ ecf_received_print_html(doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF envío diferido temporal",
+            "doc_type": "ECF Deferred Submission",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_deferred_submission_print_html(doc.name) }}",
             "css": "",
         },
         {

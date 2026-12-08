@@ -22,10 +22,10 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 18)
+        self.assertEqual(result["doctypes"], 19)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 3)
-        self.assertGreaterEqual(database.exists.call_count, 18 + result["custom_fields"] + 3)
+        self.assertEqual(result["print_formats"], 4)
+        self.assertGreaterEqual(database.exists.call_count, 19 + result["custom_fields"] + 4)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -34,8 +34,10 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "DGII Electronic Issuer"),
             ("DocType", "ECF Technical Contingency"),
             ("DocType", "ECF Contingency Receipt"),
+            ("DocType", "ECF Deferred Submission"),
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
             ("Print Format", "DGII e-CF RI"),
+            ("Print Format", "DGII e-CF envío diferido temporal"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
         }
         database = SimpleNamespace(
@@ -60,8 +62,10 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII Electronic Issuer",
             "ECF Technical Contingency",
             "ECF Contingency Receipt",
+            "ECF Deferred Submission",
             "Sales Invoice-dgii_ecf_type",
             "DGII e-CF RI",
+            "DGII e-CF envío diferido temporal",
             "DGII IR-17 Papel de Trabajo",
         ):
             self.assertIn(name, str(error.exception))

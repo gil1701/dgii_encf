@@ -67,7 +67,60 @@ function refresh_sales_invoice_ecf_controls(frm) {
 				);
 			}
 		}
+		if (frm.doc.docstatus === 1 && cint(frm.doc.dgii_deferred_submission)) {
+			add_deferred_temporary_document_action(frm);
+		}
 	});
+}
+
+function add_deferred_temporary_document_action(frm) {
+	const invoiceName = frm.doc.name;
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission.get_sales_invoice_deferred_submission",
+		args: { name: invoiceName },
+	}).then((response) => {
+		if (frm.doc.name !== invoiceName) return;
+		const record = response.message;
+		if (record?.name) {
+			frm.add_custom_button(
+				__("Abrir documento temporal de envío diferido"),
+				() => frappe.set_route("Form", "ECF Deferred Submission", record.name),
+				__("e-CF")
+			);
+			return;
+		}
+		frm.add_custom_button(
+			__("Crear documento temporal de envío diferido"),
+			() => create_deferred_temporary_document(frm),
+			__("e-CF")
+		);
+	});
+}
+
+function create_deferred_temporary_document(frm) {
+	frappe.prompt(
+		[
+			{
+				fieldname: "reason",
+				fieldtype: "Select",
+				label: __("Motivo"),
+				options: "e-CF no generado o no validado integralmente\nRepresentación impresa no disponible",
+				reqd: 1,
+			},
+		],
+		(values) => {
+			frappe.call({
+				method: "dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission.create_sales_invoice_deferred_temporary_document",
+				args: { name: frm.doc.name, reason: values.reason },
+				freeze: true,
+			}).then((response) => {
+				const recordName = response.message?.name;
+				if (recordName) frappe.set_route("Form", "ECF Deferred Submission", recordName);
+			});
+		},
+		__("Documento temporal sin validez fiscal"),
+		__("Crear documento")
+	);
 }
 
 function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {

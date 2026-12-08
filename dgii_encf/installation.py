@@ -5,7 +5,12 @@ from pathlib import Path
 import frappe
 
 
-PRINT_FORMATS = ("DGII e-CF RI", "DGII e-CF recibido RI", "DGII IR-17 Papel de Trabajo")
+PRINT_FORMATS = (
+    "DGII e-CF RI",
+    "DGII e-CF recibido RI",
+    "DGII e-CF envío diferido temporal",
+    "DGII IR-17 Papel de Trabajo",
+)
 RETENTION_ACCOUNT_FIELDS = (
     "dgii_itbis_withholding_account",
     "dgii_isr_withholding_account",
@@ -21,6 +26,7 @@ REQUIRED_DOCTYPES = {
     "DGII Electronic Issuer",
     "ECF Technical Contingency",
     "ECF Contingency Receipt",
+    "ECF Deferred Submission",
     "DGII Fiscal Report",
     "DGII Fiscal Report Line",
     "DGII Fiscal Report 606",

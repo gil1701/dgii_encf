@@ -25,6 +25,7 @@ after_sync = "dgii_encf.installation.verify_app_installation"
 jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
+        "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
         "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
     ],
@@ -34,6 +35,7 @@ app_include_js = "/assets/dgii_encf/js/ecf_type_labels.js"
 
 doctype_js = {
     "ECF Document": "public/js/ecf_document.js",
+    "ECF Deferred Submission": "public/js/ecf_deferred_submission.js",
     "ECF Sequence": "public/js/ecf_sequence.js",
     "ECF Received Document": "public/js/ecf_received_document.js",
     "ECF Settings": "public/js/ecf_settings.js",
@@ -196,6 +198,17 @@ fixtures = [
     },
     {
         "dt": "Print Format",
-        "filters": [["name", "in", ["DGII e-CF RI", "DGII e-CF recibido RI", "DGII IR-17 Papel de Trabajo"]]],
+        "filters": [
+            [
+                "name",
+                "in",
+                [
+                    "DGII e-CF RI",
+                    "DGII e-CF recibido RI",
+                    "DGII e-CF envío diferido temporal",
+                    "DGII IR-17 Papel de Trabajo",
+                ],
+            ]
+        ],
     },
 ]

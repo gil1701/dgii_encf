@@ -26,6 +26,9 @@ from dgii_encf.dgii_encf.doctype.ecf_document.company_address import (
     company_address_text,
     populate_issuer_address,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission_policy import (
+    validate_consultation_base_url,
+)
 from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
@@ -65,6 +68,12 @@ class ECFSettings(Document):
                     _("El plazo autorizado de envío diferido debe ser 24 horas o 96 horas para aerolíneas."),
                     frappe.ValidationError,
                 )
+            try:
+                self.deferred_submission_public_base_url = validate_consultation_base_url(
+                    self.deferred_submission_public_base_url
+                )
+            except ValueError as error:
+                frappe.throw(_(str(error)), frappe.ValidationError)
         else:
             self.dgii_deferred_submission_deadline_hours = "24"
         if (

@@ -12,6 +12,7 @@
   "allow_production",
   "dgii_deferred_submission_authorized",
   "dgii_deferred_submission_deadline_hours",
+  "deferred_submission_public_base_url",
   "issuer_address",
   "income_type",
   "default_payment_form",
@@ -103,6 +104,13 @@
    "fieldtype": "Select",
    "label": "Plazo autorizado de envío diferido (horas)",
    "options": "24\n96"
+  },
+  {
+   "depends_on": "eval:doc.environment == 'eCF' && doc.dgii_deferred_submission_authorized",
+   "description": "Origen HTTPS público del sitio que responderá las consultas de documentos temporales. Debe ser accesible por los compradores y no incluir ruta, credenciales ni parámetros.",
+   "fieldname": "deferred_submission_public_base_url",
+   "fieldtype": "Data",
+   "label": "URL pública base para consulta de envío diferido"
   },
   {
    "description": "Se carga automáticamente desde la dirección predeterminada de Company; puedes editarla si necesitas una dirección fiscal distinta.",
