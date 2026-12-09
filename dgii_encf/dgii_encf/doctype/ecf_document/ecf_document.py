@@ -1262,7 +1262,21 @@ def _expected_ecf_total(document):
     if company_currency != "DOP":
         raise ValueError("El total del e-CF solo se convierte a DOP cuando la moneda base de la empresa es DOP.")
     total = source.get("base_grand_total")
-    if total in (None, ""):
+    if source_doctype == "Purchase Invoice" and str(document.ecf_type) in {"41", "47"}:
+        from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+            purchase_ecf_gross_totals,
+        )
+
+        settings = _get_settings(document.company)
+        totals = purchase_ecf_gross_totals(
+            source.get("grand_total"),
+            total,
+            source.get("taxes") or [],
+            settings,
+            source.get("conversion_rate") or 1,
+        )
+        total = totals["base_grand_total"]
+    elif total in (None, ""):
         conversion_rate = source.get("conversion_rate")
         if conversion_rate in (None, ""):
             raise ValueError("No se pudo determinar el total base en DOP para validar el e-CF.")
@@ -1421,6 +1435,8 @@ def _tax_rows_mapping(invoice):
             "tax_amount_after_discount_amount": row.get("tax_amount_after_discount_amount"),
             "base_tax_amount": row.get("base_tax_amount"),
             "base_tax_amount_after_discount_amount": row.get("base_tax_amount_after_discount_amount"),
+            "category": row.get("category"),
+            "add_deduct_tax": row.get("add_deduct_tax"),
             "included_in_print_rate": row.get("included_in_print_rate"),
             "is_tax_withholding_account": row.get("is_tax_withholding_account"),
         }
@@ -1455,9 +1471,20 @@ def _sales_invoice_mapping(invoice, document, settings):
     address_name = invoice.customer_address or customer.customer_primary_address
     buyer_address = _address_text(address_name)
     buyer_country = _address_country(address_name)
+    tax_rows = _tax_rows_mapping(invoice)
+    from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+        resolve_dgii_tax_indicator,
+    )
+
     items = []
     for row in invoice.items:
         item = frappe.get_cached_doc("Item", row.item_code)
+        item_tax_template = (
+            frappe.get_cached_doc("Item Tax Template", row.item_tax_template)
+            if row.get("item_tax_template")
+            else None
+        )
+
         items.append(
             {
                 "item_code": row.item_code,
@@ -1481,7 +1508,12 @@ def _sales_invoice_mapping(invoice, document, settings):
                 "dgii_subquantity_unit": row.get("dgii_subquantity_unit"),
                 "dgii_alcohol_degrees": row.get("dgii_alcohol_degrees"),
                 "dgii_reference_unit_price": row.get("dgii_reference_unit_price"),
-                "dgii_tax_indicator": item.dgii_tax_indicator,
+                "dgii_tax_indicator": resolve_dgii_tax_indicator(
+                    item_tax_template,
+                    item_tax_rate=row.get("item_tax_rate"),
+                    invoice_tax_rows=tax_rows,
+                    legacy_indicator=item.get("dgii_tax_indicator"),
+                ),
                 "is_stock_item": item.is_stock_item,
             }
         )
@@ -1606,9 +1638,39 @@ def _purchase_invoice_mapping(invoice, document, settings):
     supplier = frappe.get_cached_doc("Supplier", invoice.supplier)
     address_name = supplier.supplier_primary_address
     buyer_address = _address_text(address_name)
+    tax_rows = _tax_rows_mapping(invoice)
+    item_wise_tax_details = _item_wise_tax_details_mapping(invoice)
+    from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+        map_native_withholding_allocations,
+        purchase_ecf_gross_totals,
+        reconcile_withholding_amount,
+        resolve_dgii_tax_indicator,
+    )
+
+    conversion_rate = invoice.get("conversion_rate") or 1
+    gross_totals = purchase_ecf_gross_totals(
+        invoice.get("grand_total"),
+        invoice.get("base_grand_total"),
+        tax_rows,
+        settings,
+        conversion_rate,
+    )
+    withholding_allocations = map_native_withholding_allocations(
+        invoice.items,
+        tax_rows,
+        item_wise_tax_details,
+        settings,
+        conversion_rate,
+    )
     items = []
     for row in invoice.items:
         item = frappe.get_cached_doc("Item", row.item_code)
+        item_tax_template = (
+            frappe.get_cached_doc("Item Tax Template", row.item_tax_template)
+            if row.get("item_tax_template")
+            else None
+        )
+        native_withholding = withholding_allocations.get(row.name, {})
         items.append(
             {
                 "item_code": row.item_code,
@@ -1632,11 +1694,26 @@ def _purchase_invoice_mapping(invoice, document, settings):
                 "dgii_subquantity_unit": row.get("dgii_subquantity_unit"),
                 "dgii_alcohol_degrees": row.get("dgii_alcohol_degrees"),
                 "dgii_reference_unit_price": row.get("dgii_reference_unit_price"),
-                "dgii_tax_indicator": item.dgii_tax_indicator,
+                "dgii_tax_indicator": resolve_dgii_tax_indicator(
+                    item_tax_template,
+                    item_tax_rate=row.get("item_tax_rate"),
+                    invoice_tax_rows=tax_rows,
+                    legacy_indicator=item.get("dgii_tax_indicator"),
+                ),
                 "is_stock_item": item.is_stock_item,
                 "withholding_indicator": row.get("dgii_withholding_indicator"),
-                "itbis_withheld": row.get("dgii_itbis_withheld"),
-                "isr_withheld": row.get("dgii_isr_withheld"),
+                "itbis_withheld": reconcile_withholding_amount(
+                    row.get("dgii_itbis_withheld"),
+                    native_withholding.get("itbis_withheld"),
+                    "ITBIS retenido",
+                ),
+                "base_itbis_withheld": native_withholding.get("base_itbis_withheld"),
+                "isr_withheld": reconcile_withholding_amount(
+                    row.get("dgii_isr_withheld"),
+                    native_withholding.get("isr_withheld"),
+                    "ISR retenido",
+                ),
+                "base_isr_withheld": native_withholding.get("base_isr_withheld"),
             }
         )
     return {
@@ -1661,12 +1738,12 @@ def _purchase_invoice_mapping(invoice, document, settings):
         },
         "currency": invoice.currency,
         "conversion_rate": invoice.conversion_rate,
-        "grand_total": invoice.grand_total,
-        "base_grand_total": invoice.base_grand_total,
+        "grand_total": gross_totals["grand_total"],
+        "base_grand_total": gross_totals["base_grand_total"],
         "total_taxes_and_charges": invoice.total_taxes_and_charges,
         "base_total_taxes_and_charges": invoice.base_total_taxes_and_charges,
-        "taxes": _tax_rows_mapping(invoice),
-        "item_wise_tax_details": _item_wise_tax_details_mapping(invoice),
+        "taxes": tax_rows,
+        "item_wise_tax_details": item_wise_tax_details,
         "outstanding_amount": invoice.outstanding_amount,
         "base_outstanding_amount": invoice.base_outstanding_amount,
         "items": items,

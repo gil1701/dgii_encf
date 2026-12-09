@@ -470,13 +470,16 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
             _generate_xml_if_configured(ecf_document, ecf_type, source.company)
             return
 
+    try:
+        grand_total = _source_total(source, source_doctype)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+    if ecf_type == "34":
+        grand_total = abs(grand_total)
     sequence = _reserve_sequence_number(source.company, ecf_type)
     encf = generate_encf(ecf_type, sequence.next_number)
     if ecf_type in {"46", "47"}:
         buyer_rnc = ""
-    grand_total = _source_total(source, source_doctype)
-    if ecf_type == "34":
-        grand_total = abs(grand_total)
     deferred_submission = source_doctype == "Sales Invoice" and _deferred_submission_requested(source)
 
     document_values = {
@@ -689,7 +692,29 @@ def _source_buyer(source, source_doctype):
 
 
 def _source_total(source, source_doctype):
-    return source.get("grand_total") or 0
+    total = source.get("grand_total") or 0
+    if source_doctype == "Purchase Invoice" and source.get("dgii_generate_ecf_type") in {"41", "47"}:
+        from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+            purchase_ecf_gross_totals,
+        )
+
+        settings = frappe.get_cached_doc("ECF Settings", source.company)
+        map_native_withholding_allocations(
+            source.get("items") or [],
+            source.get("taxes") or [],
+            source.get("item_wise_tax_details") or [],
+            settings,
+            source.get("conversion_rate") or 1,
+        )
+        totals = purchase_ecf_gross_totals(
+            total,
+            source.get("base_grand_total"),
+            source.get("taxes") or [],
+            settings,
+            source.get("conversion_rate") or 1,
+        )
+        total = totals["grand_total"]
+    return total
 
 
 def _reserve_sequence_number(company, ecf_type):

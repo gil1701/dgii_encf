@@ -25,6 +25,10 @@ from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     _validate_additional_tax_item_data,
     validate_credit_note_xml_indicator,
 )
+from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+    map_native_withholding_allocations,
+    purchase_ecf_gross_totals,
+)
 
 
 def make_test_certificate():
@@ -353,6 +357,145 @@ class ECFGenerationTests(unittest.TestCase):
         self.assertEqual(result["ecf_type"], "41")
         self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoITBISRetenido"), "0.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "0.00")
+
+    def test_native_erpnext_withholding_keeps_ecf_gross_and_net_payable_totals(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("41")
+        invoice.update(
+            {
+                "source_doctype": "Purchase Invoice",
+                "grand_total": "226.00",
+                "base_grand_total": "226.00",
+                "outstanding_amount": "226.00",
+                "conversion_rate": "1.0000",
+                "taxes": [
+                    *invoice["taxes"],
+                    {
+                        "source_row_name": "withholding-1",
+                        "account_head": "ITBIS retenido - Company",
+                        "description": "ITBIS retenido",
+                        "tax_amount_after_discount_amount": "10.00",
+                        "base_tax_amount_after_discount_amount": "10.00",
+                        "category": "Total",
+                        "add_deduct_tax": "Deduct",
+                        "is_tax_withholding_account": 1,
+                    },
+                ],
+                "item_wise_tax_details": [
+                    {
+                        "item_row": "item-1",
+                        "tax_row": "withholding-1",
+                        "amount": "-10.00",
+                        "base_amount": "-10.00",
+                    }
+                ],
+            }
+        )
+        invoice["items"][0].update(
+            {
+                "source_row_name": "item-1",
+                "withholding_indicator": "1",
+            }
+        )
+        settings = {
+            "dgii_itbis_withholding_account": "ITBIS retenido - Company",
+        }
+        gross_totals = purchase_ecf_gross_totals(
+            invoice["grand_total"],
+            invoice["base_grand_total"],
+            invoice["taxes"],
+            settings,
+            invoice["conversion_rate"],
+        )
+        allocations = map_native_withholding_allocations(
+            [{"name": "item-1"}],
+            invoice["taxes"],
+            invoice["item_wise_tax_details"],
+            settings,
+            invoice["conversion_rate"],
+        )
+        invoice["grand_total"] = str(gross_totals["grand_total"])
+        invoice["base_grand_total"] = str(gross_totals["base_grand_total"])
+        invoice["items"][0].update(allocations["item-1"])
+
+        signed = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+        result = validate_ecf_xml(signed, "41", "E410000000001")
+        root = etree.fromstring(signed)
+
+        self.assertEqual(result["ecf_type"], "41")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "236.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "226.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "10.00")
+        self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoITBISRetenido"), "10.00")
+
+    def test_native_erpnext_isr_withholding_maps_to_type_47_xml(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("47")
+        invoice.update(
+            {
+                "source_doctype": "Purchase Invoice",
+                "buyer": {"foreign_id": "EXT-123", "name": "Proveedor extranjero", "country": "Estados Unidos"},
+                "grand_total": "170.00",
+                "base_grand_total": "170.00",
+                "outstanding_amount": "170.00",
+                "conversion_rate": "1.0000",
+                "taxes": [
+                    {
+                        "source_row_name": "withholding-isr",
+                        "account_head": "ISR retenido - Company",
+                        "description": "ISR retenido",
+                        "tax_amount_after_discount_amount": "30.00",
+                        "base_tax_amount_after_discount_amount": "30.00",
+                        "category": "Total",
+                        "add_deduct_tax": "Deduct",
+                        "is_tax_withholding_account": 1,
+                    }
+                ],
+                "item_wise_tax_details": [
+                    {
+                        "item_row": "item-1",
+                        "tax_row": "withholding-isr",
+                        "amount": "-30.00",
+                        "base_amount": "-30.00",
+                    }
+                ],
+            }
+        )
+        invoice["items"][0].update(
+            {
+                "source_row_name": "item-1",
+                "dgii_tax_indicator": "4",
+                "withholding_indicator": "1",
+            }
+        )
+        settings = {"dgii_isr_withholding_account": "ISR retenido - Company"}
+        gross_totals = purchase_ecf_gross_totals(
+            invoice["grand_total"],
+            invoice["base_grand_total"],
+            invoice["taxes"],
+            settings,
+            invoice["conversion_rate"],
+        )
+        allocations = map_native_withholding_allocations(
+            [{"name": "item-1"}],
+            invoice["taxes"],
+            invoice["item_wise_tax_details"],
+            settings,
+            invoice["conversion_rate"],
+        )
+        invoice["grand_total"] = str(gross_totals["grand_total"])
+        invoice["base_grand_total"] = str(gross_totals["base_grand_total"])
+        invoice["items"][0].update(allocations["item-1"])
+
+        signed = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+        result = validate_ecf_xml(signed, "47", "E470000000001")
+        root = etree.fromstring(signed)
+
+        self.assertEqual(result["ecf_type"], "47")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "200.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "170.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalISRRetencion"), "30.00")
+        self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoISRRetenido"), "30.00")
 
     def test_signing_removes_formatting_whitespace_from_seed_xml(self):
         seed_xml = b"""<?xml version=\"1.0\" encoding=\"utf-8\"?>

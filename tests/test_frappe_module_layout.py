@@ -284,7 +284,18 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         self.assertEqual(
             set(hook_values["doc_events"]),
-            {"Sales Invoice", "Purchase Invoice", "Payment Entry", "ECF Minor Expense"},
+            {"Item", "Sales Invoice", "Purchase Invoice", "Payment Entry", "ECF Minor Expense"},
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Item"]["before_validate"],
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.ensure_default_item_tax_templates_for_item",
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Sales Invoice"]["before_validate"],
+            [
+                "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption",
+                "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.apply_sales_invoice_item_tax_defaults",
+            ],
         )
         self.assertIn("on_submit", hook_values["doc_events"]["Sales Invoice"])
         self.assertIn("on_submit", hook_values["doc_events"]["Purchase Invoice"])
@@ -1100,7 +1111,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ecf_print_format = next(item for item in print_formats if item["name"] == "DGII e-CF RI")
 
         self.assertIn('"on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice"', hooks)
-        self.assertIn('"before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption"', hooks)
+        self.assertIn("apply_sales_invoice_ecf_44_exemption", hooks)
+        self.assertIn("apply_sales_invoice_item_tax_defaults", hooks)
         self.assertIn("apply_sales_invoice_ecf_44_exemption", generation)
         self.assertIn("sign_ecf_xml(ecf_document_name)", generation)
         self.assertIn("enqueue_after_commit=True", generation)

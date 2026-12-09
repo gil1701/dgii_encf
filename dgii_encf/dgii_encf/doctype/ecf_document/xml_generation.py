@@ -227,7 +227,19 @@ def build_ecf_xml(invoice, settings):
     outstanding = _money(
         _value(generation_invoice, "outstanding_amount", grand_total), "Balance pendiente"
     )
-    payment_type = "2" if outstanding > Decimal("0.01") else "1"
+    native_withholding_total = Decimal("0.00")
+    if ecf_type in {"41", "47"}:
+        from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+            native_withholding_deduction_totals,
+        )
+
+        native_withholding_total = native_withholding_deduction_totals(
+            _value(generation_invoice, "taxes", []) or [],
+            settings,
+            _value(generation_invoice, "conversion_rate", 1) or 1,
+        )["amount"]
+    gross_outstanding = outstanding + native_withholding_total
+    payment_type = "2" if gross_outstanding > Decimal("0.01") else "1"
     if ecf_type != "46" or payment_type:
         _append(id_doc, "TipoPago", payment_type)
     due_date = _value(invoice, "due_date")
@@ -235,7 +247,13 @@ def build_ecf_xml(invoice, settings):
         _append(id_doc, "FechaLimitePago", _dgii_date(due_date))
     payment_forms = []
     if ecf_type not in {"34", "43", "47"}:
-        payment_forms = _payment_forms(generation_invoice, settings, grand_total, payment_type)
+        payment_forms = _payment_forms(
+            generation_invoice,
+            settings,
+            grand_total,
+            payment_type,
+            native_withholding_total,
+        )
     if payment_forms:
         table = etree.SubElement(id_doc, "TablaFormasPago")
         for payment_form, amount in payment_forms:
@@ -969,7 +987,7 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
     }
 
 
-def _payment_forms(invoice, settings, grand_total, payment_type):
+def _payment_forms(invoice, settings, grand_total, payment_type, withholding_total=Decimal("0.00")):
     configured_form = str(_value(settings, "default_payment_form", "") or "").strip()
     if configured_form not in {str(value) for value in range(1, 9)}:
         raise ValueError("Configura la forma de pago DGII por defecto en ECF Settings.")
@@ -988,13 +1006,14 @@ def _payment_forms(invoice, settings, grand_total, payment_type):
     if payment_type == "2":
         amount_paid = sum((amount for _, amount in result), Decimal("0"))
         outstanding = _money(_value(invoice, "outstanding_amount", grand_total), "Balance pendiente")
-        if not result and outstanding < grand_total - Decimal("0.01"):
+        gross_outstanding = outstanding + _money(withholding_total, "Retenciones")
+        if not result and gross_outstanding < grand_total - Decimal("0.01"):
             raise ValueError(
                 "La factura tiene pagos parciales sin desglose de formas de pago; completa los pagos antes de emitir."
             )
-        if result and abs((amount_paid + outstanding) - grand_total) > Decimal("0.02"):
+        if result and abs((amount_paid + gross_outstanding) - grand_total) > Decimal("0.02"):
             raise ValueError("Los pagos registrados no coinciden con el total y balance pendiente de la factura.")
-        credit_balance = outstanding if result else grand_total
+        credit_balance = gross_outstanding if result else grand_total
         if credit_balance > Decimal("0"):
             result.append(("4", credit_balance))
         if len(result) > 7:

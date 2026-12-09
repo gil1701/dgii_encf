@@ -55,8 +55,14 @@ doctype_list_js = {
 }
 
 doc_events = {
+    "Item": {
+        "before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.ensure_default_item_tax_templates_for_item",
+    },
     "Sales Invoice": {
-        "before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption",
+        "before_validate": [
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption",
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.apply_sales_invoice_item_tax_defaults",
+        ],
         "validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.validate_sales_invoice_ecf",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
@@ -147,7 +153,7 @@ fixtures = [
                     "Purchase Invoice Item-dgii_subquantity_unit",
                     "Purchase Invoice Item-dgii_alcohol_degrees",
                     "Purchase Invoice Item-dgii_reference_unit_price",
-                    "Item-dgii_tax_indicator",
+                    "Item Tax Template-dgii_tax_indicator",
                     "Sales Invoice-dgii_607_ncf",
                     "Sales Invoice-dgii_607_modified_ncf",
                     "Sales Invoice-dgii_607_income_type",

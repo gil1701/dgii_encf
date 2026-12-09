@@ -4,6 +4,11 @@ from pathlib import Path
 
 import frappe
 
+from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+    DEFAULT_ITEM_TAX_TEMPLATES,
+    indicator_for_rate,
+)
+
 
 PRINT_FORMATS = (
     "DGII e-CF RI",
@@ -37,6 +42,125 @@ REQUIRED_DOCTYPES = {
     "DGII Fiscal Report IR17 Invoice",
     "DGII Fiscal Report IR17 Payment",
 }
+
+
+def ensure_dgii_item_tax_templates():
+    """Create company-scoped ERPNext Item Tax Templates without changing accounting defaults."""
+    if not frappe.db.has_column("Item Tax Template", "dgii_tax_indicator"):
+        return {"created": 0, "mapped": 0, "skipped_companies": []}
+
+    mapped = _map_existing_item_tax_templates()
+    created = 0
+    skipped_companies = []
+    companies = frappe.get_all(
+        "Company", filters={"is_group": 0}, fields=["name"], order_by="name asc"
+    )
+    for company_row in companies:
+        company = company_row.name
+        tax_accounts = _find_company_itbis_accounts(company)
+        if not tax_accounts:
+            skipped_companies.append(company)
+            frappe.logger("dgii_encf").warning(
+                "No se crearon plantillas de ITBIS DGII para %s: no hay cuentas de ITBIS identificables.",
+                company,
+            )
+            continue
+
+        for definition in DEFAULT_ITEM_TAX_TEMPLATES:
+            title = f"{definition['title']} - {company}"
+            existing = frappe.db.get_value(
+                "Item Tax Template",
+                {"company": company, "title": title},
+                "name",
+            )
+            if existing:
+                continue
+            template = frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": title,
+                    "company": company,
+                    "dgii_tax_indicator": definition["indicator"],
+                    "taxes": [
+                        {
+                            "tax_type": account,
+                            "tax_rate": definition["rate"],
+                            "not_applicable": definition["not_applicable"],
+                        }
+                        for account in tax_accounts
+                    ],
+                }
+            )
+            template.insert(ignore_permissions=True)
+            created += 1
+
+    hide_legacy_item_tax_indicator()
+    return {"created": created, "mapped": mapped, "skipped_companies": skipped_companies}
+
+
+def hide_legacy_item_tax_indicator():
+    """Keep old values for compatibility, but remove the obsolete field from the Item form."""
+    fieldname = "Item-dgii_tax_indicator"
+    if frappe.db.exists("Custom Field", fieldname):
+        frappe.db.set_value(
+            "Custom Field",
+            fieldname,
+            {"hidden": 1, "read_only": 1},
+            update_modified=False,
+        )
+
+
+def _find_company_itbis_accounts(company):
+    accounts = frappe.get_all(
+        "Account",
+        filters={"company": company, "is_group": 0},
+        fields=["name", "account_name"],
+    )
+    candidates = sorted({
+        row.name
+        for row in accounts
+        if _is_itbis_tax_account(f"{row.name} {row.get('account_name') or ''}")
+    })
+    return candidates
+
+
+def _is_itbis_tax_account(value):
+    label = str(value or "").casefold()
+    if "itbis" not in label:
+        return False
+    return not any(marker in label for marker in ("reten", "retenc", "withhold"))
+
+
+def _map_existing_item_tax_templates():
+    templates = frappe.get_all(
+        "Item Tax Template",
+        filters={"disabled": 0},
+        fields=["name", "dgii_tax_indicator"],
+    )
+    mapped = 0
+    for row in templates:
+        if row.get("dgii_tax_indicator"):
+            continue
+        template = frappe.get_cached_doc("Item Tax Template", row.name)
+        indicators = set()
+        for tax in template.get("taxes") or []:
+            account = str(tax.get("tax_type") or "")
+            account_name = frappe.db.get_value("Account", account, "account_name") or ""
+            if not _is_itbis_tax_account(f"{account} {account_name}"):
+                continue
+            indicator = indicator_for_rate(tax.get("tax_rate"), tax.get("not_applicable"))
+            if indicator:
+                indicators.add(indicator)
+        if len(indicators) == 1:
+            frappe.db.set_value(
+                "Item Tax Template",
+                row.name,
+                "dgii_tax_indicator",
+                next(iter(indicators)),
+                update_modified=False,
+            )
+            mapped += 1
+    return mapped
 
 
 def verify_app_installation():
