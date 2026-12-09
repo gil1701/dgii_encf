@@ -16,6 +16,146 @@ class Row(dict):
 
 
 class PaymentWithholdingTests(unittest.TestCase):
+    def test_native_withholding_totals_use_erpnext_entry_values_and_category_mapping(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(
+                    tax_withholding_category="ISR category",
+                    taxable_amount="1000.00",
+                    tax_rate="15.00",
+                    withholding_amount="150.00",
+                    status="Settled",
+                ),
+                Row(
+                    tax_withholding_category="ITBIS category",
+                    taxable_amount="1000.00",
+                    tax_rate="30.00",
+                    withholding_amount="60.00",
+                    status="Settled",
+                ),
+                Row(
+                    tax_withholding_category="ISR category",
+                    taxable_amount="500.00",
+                    tax_rate="15.00",
+                    withholding_amount="0.00",
+                    status="Under Withheld",
+                ),
+            ],
+            dgii_ir17_taxable_amount="9000.00",
+            items=[Row(dgii_isr_withheld="999.00", dgii_itbis_withheld="999.00")],
+        )
+        categories = {
+            "ISR category": Row(
+                dgii_withholding_type="ISR",
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            ),
+            "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+        }
+        frappe_stub = SimpleNamespace(
+            get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name])
+        )
+
+        with patch.object(withholding, "frappe", frappe_stub):
+            result = withholding.native_withholding_totals(invoice)
+
+        self.assertEqual(result["ISR"], {
+            "taxable": withholding.Decimal("1000.00"),
+            "withheld": withholding.Decimal("150.00"),
+            "rate": withholding.Decimal("0.15"),
+            "category": "2 - Honorarios por servicios independientes",
+        })
+        self.assertEqual(result["ITBIS"]["withheld"], withholding.Decimal("60.00"))
+
+    def test_construction_payment_enables_native_tax_withholding_category(self):
+        doc = Row(
+            payment_type="Pay",
+            paid_amount="10000.00",
+            party_type="Supplier",
+            party="MASTER-001",
+            company="TEST-COMPANY",
+            posting_date="2026-07-14",
+            paid_from_account_currency="DOP",
+            source_exchange_rate="1",
+            dgii_payment_method="Transferencia",
+            dgii_construction_withholding=1,
+            dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
+            dgii_construction_gross_amount="10000.00",
+            references=[],
+            taxes=[],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(
+                get_value=Mock(
+                    side_effect=[
+                        Row(
+                            supplier_name="Maestro de prueba",
+                            tax_id="00112345674",
+                            tax_withholding_category="Construcción ISR",
+                        ),
+                        "DOP",
+                    ]
+                )
+            ),
+            get_cached_doc=Mock(
+                return_value=Row(
+                    dgii_withholding_type="ISR",
+                    dgii_ir17_retention_category="18 - Otras retenciones (Norma 07-2007, modificada por Ley 30-26)",
+                )
+            ),
+            throw=Mock(side_effect=ValueError("construction validation failed")),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(doc.apply_tds, 1)
+        self.assertEqual(doc.tax_withholding_category, "Construcción ISR")
+        self.assertEqual(doc.dgii_construction_beneficiary_id, "00112345674")
+
+    def test_construction_validation_copies_native_tax_withholding_entry_values(self):
+        doc = Row(
+            payment_type="Pay",
+            references=[],
+            dgii_construction_withholding=1,
+            dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
+            posting_date="2026-07-14",
+            dgii_construction_gross_amount="10000.00",
+            dgii_construction_isr_withheld="0.00",
+            dgii_construction_rate="0.00",
+            tax_withholding_entries=[
+                Row(
+                    tax_withholding_category="Construcción ISR",
+                    taxable_amount="10000.00",
+                    tax_rate="3.00",
+                    withholding_amount="300.00",
+                    status="Settled",
+                )
+            ],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_cached_doc=Mock(
+                return_value=Row(
+                    dgii_withholding_type="ISR",
+                    dgii_ir17_retention_category="18 - Otras retenciones (Norma 07-2007, modificada por Ley 30-26)",
+                )
+            ),
+            throw=Mock(side_effect=ValueError("construction validation failed")),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+        ):
+            withholding.validate_construction_payment_entry(doc)
+
+        self.assertEqual(doc.dgii_construction_isr_withheld, withholding.Decimal("300.00"))
+        self.assertEqual(doc.dgii_construction_rate, withholding.Decimal("3.00"))
+
     def _invoice(self):
         return Row(
             name="PI-001",
@@ -28,6 +168,22 @@ class PaymentWithholdingTests(unittest.TestCase):
             dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
             dgii_ir17_taxable_amount="1000.00",
             items=[Row(dgii_isr_withheld="150.00", dgii_itbis_withheld="60.00")],
+            tax_withholding_entries=[
+                Row(
+                    tax_withholding_category="ISR category",
+                    taxable_amount="1000.00",
+                    tax_rate="15.00",
+                    withholding_amount="150.00",
+                    status="Settled",
+                ),
+                Row(
+                    tax_withholding_category="ITBIS category",
+                    taxable_amount="1000.00",
+                    tax_rate="30.00",
+                    withholding_amount="60.00",
+                    status="Settled",
+                ),
+            ],
             taxes=[],
         )
 
@@ -43,7 +199,7 @@ class PaymentWithholdingTests(unittest.TestCase):
         )
         return doc
 
-    def test_partial_payment_suggests_only_its_share_and_posts_separate_liabilities(self):
+    def test_partial_payment_copies_native_retention_share_without_duplicate_tax_rows(self):
         reference = Row(
             reference_doctype="Purchase Invoice",
             reference_name="PI-001",
@@ -52,8 +208,18 @@ class PaymentWithholdingTests(unittest.TestCase):
         )
         doc = self._payment(reference)
         invoice = self._invoice()
-        append = Mock()
-        frappe_stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice))
+        categories = {
+            "ISR category": Row(
+                dgii_withholding_type="ISR",
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            ),
+            "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+        }
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]),
+        )
 
         with (
             patch.object(withholding, "frappe", frappe_stub),
@@ -64,19 +230,15 @@ class PaymentWithholdingTests(unittest.TestCase):
                 "_posted_invoice_withholdings",
                 return_value={"taxable": withholding.Decimal("0"), "ISR": withholding.Decimal("0"), "ITBIS": withholding.Decimal("0")},
             ),
-            patch.object(withholding, "_append_retention_tax_rows", append),
         ):
             withholding.prepare_payment_entry_withholdings(doc)
 
         self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("500.00"))
         self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("75.00"))
         self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("30.00"))
-        append.assert_called_once_with(
-            doc,
-            {"ISR": withholding.Decimal("75.00"), "ITBIS": withholding.Decimal("30.00")},
-        )
+        self.assertEqual(doc.taxes, [])
 
-    def test_manual_partial_retention_cannot_exceed_invoice_remaining_cap(self):
+    def test_legacy_manual_reference_values_are_replaced_by_native_erpnext_amounts(self):
         reference = Row(
             reference_doctype="Purchase Invoice",
             reference_name="PI-001",
@@ -90,8 +252,17 @@ class PaymentWithholdingTests(unittest.TestCase):
         doc = self._payment(reference)
         frappe_stub = SimpleNamespace(
             ValidationError=Exception,
-            throw=Mock(side_effect=ValueError("withholding exceeds invoice cap")),
+            throw=Mock(side_effect=ValueError("manual values differ from native withholding")),
             get_doc=Mock(return_value=self._invoice()),
+            get_cached_doc=Mock(
+                side_effect=lambda doctype, name: {
+                    "ISR category": Row(
+                        dgii_withholding_type="ISR",
+                        dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                    ),
+                    "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+                }[name]
+            ),
         )
 
         with (
@@ -104,8 +275,12 @@ class PaymentWithholdingTests(unittest.TestCase):
                 return_value={"taxable": withholding.Decimal("500.00"), "ISR": withholding.Decimal("75.00"), "ITBIS": withholding.Decimal("30.00")},
             ),
         ):
-            with self.assertRaisesRegex(ValueError, "exceeds invoice cap"):
-                withholding.prepare_payment_entry_withholdings(doc)
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(reference.dgii_ir17_retention_category, "2 - Honorarios por servicios independientes")
+        self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("500.00"))
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("75.00"))
+        self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("30.00"))
 
     def test_itbis_only_payment_does_not_create_incomplete_isr_ir6_data(self):
         reference = Row(
@@ -116,11 +291,25 @@ class PaymentWithholdingTests(unittest.TestCase):
         )
         invoice = self._invoice()
         invoice["dgii_ir17_retention_category"] = ""
-        invoice["dgii_ir17_taxable_amount"] = 0
         invoice["items"] = [Row(dgii_isr_withheld="0.00", dgii_itbis_withheld="60.00")]
-        append = Mock()
+        invoice["dgii_ir17_taxable_amount"] = 0
+        invoice["tax_withholding_entries"] = [
+            Row(
+                tax_withholding_category="ITBIS category",
+                taxable_amount="1000.00",
+                tax_rate="30.00",
+                withholding_amount="60.00",
+                status="Settled",
+            )
+        ]
         doc = self._payment(reference)
-        frappe_stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice))
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            get_cached_doc=Mock(
+                side_effect=lambda doctype, name: Row(dgii_withholding_type="ITBIS")
+            ),
+        )
 
         with (
             patch.object(withholding, "frappe", frappe_stub),
@@ -130,208 +319,65 @@ class PaymentWithholdingTests(unittest.TestCase):
                 "_posted_invoice_withholdings",
                 return_value={"taxable": withholding.Decimal("0"), "ISR": withholding.Decimal("0"), "ITBIS": withholding.Decimal("0")},
             ),
-            patch.object(withholding, "_append_retention_tax_rows", append),
         ):
             withholding.prepare_payment_entry_withholdings(doc)
 
         self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("0.00"))
         self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("0.00"))
         self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("30.00"))
-        append.assert_called_once_with(doc, {"ITBIS": withholding.Decimal("30.00"), "ISR": withholding.Decimal("0.00")})
+        self.assertEqual(doc.taxes, [])
 
-    def test_worker_distribution_without_invoice_uses_norma_rate_and_snapshot(self):
+    def test_construction_rates_follow_effective_date_and_operation_type(self):
+        direct_labor = "LABOR - Pago directo por mano de obra de maestro/ajustero"
+        distribution = "DISTRIBUTION - Fondo para distribuir entre trabajadores"
+
+        self.assertEqual(
+            withholding._construction_rate(direct_labor, "2026-06-30"),
+            withholding.Decimal("0.02"),
+        )
+        self.assertEqual(
+            withholding._construction_rate(direct_labor, "2026-07-01"),
+            withholding.Decimal("0.03"),
+        )
+        self.assertEqual(
+            withholding._construction_rate(distribution, "2026-07-14"),
+            withholding.Decimal("0.02"),
+        )
+
+    def test_retention_entry_with_different_construction_rate_is_not_accepted(self):
         doc = Row(
             payment_type="Pay",
-            paid_amount="10000.00",
-            party_type="Supplier",
-            party="MASTER-001",
-            company="TEST-COMPANY",
-            posting_date="2026-07-14",
-            target_exchange_rate="1",
-            dgii_payment_method="Transferencia",
-            dgii_construction_withholding=1,
-            dgii_construction_payment_type="DISTRIBUTION - Fondo para distribuir entre trabajadores",
-            dgii_construction_gross_amount="10000.00",
             references=[],
-            taxes=[],
-        )
-        supplier = Row(supplier_name="Maestro de prueba", tax_id="00112345674")
-        frappe_stub = SimpleNamespace(
-            ValidationError=Exception,
-            throw=Mock(side_effect=ValueError("construction validation failed")),
-            db=SimpleNamespace(get_value=Mock(return_value=supplier)),
-        )
-        append = Mock()
-
-        with (
-            patch.object(withholding, "frappe", frappe_stub),
-            patch.object(withholding, "_append_retention_tax_rows", append),
-        ):
-            withholding.prepare_payment_entry_withholdings(doc)
-
-        self.assertEqual(doc.dgii_construction_beneficiary_name, "Maestro de prueba")
-        self.assertEqual(doc.dgii_construction_beneficiary_id, "00112345674")
-        self.assertEqual(doc.dgii_construction_isr_withheld, withholding.Decimal("200.00"))
-        self.assertEqual(doc.dgii_construction_rate, withholding.Decimal("2.00"))
-        append.assert_called_once_with(doc, {"CONSTRUCTION_ISR": withholding.Decimal("200.00")})
-
-    def test_direct_master_labor_uses_two_percent_before_effective_date(self):
-        doc = Row(
-            payment_type="Pay",
-            paid_amount="10000.00",
-            party_type="Supplier",
-            party="MASTER-001",
-            company="TEST-COMPANY",
-            posting_date="2026-06-30",
-            target_exchange_rate="1",
-            dgii_payment_method="Transferencia",
             dgii_construction_withholding=1,
             dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
-            dgii_construction_gross_amount="10000.00",
-            references=[],
-            taxes=[],
-        )
-        frappe_stub = SimpleNamespace(
-            ValidationError=Exception,
-            throw=Mock(side_effect=ValueError("construction validation failed")),
-            db=SimpleNamespace(get_value=Mock(return_value=Row(supplier_name="Maestro", tax_id="00112345674"))),
-        )
-
-        with (
-            patch.object(withholding, "frappe", frappe_stub),
-            patch.object(withholding, "_append_retention_tax_rows"),
-        ):
-            withholding.prepare_payment_entry_withholdings(doc)
-
-        self.assertEqual(doc.dgii_construction_isr_withheld, withholding.Decimal("200.00"))
-        self.assertEqual(doc.dgii_construction_rate, withholding.Decimal("2.00"))
-
-    def test_direct_master_labor_uses_three_percent_after_law30_26(self):
-        doc = Row(
-            payment_type="Pay",
-            paid_amount="10000.00",
-            party_type="Supplier",
-            party="MASTER-001",
-            company="TEST-COMPANY",
             posting_date="2026-07-14",
-            source_exchange_rate="1",
-            dgii_payment_method="Transferencia",
-            dgii_construction_withholding=1,
-            dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
             dgii_construction_gross_amount="10000.00",
-            references=[],
-            taxes=[],
+            tax_withholding_entries=[
+                Row(
+                    tax_withholding_category="Construcción ISR",
+                    taxable_amount="10000.00",
+                    tax_rate="2.00",
+                    withholding_amount="200.00",
+                    status="Settled",
+                )
+            ],
         )
         frappe_stub = SimpleNamespace(
             ValidationError=Exception,
+            get_cached_doc=Mock(return_value=Row(dgii_withholding_type="ISR")),
             throw=Mock(side_effect=ValueError("construction validation failed")),
-            db=SimpleNamespace(get_value=Mock(return_value=Row(supplier_name="Maestro", tax_id="00112345674"))),
         )
 
         with (
             patch.object(withholding, "frappe", frappe_stub),
-            patch.object(withholding, "_append_retention_tax_rows"),
-        ):
-            withholding.prepare_payment_entry_withholdings(doc)
-
-        self.assertEqual(doc.dgii_construction_isr_withheld, withholding.Decimal("300.00"))
-        self.assertEqual(doc.dgii_construction_rate, withholding.Decimal("3.00"))
-
-    def test_retention_tax_row_uses_native_withholding_category_account(self):
-        doc = Row(
-            company="TEST-COMPANY",
-            source_exchange_rate="1",
-            cost_center="Main - TC",
-            taxes=[],
-        )
-        frappe_stub = SimpleNamespace(
-            db=SimpleNamespace(
-                get_value=Mock(return_value="DOP")
-            )
-        )
-
-        with (
-            patch.object(withholding, "frappe", frappe_stub),
-            patch.object(
-                withholding,
-                "_native_retention_accounts_for_payment",
-                return_value={"ISR": "ISR payable - TC"},
-            ),
-        ):
-            withholding._append_retention_tax_rows(doc, {"ISR": withholding.Decimal("75.00")})
-
-        self.assertEqual(len(doc.taxes), 1)
-        self.assertEqual(doc.taxes[0].account_head, "ISR payable - TC")
-        self.assertEqual(doc.taxes[0].add_deduct_tax, "Deduct")
-        self.assertEqual(doc.taxes[0].base_tax_amount, withholding.Decimal("75.00"))
-        self.assertEqual(doc.taxes[0].dgii_withholding_generated, 1)
-        self.assertEqual(doc.taxes[0].dgii_withholding_type, "ISR")
-
-    def test_retention_category_accounts_are_filtered_by_company_and_dgii_type(self):
-        from dgii_encf.dgii_encf.doctype.ecf_sequence import tax_integration
-
-        doc = Row(
-            company="TEST-COMPANY",
-            references=[Row(reference_doctype="Purchase Invoice", reference_name="PI-001")],
-        )
-        invoice = Row(name="PI-001")
-        categories = [
-            Row(
-                name="ISR category",
-                dgii_withholding_type="ISR",
-                accounts=[
-                    Row(company="TEST-COMPANY", account="ISR payable - TC"),
-                    Row(company="OTHER-COMPANY", account="ISR payable - Other"),
-                ],
-            ),
-            Row(
-                name="ITBIS category",
-                dgii_withholding_type="ITBIS",
-                accounts=[Row(company="TEST-COMPANY", account="ITBIS payable - TC")],
-            ),
-        ]
-        frappe_stub = SimpleNamespace(get_doc=Mock(return_value=invoice))
-
-        with (
-            patch.object(withholding, "frappe", frappe_stub),
-            patch.object(tax_integration, "native_withholding_categories_for_invoice", return_value=categories),
-        ):
-            result = withholding._native_retention_accounts_for_payment(doc)
-
-        self.assertEqual(result, {"ISR": "ISR payable - TC", "ITBIS": "ITBIS payable - TC"})
-
-    def test_ambiguous_native_retention_accounts_are_rejected(self):
-        from dgii_encf.dgii_encf.doctype.ecf_sequence import tax_integration
-
-        doc = Row(
-            company="TEST-COMPANY",
-            references=[Row(reference_doctype="Purchase Invoice", reference_name="PI-001")],
-        )
-        categories = [
-            Row(
-                name="ISR category one",
-                dgii_withholding_type="ISR",
-                accounts=[Row(company="TEST-COMPANY", account="ISR payable one - TC")],
-            ),
-            Row(
-                name="ISR category two",
-                dgii_withholding_type="ISR",
-                accounts=[Row(company="TEST-COMPANY", account="ISR payable two - TC")],
-            ),
-        ]
-        frappe_stub = SimpleNamespace(
-            get_doc=Mock(return_value=Row(name="PI-001")),
-            ValidationError=Exception,
-            throw=Mock(side_effect=ValueError("ambiguous native account")),
-        )
-
-        with (
-            patch.object(withholding, "frappe", frappe_stub),
-            patch.object(tax_integration, "native_withholding_categories_for_invoice", return_value=categories),
             patch.object(withholding, "_", side_effect=lambda message: message),
         ):
-            with self.assertRaisesRegex(ValueError, "ambiguous native account"):
-                withholding._native_retention_accounts_for_payment(doc)
+            with self.assertRaisesRegex(ValueError, "construction validation failed"):
+                withholding.validate_construction_payment_entry(doc)
+
+    def test_retention_flow_does_not_create_parallel_payment_tax_rows(self):
+        self.assertFalse(hasattr(withholding, "_append_retention_tax_rows"))
+        self.assertFalse(hasattr(withholding, "_native_retention_accounts_for_payment"))
 
 
 if __name__ == "__main__":

@@ -5,10 +5,8 @@ import frappe
 from frappe import _
 
 from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
-    RETENTION_RATES,
     is_valid_retention_rate,
     normalize_retention_category,
-    resolve_retention_rate,
 )
 from dgii_encf.dgii_fiscal_reports.payment_entries import lock_purchase_invoice_state
 from dgii_encf.dgii_fiscal_reports.reporting import _as_decimal
@@ -18,15 +16,10 @@ CENT = Decimal("0.01")
 CONSTRUCTION_ISR_RATE = Decimal("0.03")
 CONSTRUCTION_ISR_PRE_JULY_2026_RATE = Decimal("0.02")
 CONSTRUCTION_DISTRIBUTION_RATE = Decimal("0.02")
-RETENTION_LABELS = {
-    "ITBIS": "ITBIS Retenido por Pagar",
-    "ISR": "ISR Retenido por Pagar",
-    "CONSTRUCTION_ISR": "ISR Construcción Retenido por Pagar",
-}
 
 
 def prepare_payment_entry_withholdings(doc, method=None):
-    """Populate audited payment-level retention rows before ERPNext calculates the entry."""
+    """Prepare DGII metadata and use ERPNext Tax Withholding Entry as the amount source."""
     _remove_generated_tax_rows(doc)
     if doc.get("payment_type") != "Pay":
         if doc.get("dgii_construction_withholding"):
@@ -48,7 +41,6 @@ def prepare_payment_entry_withholdings(doc, method=None):
     invoice_states = _validate_purchase_invoice_allocations(doc, references) or {}
     invoices = {}
     previous_withholdings = {}
-    totals = {"ITBIS": Decimal("0.00"), "ISR": Decimal("0.00")}
     for reference in references:
         invoice_name = reference.get("reference_name")
         invoice = invoices.setdefault(invoice_name, frappe.get_doc("Purchase Invoice", invoice_name))
@@ -66,30 +58,17 @@ def prepare_payment_entry_withholdings(doc, method=None):
             _set_reference_value(reference, "dgii_itbis_withheld_amount", 0)
             continue
 
-        category = normalize_retention_category(
-            reference.get("dgii_ir17_retention_category") or invoice.get("dgii_ir17_retention_category")
-        )
-        if category and not reference.get("dgii_ir17_retention_category"):
-            _set_reference_value(
-                reference,
-                "dgii_ir17_retention_category",
-                invoice.get("dgii_ir17_retention_category"),
-            )
-        taxable_cap = _as_decimal(invoice.get("dgii_ir17_taxable_amount"))
+        category = configured["category"]
+        taxable_cap = configured["taxable"]
         configured_isr = configured["ISR"]
         configured_itbis = configured["ITBIS"]
-        rate = (
-            resolve_retention_rate(category, taxable_cap, configured_isr)
-            if configured_isr > 0 and taxable_cap > 0
-            else _retention_rate_for_payment(category, doc.get("posting_date"))
-        )
+        rate = configured["rate"]
         if configured_isr > 0 and category and not is_valid_retention_rate(category, rate):
             frappe.throw(
                 _("La retención ISR configurada en la factura no coincide con la tasa permitida para su concepto."),
                 frappe.ValidationError,
             )
-        if category and rate > 0:
-            _set_reference_value(reference, "dgii_ir17_rate", rate * 100)
+        _set_reference_value(reference, "dgii_ir17_rate", rate * 100 if category and rate > 0 else 0)
         remaining_isr = max(configured_isr - previous["ISR"], Decimal("0.00"))
         remaining_itbis = max(configured_itbis - previous["ITBIS"], Decimal("0.00"))
         if previous["ISR"] > configured_isr + CENT or previous["ITBIS"] > configured_itbis + CENT:
@@ -98,36 +77,24 @@ def prepare_payment_entry_withholdings(doc, method=None):
                 frappe.ValidationError,
             )
 
-        manual = bool(reference.get("dgii_withholding_manual"))
-        taxable = _as_decimal(reference.get("dgii_ir17_taxable_amount"))
-        isr_withheld = _as_decimal(reference.get("dgii_ir17_withheld_amount"))
-        itbis_withheld = _as_decimal(reference.get("dgii_itbis_withheld_amount"))
-        if not manual:
-            ratio = min(allocation / grand_total, Decimal("1"))
-            is_final_allocation = allocation + CENT >= _as_decimal(invoice.get("outstanding_amount"))
-            taxable = (
-                _money(max(taxable_cap - previous["taxable"], Decimal("0.00")))
-                if is_final_allocation and configured_isr > 0
-                else _money(taxable_cap * ratio) if configured_isr > 0 else Decimal("0.00")
-            )
-            isr_withheld = (remaining_isr if is_final_allocation else _money(configured_isr * ratio)) if configured_isr > 0 else Decimal("0.00")
-            itbis_withheld = remaining_itbis if is_final_allocation else _money(configured_itbis * ratio)
-            isr_withheld = min(isr_withheld, remaining_isr)
-            itbis_withheld = min(itbis_withheld, remaining_itbis)
-            _set_reference_value(reference, "dgii_ir17_taxable_amount", taxable)
-            _set_reference_value(reference, "dgii_ir17_withheld_amount", isr_withheld)
-            _set_reference_value(reference, "dgii_itbis_withheld_amount", itbis_withheld)
+        ratio = min(allocation / grand_total, Decimal("1"))
+        is_final_allocation = allocation + CENT >= _as_decimal(invoice.get("outstanding_amount"))
+        taxable = (
+            _money(max(taxable_cap - previous["taxable"], Decimal("0.00")))
+            if is_final_allocation and configured_isr > 0
+            else _money(taxable_cap * ratio) if configured_isr > 0 else Decimal("0.00")
+        )
+        isr_withheld = (
+            remaining_isr if is_final_allocation else _money(configured_isr * ratio)
+        ) if configured_isr > 0 else Decimal("0.00")
+        itbis_withheld = remaining_itbis if is_final_allocation else _money(configured_itbis * ratio)
+        isr_withheld = min(isr_withheld, remaining_isr)
+        itbis_withheld = min(itbis_withheld, remaining_itbis)
 
-        if manual and remaining_isr > 0 and configured_isr > 0 and isr_withheld <= 0:
-            frappe.throw(
-                _("La factura tiene ISR configurado y esta cuota debe registrar la retención efectivamente practicada."),
-                frappe.ValidationError,
-            )
-        if manual and remaining_itbis > 0 and configured_itbis > 0 and itbis_withheld <= 0:
-            frappe.throw(
-                _("La factura tiene ITBIS retenido configurado y esta cuota debe registrar la retención efectivamente practicada."),
-                frappe.ValidationError,
-            )
+        _set_reference_value(reference, "dgii_ir17_retention_category", category or "")
+        _set_reference_value(reference, "dgii_ir17_taxable_amount", taxable)
+        _set_reference_value(reference, "dgii_ir17_withheld_amount", isr_withheld)
+        _set_reference_value(reference, "dgii_itbis_withheld_amount", itbis_withheld)
 
         if isr_withheld > 0:
             if not category or taxable <= 0:
@@ -150,7 +117,6 @@ def prepare_payment_entry_withholdings(doc, method=None):
                 )
             previous["taxable"] += taxable
             previous["ISR"] += isr_withheld
-            totals["ISR"] += isr_withheld * _as_decimal(invoice.get("conversion_rate") or 1)
 
         if itbis_withheld > 0:
             if configured_itbis <= 0 or itbis_withheld > remaining_itbis + CENT:
@@ -159,7 +125,6 @@ def prepare_payment_entry_withholdings(doc, method=None):
                     frappe.ValidationError,
                 )
             previous["ITBIS"] += itbis_withheld
-            totals["ITBIS"] += itbis_withheld * _as_decimal(invoice.get("conversion_rate") or 1)
 
         if (isr_withheld > 0 or itbis_withheld > 0) and not normalize_payment_method_for_ir6(
             doc.get("dgii_payment_method")
@@ -168,9 +133,6 @@ def prepare_payment_entry_withholdings(doc, method=None):
                 _("Selecciona la forma de pago real de DGII en el Payment Entry que aplica una retención."),
                 frappe.ValidationError,
             )
-
-    _append_retention_tax_rows(doc, totals)
-
 
 def validate_construction_payment_entry(doc, method=None):
     """Revalidate construction withholding after standard Payment Entry validation."""
@@ -182,14 +144,22 @@ def validate_construction_payment_entry(doc, method=None):
             frappe.ValidationError,
         )
     gross = _as_decimal(doc.get("dgii_construction_gross_amount"))
-    withheld = _as_decimal(doc.get("dgii_construction_isr_withheld"))
-    rate = _construction_rate(doc.get("dgii_construction_payment_type"), doc.get("posting_date"))
-    expected = _money(gross * rate)
-    if gross <= 0 or abs(expected - withheld) > CENT or _as_decimal(doc.get("dgii_construction_rate")) != rate * 100:
+    expected_rate = _construction_rate(doc.get("dgii_construction_payment_type"), doc.get("posting_date"))
+    native = native_withholding_totals(doc)["ISR"]
+    if (
+        gross <= 0
+        or native["withheld"] <= 0
+        or abs(native["taxable"] - gross) > CENT
+        or abs(native["rate"] - expected_rate) > Decimal("0.0001")
+        or abs(_money(gross * expected_rate) - native["withheld"]) > CENT
+        or normalize_retention_category(native["category"]) != "18"
+    ):
         frappe.throw(
-            _("La tasa de construcción guardada no coincide con el tipo de operación y la fecha del pago."),
+            _("La retención nativa de ERPNext no coincide con la base y la tasa del tipo de pago de construcción."),
             frappe.ValidationError,
         )
+    _set_doc_value(doc, "dgii_construction_isr_withheld", native["withheld"])
+    _set_doc_value(doc, "dgii_construction_rate", native["rate"] * 100)
 
 
 def _prepare_construction_payment(doc):
@@ -207,7 +177,7 @@ def _prepare_construction_payment(doc):
         )
 
     supplier = frappe.db.get_value(
-        "Supplier", doc.party, ["supplier_name", "tax_id"], as_dict=True
+        "Supplier", doc.party, ["supplier_name", "tax_id", "tax_withholding_category"], as_dict=True
     )
     beneficiary_name = doc.get("dgii_construction_beneficiary_name") or (supplier.supplier_name if supplier else "")
     beneficiary_id = doc.get("dgii_construction_beneficiary_id") or (supplier.tax_id if supplier else "")
@@ -233,12 +203,42 @@ def _prepare_construction_payment(doc):
     rate = _construction_rate(payment_kind, doc.get("posting_date"))
     if not rate:
         frappe.throw(_("Selecciona el tipo de operación de construcción antes de registrar el pago."), frappe.ValidationError)
-    withheld = _money(gross * rate)
+    category_name = str(doc.get("tax_withholding_category") or (supplier or {}).get("tax_withholding_category") or "").strip()
+    if not category_name:
+        frappe.throw(
+            _("Selecciona una Tax Withholding Category de ISR en el Payment Entry o en el Supplier."),
+            frappe.ValidationError,
+        )
+    category = frappe.get_cached_doc("Tax Withholding Category", category_name)
+    if str(category.get("dgii_withholding_type") or "").strip().upper() != "ISR":
+        frappe.throw(
+            _("La Tax Withholding Category del pago de construcción debe estar clasificada como ISR para DGII."),
+            frappe.ValidationError,
+        )
+    if normalize_retention_category(category.get("dgii_ir17_retention_category")) != "18":
+        frappe.throw(
+            _("La Tax Withholding Category del pago de construcción debe mapearse a la casilla 18 del IR-6."),
+            frappe.ValidationError,
+        )
+
+    company_currency = frappe.db.get_value("Company", doc.company, "default_currency")
+    payment_currency = doc.get("paid_from_account_currency")
+    if not payment_currency and doc.get("paid_from"):
+        payment_currency = frappe.db.get_value("Account", doc.paid_from, "account_currency")
+    if (
+        payment_currency and company_currency and payment_currency != company_currency
+    ) or abs(_as_decimal(doc.get("source_exchange_rate") or 1) - 1) > Decimal("0.0001"):
+        frappe.throw(
+            _("La retención de construcción requiere una cuenta de salida en moneda base de la empresa."),
+            frappe.ValidationError,
+        )
+
+    _set_doc_value(doc, "tax_withholding_category", category_name)
+    _set_doc_value(doc, "apply_tds", 1)
     _set_doc_value(doc, "dgii_construction_beneficiary_name", beneficiary_name)
     _set_doc_value(doc, "dgii_construction_beneficiary_id", digits)
-    _set_doc_value(doc, "dgii_construction_isr_withheld", withheld)
-    _set_doc_value(doc, "dgii_construction_rate", rate * 100)
-    _append_retention_tax_rows(doc, {"CONSTRUCTION_ISR": withheld * _as_decimal(doc.get("source_exchange_rate") or 1)})
+    _set_doc_value(doc, "dgii_construction_isr_withheld", 0)
+    _set_doc_value(doc, "dgii_construction_rate", 0)
 
 
 def _validate_purchase_invoice_allocations(doc, references):
@@ -272,30 +272,107 @@ def _validate_purchase_invoice_allocations(doc, references):
 
 
 def _invoice_retention_configuration(invoice):
-    itbis = sum(
-        (_as_decimal(item.get("dgii_itbis_withheld")) for item in (invoice.get("items") or [])),
-        Decimal("0.00"),
-    )
-    isr = sum(
+    native = native_withholding_totals(invoice)
+    conversion_rate = _as_decimal(invoice.get("conversion_rate") or 1)
+    if conversion_rate <= 0:
+        frappe.throw(
+            _("La tasa de conversión de la factura debe ser positiva para leer Tax Withholding Entry."),
+            frappe.ValidationError,
+        )
+
+    native_isr = native["ISR"]
+    legacy_isr = _as_decimal(invoice.get("dgii_ir17_taxable_amount")) + sum(
         (_as_decimal(item.get("dgii_isr_withheld")) for item in (invoice.get("items") or [])),
         Decimal("0.00"),
     )
-    category = normalize_retention_category(invoice.get("dgii_ir17_retention_category"))
-    taxable = _as_decimal(invoice.get("dgii_ir17_taxable_amount"))
-    if isr <= 0 and category and taxable > 0:
-        isr = _money(taxable * RETENTION_RATES[category])
-    if itbis <= 0 or isr <= 0:
-        for tax in invoice.get("taxes") or []:
-            if not tax.get("is_tax_withholding_account"):
-                continue
-            description = " ".join(
-                str(tax.get(fieldname) or "") for fieldname in ("description", "account_head")
-            ).casefold()
-            if itbis <= 0 and "itbis" in description:
-                itbis += _as_decimal(tax.get("tax_amount"))
-            elif isr <= 0 and "isr" in description:
-                isr += _as_decimal(tax.get("tax_amount"))
-    return {"ITBIS": _money(itbis), "ISR": _money(isr)}
+    legacy_itbis = sum(
+        (_as_decimal(item.get("dgii_itbis_withheld")) for item in (invoice.get("items") or [])),
+        Decimal("0.00"),
+    )
+    if (legacy_isr > 0 and native_isr["withheld"] <= 0) or (
+        legacy_itbis > 0 and native["ITBIS"]["withheld"] <= 0
+    ):
+        frappe.throw(
+            _(
+                "La factura tiene importes fiscales de retención, pero no tiene filas equivalentes en Tax Withholding Entry. "
+                "Configura la retención nativa de ERPNext antes de registrar el pago."
+            ),
+            frappe.ValidationError,
+        )
+
+    return {
+        "taxable": _money(native_isr["taxable"] / conversion_rate),
+        "ISR": _money(native_isr["withheld"] / conversion_rate),
+        "ITBIS": _money(native["ITBIS"]["withheld"] / conversion_rate),
+        "rate": native_isr["rate"],
+        "category": native_isr["category"],
+    }
+
+
+def native_withholding_totals(doc):
+    """Return company-currency amounts from ERPNext Tax Withholding Entry rows by DGII type."""
+    totals = {
+        kind: {"taxable": Decimal("0.00"), "withheld": Decimal("0.00"), "rates": set()}
+        for kind in ("ISR", "ITBIS")
+    }
+    for entry in doc.get("tax_withholding_entries") or []:
+        status = str(entry.get("status") or "").strip()
+        if status in {"Cancelled", "Duplicate"}:
+            continue
+        category_name = str(entry.get("tax_withholding_category") or "").strip()
+        if not category_name:
+            continue
+        category = frappe.get_cached_doc("Tax Withholding Category", category_name)
+        kind = str(category.get("dgii_withholding_type") or "").strip().upper()
+        if kind not in totals:
+            continue
+        taxable = _money(entry.get("taxable_amount"))
+        withheld = _money(entry.get("withholding_amount"))
+        if withheld <= 0:
+            continue
+        rate = _as_decimal(entry.get("tax_rate"))
+        if rate > 1:
+            rate /= 100
+        if taxable <= 0 or rate <= 0:
+            frappe.throw(
+                _("La fila de Tax Withholding Entry para {0} no tiene base y tasa válidas.").format(category_name),
+                frappe.ValidationError,
+            )
+        totals[kind]["taxable"] += taxable
+        totals[kind]["withheld"] += withheld
+        totals[kind]["rates"].add(rate)
+        if kind == "ISR":
+            ir6_category = str(category.get("dgii_ir17_retention_category") or "").strip()
+            if not normalize_retention_category(ir6_category):
+                frappe.throw(
+                    _("Configura la casilla IR-6 en la Tax Withholding Category {0} antes de usar su retención.").format(
+                        category_name
+                    ),
+                    frappe.ValidationError,
+                )
+            totals[kind].setdefault("categories", set()).add(ir6_category)
+
+    result = {}
+    for kind, values in totals.items():
+        rates = values.pop("rates")
+        categories = values.pop("categories", set())
+        if kind == "ISR" and len(rates) > 1:
+            frappe.throw(
+                _("Tax Withholding Entry contiene tasas ISR distintas y no se puede clasificar como una sola operación IR-6."),
+                frappe.ValidationError,
+            )
+        if kind == "ISR" and len(categories) > 1:
+            frappe.throw(
+                _("Tax Withholding Entry contiene varias casillas IR-6 ISR; usa una categoría por operación."),
+                frappe.ValidationError,
+            )
+        result[kind] = {
+            "taxable": _money(values["taxable"]),
+            "withheld": _money(values["withheld"]),
+            "rate": next(iter(rates)) if rates else Decimal("0.00"),
+            "category": next(iter(categories)) if categories else "",
+        }
+    return result
 
 
 def _posted_invoice_withholdings(invoice_name, exclude_payment_entry=None, company=None):
@@ -360,99 +437,6 @@ def _posted_invoice_withholdings(invoice_name, exclude_payment_entry=None, compa
     }
 
 
-def _append_retention_tax_rows(doc, totals):
-    company_amounts = {kind: _money(totals.get(kind, 0)) for kind in RETENTION_LABELS}
-    company_amounts = {kind: amount for kind, amount in company_amounts.items() if amount > 0}
-    if not company_amounts:
-        return
-    accounts_by_type = _native_retention_accounts_for_payment(doc)
-    company_currency = frappe.db.get_value("Company", doc.company, "default_currency")
-    payment_currency = doc.get("paid_from_account_currency")
-    if not payment_currency and doc.get("paid_from"):
-        payment_currency = frappe.db.get_value("Account", doc.paid_from, "account_currency")
-    source_exchange_rate = _as_decimal(doc.get("source_exchange_rate") or 1)
-    if (
-        payment_currency
-        and company_currency
-        and payment_currency != company_currency
-    ) or abs(source_exchange_rate - 1) > Decimal("0.0001"):
-        frappe.throw(
-            _("La retención automática requiere que la cuenta de salida esté en moneda base de la empresa."),
-            frappe.ValidationError,
-        )
-
-    for kind, company_amount in company_amounts.items():
-        withholding_type = "ITBIS" if kind == "ITBIS" else "ISR"
-        account = accounts_by_type.get(withholding_type)
-        if not account:
-            frappe.throw(
-                _("Configura una cuenta de empresa para {0} en Tax Withholding Category.").format(
-                    withholding_type
-                ),
-                frappe.ValidationError,
-            )
-        doc.append(
-            "taxes",
-            {
-                "category": "Total",
-                "charge_type": "Actual",
-                "add_deduct_tax": "Deduct",
-                "account_head": account,
-                "description": RETENTION_LABELS[kind],
-                "rate": 0,
-                "tax_amount": company_amount,
-                "base_tax_amount": company_amount,
-                "tax_amount_after_discount_amount": company_amount,
-                "base_tax_amount_after_discount_amount": company_amount,
-                "included_in_paid_amount": 0,
-                "is_tax_withholding_account": 0,
-                "dont_recompute_tax": 1,
-                "dgii_withholding_generated": 1,
-                "dgii_withholding_type": withholding_type,
-                "cost_center": doc.get("cost_center"),
-            },
-        )
-
-
-def _native_retention_accounts_for_payment(doc):
-    from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
-        native_withholding_categories_for_invoice,
-    )
-
-    categories = {}
-    for reference in doc.get("references") or []:
-        if reference.get("reference_doctype") != "Purchase Invoice":
-            continue
-        invoice = frappe.get_doc("Purchase Invoice", reference.get("reference_name"))
-        for category in native_withholding_categories_for_invoice(invoice, "Purchase Invoice"):
-            categories[category.name] = category
-
-    category_name = str(doc.get("tax_withholding_category") or "").strip()
-    if category_name:
-        category = frappe.get_cached_doc("Tax Withholding Category", category_name)
-        categories[category.name] = category
-
-    accounts_by_type = {}
-    for category in categories.values():
-        withholding_type = str(category.get("dgii_withholding_type") or "").strip().upper()
-        if withholding_type not in {"ITBIS", "ISR"}:
-            continue
-        for account_row in category.get("accounts") or []:
-            account = str(account_row.get("account") or "").strip()
-            if account and account_row.get("company") == doc.company:
-                accounts_by_type.setdefault(withholding_type, set()).add(account)
-
-    ambiguous = [kind for kind, accounts in accounts_by_type.items() if len(accounts) > 1]
-    if ambiguous:
-        frappe.throw(
-            _("Las categorías ERPNext seleccionadas usan más de una cuenta para la clasificación DGII: {0}.").format(
-                ", ".join(sorted(ambiguous))
-            ),
-            frappe.ValidationError,
-        )
-    return {kind: next(iter(accounts)) for kind, accounts in accounts_by_type.items() if accounts}
-
-
 def _remove_generated_tax_rows(doc):
     existing = list(doc.get("taxes") or [])
     if not existing:
@@ -491,10 +475,6 @@ def _construction_rate(payment_kind, posting_date):
             return CONSTRUCTION_ISR_PRE_JULY_2026_RATE
         return CONSTRUCTION_ISR_RATE
     return Decimal("0.00")
-
-
-def _retention_rate_for_payment(category, posting_date):
-    return RETENTION_RATES.get(category, Decimal("0.00"))
 
 
 def normalize_payment_method_for_ir6(value):

@@ -8,14 +8,13 @@ from frappe.model.document import Document
 
 from dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report import (
     _invoice_base_amount,
-    _tax_totals,
 )
+from dgii_encf.dgii_fiscal_reports.payment_withholding import native_withholding_totals
 from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     build_ir17_form_casillas,
     build_ir17_workpaper,
     calculate_ir17_liquidation,
     get_ir17_form_version,
-    resolve_retention_rate,
 )
 from dgii_encf.dgii_fiscal_reports.ir17_printing import render_ir17_workpaper_html
 from dgii_encf.dgii_fiscal_reports.reporting import is_accepted_ecf, is_accepted_received_ecf
@@ -137,8 +136,10 @@ class DGIIFiscalReportIR17(Document):
             invoice_source = invoice_sources.get(payment["source_document"], {})
             conversion_rate = _decimal(invoice_source.get("conversion_rate") or 1)
             conversion_rate = _decimal(payment.get("conversion_rate") or conversion_rate)
-            for fieldname in ("payment_amount", "taxable_amount", "withheld_amount"):
-                payment[fieldname] = _decimal(payment[fieldname]) * conversion_rate
+            if not payment.get("amounts_in_company_currency"):
+                for fieldname in ("payment_amount", "taxable_amount", "withheld_amount"):
+                    payment[fieldname] = _decimal(payment[fieldname]) * conversion_rate
+            payment.pop("amounts_in_company_currency", None)
 
         workpaper = build_ir17_workpaper(invoice_sources.values(), payment_sources)
         self.set("invoice_rows", [])
@@ -238,22 +239,15 @@ def ir17_workpaper_print_html(name):
 
 def _invoice_source(invoice, include_invoice):
     invoice_dict = invoice.as_dict()
-    tax_totals = _tax_totals(invoice_dict)
-    item_isr = sum(
-        (_decimal(item.get("dgii_isr_withheld")) for item in invoice.get("items") or []),
-        Decimal("0.00"),
-    )
-    if item_isr:
-        isr_withheld = item_isr * _decimal(invoice.get("conversion_rate") or 1)
-    else:
-        isr_withheld = tax_totals.get("isr_withheld", Decimal("0.00"))
+    native_withholdings = native_withholding_totals(invoice)
+    isr_withheld = native_withholdings["ISR"]["withheld"]
 
     supplier_tax_id = invoice.get("tax_id")
     if not supplier_tax_id and invoice.get("supplier"):
         supplier_tax_id = frappe.db.get_value("Supplier", invoice.supplier, "tax_id")
     conversion_rate = _decimal(invoice.get("conversion_rate") or 1)
-    category = invoice.get("dgii_ir17_retention_category") or ""
-    taxable_amount = _decimal(invoice.get("dgii_ir17_taxable_amount")) * conversion_rate
+    category = native_withholdings["ISR"]["category"]
+    taxable_amount = native_withholdings["ISR"]["taxable"]
     return {
         "source_document": invoice.name,
         "supplier_name": invoice.get("supplier_name") or invoice.get("supplier"),
@@ -267,9 +261,7 @@ def _invoice_source(invoice, include_invoice):
         "gross_total": _invoice_base_amount(invoice_dict, "base_grand_total", "grand_total"),
         "taxable_amount": taxable_amount,
         "isr_withheld": isr_withheld,
-        "retention_rate": resolve_retention_rate(category, taxable_amount, isr_withheld)
-        if taxable_amount > 0 and isr_withheld > 0
-        else None,
+        "retention_rate": native_withholdings["ISR"]["rate"] if taxable_amount > 0 and isr_withheld > 0 else None,
         "conversion_rate": conversion_rate,
         "include_invoice": bool(include_invoice),
     }
@@ -325,10 +317,6 @@ def _get_payment_sources(company, start_date, end_date):
             "dgii_construction_payment_type",
             "dgii_construction_beneficiary_name",
             "dgii_construction_beneficiary_id",
-            "dgii_construction_gross_amount",
-            "dgii_construction_isr_withheld",
-            "dgii_construction_rate",
-            "source_exchange_rate",
             "dgii_construction_project",
         ],
         order_by="posting_date asc, name asc",
@@ -339,12 +327,14 @@ def _get_payment_sources(company, start_date, end_date):
 
     references = []
     payment_names = list(entry_by_name)
+    withholding_entries = []
     for offset in range(0, len(payment_names), 500):
+        batch = payment_names[offset : offset + 500]
         references.extend(
             frappe.get_all(
                 "Payment Entry Reference",
                 filters={
-                    "parent": ["in", payment_names[offset : offset + 500]],
+                    "parent": ["in", batch],
                     "parenttype": "Payment Entry",
                     "docstatus": 1,
                     "reference_doctype": "Purchase Invoice",
@@ -360,6 +350,27 @@ def _get_payment_sources(company, start_date, end_date):
                 ],
             )
         )
+        withholding_entries.extend(
+            frappe.get_all(
+                "Tax Withholding Entry",
+                filters={
+                    "parent": ["in", batch],
+                    "parenttype": "Payment Entry",
+                    "parentfield": "tax_withholding_entries",
+                },
+                fields=[
+                    "parent",
+                    "tax_withholding_category",
+                    "taxable_amount",
+                    "tax_rate",
+                    "withholding_amount",
+                    "status",
+                ],
+            )
+        )
+    withholding_entries_by_payment = {}
+    for withholding_entry in withholding_entries:
+        withholding_entries_by_payment.setdefault(withholding_entry.parent, []).append(withholding_entry)
     payment_sources = []
     invoice_names = set()
     for reference in references:
@@ -385,24 +396,29 @@ def _get_payment_sources(company, start_date, end_date):
             continue
         if any(reference.parent == entry.name for reference in references):
             continue
+        native_withholdings = native_withholding_totals(
+            {"tax_withholding_entries": withholding_entries_by_payment.get(entry.name, [])}
+        )["ISR"]
+        if native_withholdings["withheld"] <= 0:
+            continue
         payment_sources.append(
             {
                 "source_document": "",
                 "payment_entry": entry.name,
                 "posting_date": entry.posting_date,
                 "payment_method": entry.dgii_payment_method,
-                "retention_category": "18 - Otras retenciones (Norma 07-2007)",
-                "payment_amount": entry.dgii_construction_gross_amount,
-                "taxable_amount": entry.dgii_construction_gross_amount,
-                "withheld_amount": entry.dgii_construction_isr_withheld,
+                "retention_category": native_withholdings["category"],
+                "payment_amount": native_withholdings["taxable"],
+                "taxable_amount": native_withholdings["taxable"],
+                "withheld_amount": native_withholdings["withheld"],
                 "supplier_name": entry.dgii_construction_beneficiary_name,
                 "supplier_tax_id": entry.dgii_construction_beneficiary_id,
                 "construction_payment_type": entry.dgii_construction_payment_type,
                 "ncf": "",
                 "construction_payment": 1,
                 "construction_project": entry.dgii_construction_project or "",
-                "retention_rate": _decimal(entry.dgii_construction_rate or 0) / 100,
-                "conversion_rate": entry.source_exchange_rate or 1,
+                "retention_rate": native_withholdings["rate"],
+                "amounts_in_company_currency": True,
             }
         )
     return payment_sources, invoice_names
