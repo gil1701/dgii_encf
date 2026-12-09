@@ -92,6 +92,30 @@ class InstallationVerificationTests(unittest.TestCase):
             }.isdisjoint(fieldnames)
         )
 
+    def test_removes_legacy_payment_entry_method_field_during_migration(self):
+        fake_frappe = SimpleNamespace(
+            db=SimpleNamespace(exists=Mock(return_value=True)),
+            delete_doc=Mock(),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            installation.remove_legacy_payment_entry_dgii_method_field()
+
+        fake_frappe.delete_doc.assert_called_once_with(
+            "Custom Field", "Payment Entry-dgii_payment_method", ignore_permissions=True
+        )
+
+    def test_legacy_payment_entry_method_removal_is_idempotent(self):
+        fake_frappe = SimpleNamespace(
+            db=SimpleNamespace(exists=Mock(return_value=False)),
+            delete_doc=Mock(),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            installation.remove_legacy_payment_entry_dgii_method_field()
+
+        fake_frappe.delete_doc.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

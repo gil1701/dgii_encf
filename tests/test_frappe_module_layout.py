@@ -483,7 +483,11 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "Tax Withholding Category-dgii_ir17_retention_category",
         ):
             self.assertIn(field, custom_field_names)
-        self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
+        self.assertNotIn("Payment Entry-dgii_payment_method", custom_field_names)
+        payment_entry_logic = (module_path / "payment_entries.py").read_text(encoding="utf-8")
+        self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)
+        patches = (app_package / "patches.txt").read_text(encoding="utf-8")
+        self.assertIn("remove_legacy_payment_entry_dgii_method_field", patches)
 
         report_logic = (module_path / "reporting.py").read_text(encoding="utf-8")
         report_controller = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(

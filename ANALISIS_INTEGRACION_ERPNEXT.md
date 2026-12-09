@@ -29,13 +29,13 @@ El criterio es mantener ERPNext como fuente de verdad para documentos comerciale
 
 - Se retiraron de `ECF Settings` los cuatro enlaces de cuentas de pago y los tres enlaces de cuentas de retención.
 - Se eliminó la creación automática de tres cuentas de pasivo al guardar `ECF Settings` y el verificador ya no exige esas cuentas.
-- `Payment Entry` valida contra `Mode of Payment Account.default_account` por empresa; la clasificación de pago DGII permanece en el snapshot fiscal.
+- `Payment Entry` valida contra `Mode of Payment Account.default_account` por empresa y obtiene su clasificación fiscal desde `Mode of Payment.posnext_dgii_payment_method`.
 - La selección de cuenta para las deducciones de retención usa `Tax Withholding Category.accounts` y su empresa. Si las categorías aplicables apuntan a más de una cuenta para la misma clasificación DGII, el flujo se detiene en vez de escoger una arbitrariamente.
 - No se borran registros `Account` del plan contable. Los que se hayan creado previamente por versiones anteriores se dejan intactos porque podrían tener movimientos o referencias; solo se elimina su configuración dentro de `ECF Settings` y se deja de crear más.
 
 ## Límites y siguientes integraciones
 
-- `dgii_payment_method`, `dgii_tax_indicator`, `dgii_withholding_type`, códigos adicionales, clasificaciones 606/607/IR-17 y snapshots de reportes son extensiones regulatorias, no reemplazos de los campos/operaciones contables ERPNext.
+- La clasificación 606/607 para cobros usa el mapeo DGII del `Mode of Payment`; el snapshot `Sales Invoice Payment.dgii_payment_method` conserva el método efectivo de las filas POS. No se duplica como campo editable en `Payment Entry`. `dgii_tax_indicator`, `dgii_withholding_type`, códigos adicionales y clasificaciones 606/607/IR-17 siguen siendo extensiones regulatorias, no reemplazos de las operaciones contables ERPNext.
 - El cálculo/propuesta de retención parcial y la retención de maestros/ajusteros en `payment_withholding.py` conservan controles fiscales específicos (IR-6, base acumulada, fechas y tipos de construcción). No deben mezclarse con una retención ERPNext nativa en el mismo pago sin reconciliar primero los importes para evitar una doble deducción. La siguiente mejora sería leer `Tax Withholding Entry` como fuente de importe para esos casos y mantener solo la clasificación DGII; requiere definir el mapeo de los campos estándar de esa tabla hacia cada casilla oficial IR-6.
 - ERPNext no sustituye la secuencia autorizada, XMLDSig/XSD, comunicación DGII, estado fiscal, recepción comercial, directorio de receptores ni presentación OFV. Esas partes permanecen necesariamente en `dgii_encf`.
 

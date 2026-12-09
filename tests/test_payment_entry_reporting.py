@@ -20,11 +20,13 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
                 name="PE-001",
                 payment_type="Receive",
                 posting_date="2025-01-20",
-                dgii_payment_method="Transferencia",
+                mode_of_payment="Bank transfer",
             )
         ]
-
-        get_all = Mock(side_effect=[[], references, entries])
+        mode_of_payment = [
+            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+        ]
+        get_all = Mock(side_effect=[[], references, entries, mode_of_payment])
         frappe_stub = SimpleNamespace(
             get_all=get_all,
             get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
@@ -39,6 +41,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(result["SINV-001"][0]["posting_date"], "2025-01-20")
         self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["payment_type"], "Receive")
         self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["docstatus"], 1)
+        self.assertEqual(get_all.call_args_list[3].args[0], "Mode of Payment")
 
     def test_posted_pos_invoice_payment_uses_base_amount_and_is_grouped_once(self):
         pos_invoice = AttrDict(name="POS-SINV-001", posting_date="2025-01-20")
@@ -100,10 +103,13 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
                 name="PE-002",
                 payment_type="Receive",
                 posting_date="2025-01-21",
-                dgii_payment_method="Transferencia",
+                mode_of_payment="Bank transfer",
             )
         ]
-        get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries])
+        mode_of_payment = [
+            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+        ]
+        get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries, mode_of_payment])
         frappe_stub = SimpleNamespace(
             get_all=get_all,
             get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
@@ -194,6 +200,71 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         get_all.assert_called_once()
         self.assertEqual(get_all.call_args.kwargs["filters"]["reference_doctype"], "Purchase Invoice")
         self.assertEqual(get_all.call_args.args[0], "Payment Entry Reference")
+
+    def test_mode_of_payment_without_dgii_mapping_is_not_inferred(self):
+        frappe_stub = SimpleNamespace(
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: False)),
+            get_all=Mock(),
+        )
+
+        result = pe_module.get_dgii_payment_method_for_mode("Cash", frappe_stub)
+
+        self.assertEqual(result, "")
+        frappe_stub.get_all.assert_not_called()
+
+    def test_purchase_payment_reporting_uses_mode_of_payment_dgii_mapping(self):
+        payments = [
+            AttrDict(name="PE-PI-001", posting_date="2026-12-05", mode_of_payment="Bank transfer")
+        ]
+        mode_mapping = [
+            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+        ]
+        references = [
+            AttrDict(parent="PE-PI-001", reference_name="PI-001", allocated_amount="100.00")
+        ]
+        invoices = [AttrDict(name="PI-001", conversion_rate="1")]
+        get_all = Mock(side_effect=[payments, mode_mapping, references, invoices])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        result = pe_module.get_purchase_invoice_payment_entries_for_period(
+            "TEST-COMPANY", "2026-12-01", "2026-12-31", frappe_module=frappe_stub
+        )
+
+        self.assertEqual(result["PI-001"][0]["payment_method"], "Transferencia")
+        self.assertEqual(get_all.call_args_list[1].args[0], "Mode of Payment")
+
+    def test_payment_entry_validation_uses_mode_of_payment_mapping(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            mode_of_payment="Bank transfer",
+            paid_to="Bank - TEST",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
+        mode_mapping = [
+            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+        ]
+        get_all = Mock(return_value=mode_mapping)
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+            get_all=get_all,
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+            db=SimpleNamespace(get_value=Mock(return_value=None)),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=True),
+        ):
+            pe_module.validate_payment_entry_dgii_method(doc)
+
+        self.assertEqual(get_all.call_args.args[0], "Mode of Payment")
+        frappe_stub.throw.assert_not_called()
 
     def test_payment_reporting_module_imports_cleanly(self):
         self.assertTrue(callable(pe_module.get_invoice_payment_entries))
@@ -304,8 +375,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             company="TEST-COMPANY",
             payment_type="Receive",
             paid_to="Cash - TEST",
-            mode_of_payment="Transferencia",
-            dgii_payment_method="Transferencia",
+            mode_of_payment="Bank transfer",
             references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
         )
         get_value = Mock(return_value="Bank - TEST")
@@ -319,6 +389,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             patch.object(pe_module, "frappe", frappe_stub),
             patch.object(pe_module, "_", side_effect=lambda message: message),
             patch.object(pe_module, "_reference_is_ecf", return_value=True),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Transferencia"),
         ):
             with self.assertRaisesRegex(ValueError, "account mismatch"):
                 pe_module.validate_payment_entry_dgii_method(doc)
@@ -328,8 +399,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             company="TEST-COMPANY",
             payment_type="Receive",
             paid_to="Cash - TEST",
-            mode_of_payment="Efectivo",
-            dgii_payment_method="Efectivo",
+            mode_of_payment="Cash",
             references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
         )
         frappe_stub = SimpleNamespace(
@@ -341,6 +411,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             patch.object(pe_module, "frappe", frappe_stub),
             patch.object(pe_module, "_", side_effect=lambda message: message),
             patch.object(pe_module, "_reference_is_ecf", return_value=True),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
         ):
             pe_module.validate_payment_entry_dgii_method(doc)
 
@@ -351,8 +422,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             company="TEST-COMPANY",
             payment_type="Receive",
             paid_to="Cash - TEST",
-            mode_of_payment="Efectivo",
-            dgii_payment_method="Efectivo",
+            mode_of_payment="Cash",
             references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
         )
         frappe_stub = SimpleNamespace(
@@ -364,6 +434,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             patch.object(pe_module, "frappe", frappe_stub),
             patch.object(pe_module, "_", side_effect=lambda message: message),
             patch.object(pe_module, "_reference_is_ecf", return_value=True),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
         ):
             pe_module.validate_payment_entry_dgii_method(doc)
 

@@ -1507,19 +1507,6 @@
  },
  {
   "doctype": "Custom Field",
-  "dt": "Payment Entry",
-  "fieldname": "dgii_payment_method",
-  "fieldtype": "Select",
-  "insert_after": "mode_of_payment",
-  "label": "Forma de pago para reportes DGII",
-  "description": "Clasifica el pago contabilizado para los formatos 606/607. Debe reflejar la forma real usada; la cuenta se configura en ECF Settings.",
-  "options": "\nEfectivo\nCheque\nTransferencia\nDepósito\nTarjeta de débito\nTarjeta de crédito\nBono o certificado de regalo\nPermuta\nNotas de crédito\nOtra forma",
-  "allow_on_submit": 1,
-  "module": "dgii_encf",
-  "name": "Payment Entry-dgii_payment_method"
- },
- {
-  "doctype": "Custom Field",
   "dt": "Purchase Invoice",
   "fieldname": "dgii_ir17_retention_category",
   "fieldtype": "Select",
@@ -1641,7 +1628,7 @@
   "dt": "Payment Entry",
   "fieldname": "dgii_construction_withholding",
   "fieldtype": "Check",
-  "insert_after": "dgii_payment_method",
+  "insert_after": "mode_of_payment",
   "label": "Pago a maestro/ajustero de construcción sin NCF",
   "description": "Registra pagos de construcción sin factura/NCF ficticio. Mano de obra directa: 2% hasta 2026-06-30 y 3% desde 2026-07-01; fondo para distribuir: 2%. El fondo requiere datos para la relación anual.",
   "default": 0,

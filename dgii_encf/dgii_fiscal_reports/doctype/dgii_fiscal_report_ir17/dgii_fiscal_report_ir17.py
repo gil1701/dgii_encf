@@ -9,6 +9,7 @@ from frappe.model.document import Document
 from dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report import (
     _invoice_base_amount,
 )
+from dgii_encf.dgii_fiscal_reports.payment_entries import get_dgii_payment_methods_for_modes
 from dgii_encf.dgii_fiscal_reports.payment_withholding import native_withholding_totals
 from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     build_ir17_form_casillas,
@@ -312,7 +313,7 @@ def _get_payment_sources(company, start_date, end_date):
         fields=[
             "name",
             "posting_date",
-            "dgii_payment_method",
+            "mode_of_payment",
             "dgii_construction_withholding",
             "dgii_construction_payment_type",
             "dgii_construction_beneficiary_name",
@@ -324,6 +325,9 @@ def _get_payment_sources(company, start_date, end_date):
     entry_by_name = {entry.name: entry for entry in entries}
     if not entry_by_name:
         return [], set()
+    payment_methods = get_dgii_payment_methods_for_modes(
+        [entry.get("mode_of_payment") for entry in entries], frappe
+    )
 
     references = []
     payment_names = list(entry_by_name)
@@ -383,7 +387,7 @@ def _get_payment_sources(company, start_date, end_date):
                 "source_document": reference.reference_name,
                 "payment_entry": entry.name,
                 "posting_date": entry.posting_date,
-                "payment_method": entry.dgii_payment_method,
+                "payment_method": payment_methods.get(entry.get("mode_of_payment"), ""),
                 "retention_category": reference.dgii_ir17_retention_category,
                 "payment_amount": reference.allocated_amount,
                 "taxable_amount": reference.dgii_ir17_taxable_amount,
@@ -406,7 +410,7 @@ def _get_payment_sources(company, start_date, end_date):
                 "source_document": "",
                 "payment_entry": entry.name,
                 "posting_date": entry.posting_date,
-                "payment_method": entry.dgii_payment_method,
+                "payment_method": payment_methods.get(entry.get("mode_of_payment"), ""),
                 "retention_category": native_withholdings["category"],
                 "payment_amount": native_withholdings["taxable"],
                 "taxable_amount": native_withholdings["taxable"],

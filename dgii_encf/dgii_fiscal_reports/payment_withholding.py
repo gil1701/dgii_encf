@@ -8,7 +8,10 @@ from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     is_valid_retention_rate,
     normalize_retention_category,
 )
-from dgii_encf.dgii_fiscal_reports.payment_entries import lock_purchase_invoice_state
+from dgii_encf.dgii_fiscal_reports.payment_entries import (
+    get_dgii_payment_method_for_mode,
+    lock_purchase_invoice_state,
+)
 from dgii_encf.dgii_fiscal_reports.reporting import _as_decimal
 
 
@@ -126,13 +129,13 @@ def prepare_payment_entry_withholdings(doc, method=None):
                 )
             previous["ITBIS"] += itbis_withheld
 
-        if (isr_withheld > 0 or itbis_withheld > 0) and not normalize_payment_method_for_ir6(
-            doc.get("dgii_payment_method")
-        ):
-            frappe.throw(
-                _("Selecciona la forma de pago real de DGII en el Payment Entry que aplica una retención."),
-                frappe.ValidationError,
-            )
+        if isr_withheld > 0 or itbis_withheld > 0:
+            payment_method = get_dgii_payment_method_for_mode(doc.get("mode_of_payment"), frappe)
+            if not normalize_payment_method_for_ir6(payment_method):
+                frappe.throw(
+                    _("Selecciona una forma de pago admitida por IR-6 para registrar la retención de esta referencia."),
+                    frappe.ValidationError,
+                )
 
 def validate_construction_payment_entry(doc, method=None):
     """Revalidate construction withholding after standard Payment Entry validation."""
@@ -170,7 +173,8 @@ def _prepare_construction_payment(doc):
         )
     if doc.get("party_type") != "Supplier" or not doc.get("party"):
         frappe.throw(_("Selecciona el proveedor/beneficiario del pago de construcción."), frappe.ValidationError)
-    if not normalize_payment_method_for_ir6(doc.get("dgii_payment_method")):
+    payment_method = get_dgii_payment_method_for_mode(doc.get("mode_of_payment"), frappe)
+    if not normalize_payment_method_for_ir6(payment_method):
         frappe.throw(
             _("Selecciona la forma de pago real para incluir la retención de construcción en IR-6."),
             frappe.ValidationError,

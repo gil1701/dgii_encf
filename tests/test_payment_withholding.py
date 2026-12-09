@@ -16,6 +16,13 @@ class Row(dict):
 
 
 class PaymentWithholdingTests(unittest.TestCase):
+    def setUp(self):
+        payment_method_patch = patch.object(
+            withholding, "get_dgii_payment_method_for_mode", return_value="Efectivo"
+        )
+        payment_method_patch.start()
+        self.addCleanup(payment_method_patch.stop)
+
     def test_native_withholding_totals_use_erpnext_entry_values_and_category_mapping(self):
         invoice = Row(
             tax_withholding_entries=[
@@ -76,7 +83,7 @@ class PaymentWithholdingTests(unittest.TestCase):
             posting_date="2026-07-14",
             paid_from_account_currency="DOP",
             source_exchange_rate="1",
-            dgii_payment_method="Transferencia",
+            mode_of_payment="Bank transfer",
             dgii_construction_withholding=1,
             dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
             dgii_construction_gross_amount="10000.00",
@@ -192,7 +199,7 @@ class PaymentWithholdingTests(unittest.TestCase):
             name="new-payment-entry",
             company="TEST-COMPANY",
             payment_type="Pay",
-            dgii_payment_method="Efectivo",
+            mode_of_payment="Cash",
             target_exchange_rate="1",
             references=[reference],
             taxes=[],

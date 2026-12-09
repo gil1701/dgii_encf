@@ -105,6 +105,13 @@ def hide_legacy_item_tax_indicator():
         )
 
 
+def remove_legacy_payment_entry_dgii_method_field():
+    """Remove the redundant Payment Entry selector after reports use Mode of Payment mapping."""
+    field_name = "Payment Entry-dgii_payment_method"
+    if frappe.db.exists("Custom Field", field_name):
+        frappe.delete_doc("Custom Field", field_name, ignore_permissions=True)
+
+
 def _find_company_itbis_accounts(company):
     accounts = frappe.get_all(
         "Account",

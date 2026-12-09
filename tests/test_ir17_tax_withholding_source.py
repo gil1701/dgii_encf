@@ -67,7 +67,7 @@ class IR17TaxWithholdingSourceTests(unittest.TestCase):
         payment_entry = Row(
             name="PAY-CONSTRUCTION-001",
             posting_date="2026-07-14",
-            dgii_payment_method="Transferencia",
+            mode_of_payment="Bank transfer",
             dgii_construction_withholding=1,
             dgii_construction_payment_type="LABOR - Pago directo por mano de obra de maestro/ajustero",
             dgii_construction_beneficiary_name="Maestro de prueba",
@@ -86,13 +86,18 @@ class IR17TaxWithholdingSourceTests(unittest.TestCase):
         def get_all(doctype, **kwargs):
             if doctype == "Payment Entry":
                 return [payment_entry]
+            if doctype == "Mode of Payment":
+                return [Row(name="Bank transfer", posnext_dgii_payment_method="Transferencia")]
             if doctype == "Payment Entry Reference":
                 return []
             if doctype == "Tax Withholding Entry":
                 return [native_entry]
             raise AssertionError(f"Unexpected DocType: {doctype}")
 
-        frappe_stub = SimpleNamespace(get_all=Mock(side_effect=get_all))
+        frappe_stub = SimpleNamespace(
+            get_all=Mock(side_effect=get_all),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
         withholding_frappe_stub = SimpleNamespace(get_cached_doc=self._category)
 
         with (

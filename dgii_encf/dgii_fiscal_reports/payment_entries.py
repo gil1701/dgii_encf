@@ -22,6 +22,39 @@ VALID_PAYMENT_METHODS = {
     "Notas de crédito",
     "Otra forma",
 }
+MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"
+
+
+def get_dgii_payment_methods_for_modes(mode_of_payments, frappe_module=None):
+    """Resolve fiscal payment categories from the configured Mode of Payment records."""
+    frappe_api = frappe_module or frappe
+    mode_names = sorted({str(name).strip() for name in mode_of_payments or [] if str(name or "").strip()})
+    if not mode_names:
+        return {}
+    if not frappe_api.get_meta("Mode of Payment").has_field(MODE_OF_PAYMENT_DGII_FIELD):
+        return {name: "" for name in mode_names}
+
+    rows = []
+    for offset in range(0, len(mode_names), 500):
+        rows.extend(
+            frappe_api.get_all(
+                "Mode of Payment",
+                filters={"name": ["in", mode_names[offset : offset + 500]]},
+                fields=["name", MODE_OF_PAYMENT_DGII_FIELD],
+            )
+        )
+    return {
+        row.name: str(row.get(MODE_OF_PAYMENT_DGII_FIELD) or "").strip()
+        for row in rows
+    }
+
+
+def get_dgii_payment_method_for_mode(mode_of_payment, frappe_module=None):
+    """Resolve one fiscal payment category without inferring it from an account or payment state."""
+    mode_name = str(mode_of_payment or "").strip()
+    if not mode_name:
+        return ""
+    return get_dgii_payment_methods_for_modes([mode_name], frappe_module).get(mode_name, "")
 
 
 def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payment_date_to=None):
@@ -65,10 +98,13 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
                     "payment_type": expected_type,
                     **({"posting_date": ["<=", payment_date_to]} if payment_date_to else {}),
                 },
-                fields=["name", "payment_type", "posting_date", "dgii_payment_method"],
+                fields=["name", "payment_type", "posting_date", "mode_of_payment"],
             )
         )
     entries_by_name = {entry.name: entry for entry in entries}
+    payment_methods = get_dgii_payment_methods_for_modes(
+        [getattr(entry, "mode_of_payment", None) for entry in entries]
+    )
     for reference in references:
         entry = entries_by_name.get(reference.parent)
         if not entry:
@@ -76,7 +112,7 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
         amount = _as_decimal(reference.allocated_amount) * _as_decimal(invoice_rates.get(reference.reference_name) or 1)
         grouped.setdefault(reference.reference_name, []).append(
             {
-                "payment_method": entry.dgii_payment_method,
+                "payment_method": payment_methods.get(getattr(entry, "mode_of_payment", None), ""),
                 "amount": str(amount),
                 "posting_date": entry.posting_date,
             }
@@ -146,11 +182,14 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
             "payment_type": "Pay",
             "posting_date": ["between", [start_date, end_date]],
         },
-        fields=["name", "posting_date", "dgii_payment_method"],
+        fields=["name", "posting_date", "mode_of_payment"],
     )
     payment_names = [payment.name for payment in payments]
     if not payment_names:
         return {}
+    payment_methods = get_dgii_payment_methods_for_modes(
+        [payment.get("mode_of_payment") for payment in payments], frappe_api
+    )
 
     reference_fields = ["parent", "reference_name", "allocated_amount"]
     for fieldname in (
@@ -198,7 +237,7 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         grouped.setdefault(reference.reference_name, []).append(
             {
                 "payment_entry": payment.name,
-                "payment_method": payment.get("dgii_payment_method") or "",
+                "payment_method": payment_methods.get(payment.get("mode_of_payment"), ""),
                 "amount": str(_as_decimal(reference.get("allocated_amount")) * invoice_rate),
                 "posting_date": payment.posting_date,
                 "itbis_withheld_amount": str(
@@ -288,17 +327,17 @@ def validate_payment_entry_dgii_method(doc, method=None):
     if not ecf_references and not b02_references:
         return
 
-    payment_method = str(doc.get("dgii_payment_method") or "").strip()
+    mode_of_payment = str(doc.get("mode_of_payment") or "").strip()
+    payment_method = get_dgii_payment_method_for_mode(mode_of_payment, frappe)
     if not payment_method:
         frappe.throw(
-            _("Selecciona la forma de pago DGII en Payment Entry para los e-CF o B02 asociados."),
+            _("Configura el DGII Payment Method en el Mode of Payment usado para los e-CF o B02 asociados."),
             frappe.ValidationError,
         )
 
     if payment_method not in VALID_PAYMENT_METHODS:
         frappe.throw(_("Selecciona una forma de pago DGII válida en Payment Entry."), frappe.ValidationError)
 
-    mode_of_payment = str(doc.get("mode_of_payment") or "").strip()
     if not mode_of_payment:
         return
     mapped_account = frappe.db.get_value(
@@ -368,7 +407,8 @@ def validate_payment_entry_ir17_references(doc, method=None):
                 frappe.ValidationError,
             )
 
-        if not normalize_ir6_payment_form(doc.get("dgii_payment_method")):
+        payment_method = get_dgii_payment_method_for_mode(doc.get("mode_of_payment"), frappe)
+        if not normalize_ir6_payment_form(payment_method):
             frappe.throw(
                 _("Selecciona una forma de pago admitida por IR-6 para registrar una retención en esta referencia."),
                 frappe.ValidationError,

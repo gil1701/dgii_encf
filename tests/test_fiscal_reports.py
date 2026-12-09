@@ -1286,8 +1286,7 @@ class FiscalReportTextTests(unittest.TestCase):
             self.assertIn(fieldname, fields)
         self.assertTrue(fields["dgii_607_cash_amount"]["hidden"])
         self.assertTrue(fields["dgii_606_payment_method"]["hidden"])
-        self.assertEqual(fields["dgii_payment_method"]["dt"], "Payment Entry")
-        self.assertIn("Transferencia", fields["dgii_payment_method"]["options"])
+        self.assertNotIn("dgii_payment_method", fields)
 
         line_path = (
             Path(__file__).parents[1]
