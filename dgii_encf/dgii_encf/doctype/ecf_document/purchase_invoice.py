@@ -4,6 +4,8 @@ from frappe import _
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     get_purchase_invoice_ecf_duplicate_exclusions,
     get_received_ecf_validation_invoice_name,
+    is_matching_amended_purchase_invoice,
+    is_valid_amended_purchase_invoice,
     is_verified_amended_purchase_invoice,
     received_ecf_link_belongs_to_invoice,
     validate_ecf41_supplier_registration,
@@ -42,9 +44,24 @@ def validate_purchase_invoice_ecf(invoice, method=None):
         invoice.dgii_ecf_type = ecf_type
     if encf:
         invoice.dgii_encf = encf
+    amended_source = _get_amended_purchase_invoice_source(invoice)
+
+    if encf:
         filters = {"supplier": invoice.supplier, "dgii_encf": encf}
         excluded_invoice_names = get_purchase_invoice_ecf_duplicate_exclusions(
-            invoice.name, verified_amended_from
+            invoice.name,
+            verified_amended_from
+            or (
+                amended_source.name
+                if is_matching_amended_purchase_invoice(
+                    amended_source,
+                    invoice.company,
+                    invoice.supplier,
+                    ecf_type,
+                    encf,
+                )
+                else None
+            ),
         )
         if excluded_invoice_names:
             filters["name"] = ["not in", excluded_invoice_names]
@@ -53,6 +70,23 @@ def validate_purchase_invoice_ecf(invoice, method=None):
                 _("Este e-NCF ya está registrado para el mismo proveedor en otra factura de compra."),
                 frappe.ValidationError,
             )
+
+
+def _get_amended_purchase_invoice_source(invoice):
+    amended_from = invoice.get("amended_from")
+    if not amended_from:
+        return None
+
+    source_invoice = frappe.db.get_value(
+        "Purchase Invoice",
+        amended_from,
+        ["name", "docstatus", "company", "supplier", "dgii_ecf_type", "dgii_encf"],
+        as_dict=True,
+    )
+    if not is_valid_amended_purchase_invoice(source_invoice, invoice.company, invoice.supplier):
+        return None
+
+    return source_invoice
 
 
 def _associate_received_ecf(invoice):

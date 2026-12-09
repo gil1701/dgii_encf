@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import now, now_datetime, today
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
+    amended_purchase_ecf_requires_new_number,
     can_reuse_amended_ecf,
     generate_encf,
     validate_ecf41_supplier_registration,
@@ -450,13 +451,19 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
                 "dgii_status",
                 "track_id",
                 "sequence_usage_status",
+                "commercial_status",
+                "commercial_approval_file",
+                "commercial_approval_received_at",
             ],
             as_dict=True,
         )
-        try:
-            reuse_reserved_number = can_reuse_amended_ecf(amended_ecf, ecf_type)
-        except ValueError as error:
-            frappe.throw(_(str(error)), frappe.ValidationError)
+        if amended_purchase_ecf_requires_new_number(amended_ecf, ecf_type):
+            reuse_reserved_number = False
+        else:
+            try:
+                reuse_reserved_number = can_reuse_amended_ecf(amended_ecf, ecf_type)
+            except ValueError as error:
+                frappe.throw(_(str(error)), frappe.ValidationError)
         if reuse_reserved_number:
             ecf_document = _reassign_amended_ecf(
                 amended_ecf,

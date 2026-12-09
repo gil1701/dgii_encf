@@ -276,6 +276,54 @@ def is_verified_amended_purchase_invoice(
     )
 
 
+def is_valid_amended_purchase_invoice(source_invoice, company, supplier):
+    """Check that an amended-from source is a cancelled invoice for this supplier and company."""
+    return bool(
+        source_invoice
+        and int(source_invoice.get("docstatus") or 0) == 2
+        and source_invoice.get("company") == company
+        and source_invoice.get("supplier") == supplier
+    )
+
+
+def is_matching_amended_purchase_invoice(source_invoice, company, supplier, ecf_type, encf):
+    """Check whether an amended-from invoice owns the same supplier e-NCF."""
+    if not is_valid_amended_purchase_invoice(source_invoice, company, supplier):
+        return False
+
+    try:
+        source_type, source_encf = validate_purchase_ecf_details(
+            source_invoice.get("dgii_ecf_type"), source_invoice.get("dgii_encf")
+        )
+        current_type, current_encf = validate_purchase_ecf_details(ecf_type, encf)
+    except ValueError:
+        return False
+
+    return bool(source_encf and current_encf and source_type == current_type and source_encf == current_encf)
+
+
+def amended_purchase_ecf_requires_new_number(ecf_document, ecf_type):
+    """Do not reuse a finalized e-CF 41 number on an amended purchase invoice."""
+    if (
+        not ecf_document
+        or str(ecf_document.get("ecf_type") or "") != "41"
+        or str(ecf_type or "") != "41"
+    ):
+        return False
+    commercial_status = " ".join(
+        str(ecf_document.get("commercial_status") or "").replace("_", " ").split()
+    ).casefold()
+    if (
+        commercial_status in {"aceptado", "rechazado"}
+        or ecf_document.get("commercial_approval_file")
+        or ecf_document.get("commercial_approval_received_at")
+    ):
+        return True
+
+    status = " ".join(str(ecf_document.get("dgii_status") or "").replace("_", " ").split()).casefold()
+    return status in {"aceptado", "aceptado condicional"}
+
+
 def validate_ecf41_supplier_registration(supplier_not_registered: bool | int | str) -> None:
     """Limit e-CF 41 generation to suppliers identified as unregistered in DGII."""
     if not _is_checked(supplier_not_registered):
