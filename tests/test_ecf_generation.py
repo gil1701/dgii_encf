@@ -379,6 +379,7 @@ class ECFGenerationTests(unittest.TestCase):
                         "category": "Total",
                         "add_deduct_tax": "Deduct",
                         "is_tax_withholding_account": 1,
+                        "dgii_withholding_type": "ITBIS",
                     },
                 ],
                 "item_wise_tax_details": [
@@ -397,21 +398,16 @@ class ECFGenerationTests(unittest.TestCase):
                 "withholding_indicator": "1",
             }
         )
-        settings = {
-            "dgii_itbis_withholding_account": "ITBIS retenido - Company",
-        }
         gross_totals = purchase_ecf_gross_totals(
             invoice["grand_total"],
             invoice["base_grand_total"],
             invoice["taxes"],
-            settings,
             invoice["conversion_rate"],
         )
         allocations = map_native_withholding_allocations(
             [{"name": "item-1"}],
             invoice["taxes"],
             invoice["item_wise_tax_details"],
-            settings,
             invoice["conversion_rate"],
         )
         invoice["grand_total"] = str(gross_totals["grand_total"])
@@ -576,6 +572,7 @@ class ECFGenerationTests(unittest.TestCase):
                         "category": "Total",
                         "add_deduct_tax": "Deduct",
                         "is_tax_withholding_account": 1,
+                        "dgii_withholding_type": "ISR",
                     }
                 ],
                 "item_wise_tax_details": [
@@ -595,19 +592,16 @@ class ECFGenerationTests(unittest.TestCase):
                 "withholding_indicator": "1",
             }
         )
-        settings = {"dgii_isr_withholding_account": "ISR retenido - Company"}
         gross_totals = purchase_ecf_gross_totals(
             invoice["grand_total"],
             invoice["base_grand_total"],
             invoice["taxes"],
-            settings,
             invoice["conversion_rate"],
         )
         allocations = map_native_withholding_allocations(
             [{"name": "item-1"}],
             invoice["taxes"],
             invoice["item_wise_tax_details"],
-            settings,
             invoice["conversion_rate"],
         )
         invoice["grand_total"] = str(gross_totals["grand_total"])

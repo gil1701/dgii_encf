@@ -10,14 +10,6 @@ from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
 )
 
 
-PAYMENT_ACCOUNT_FIELDS = {
-    "Efectivo": "dgii_cash_payment_account",
-    "Cheque": "dgii_check_payment_account",
-    "Transferencia": "dgii_transfer_payment_account",
-    "Depósito": "dgii_transfer_payment_account",
-    "Tarjeta de débito": "dgii_card_payment_account",
-    "Tarjeta de crédito": "dgii_card_payment_account",
-}
 VALID_PAYMENT_METHODS = {
     "Efectivo",
     "Cheque",
@@ -306,18 +298,22 @@ def validate_payment_entry_dgii_method(doc, method=None):
     if payment_method not in VALID_PAYMENT_METHODS:
         frappe.throw(_("Selecciona una forma de pago DGII válida en Payment Entry."), frappe.ValidationError)
 
-    account_field = PAYMENT_ACCOUNT_FIELDS.get(payment_method)
-    if not account_field:
+    mode_of_payment = str(doc.get("mode_of_payment") or "").strip()
+    if not mode_of_payment:
         return
-    configured_account = frappe.db.get_value("ECF Settings", doc.company, account_field)
-    if not configured_account:
+    mapped_account = frappe.db.get_value(
+        "Mode of Payment Account",
+        {"parent": mode_of_payment, "company": doc.company},
+        "default_account",
+    )
+    if not mapped_account:
         return
 
     payment_account = doc.get("paid_to") if doc.payment_type == "Receive" else doc.get("paid_from")
-    if configured_account != payment_account:
+    if mapped_account != payment_account:
         frappe.throw(
-            _("La cuenta del Payment Entry no coincide con la cuenta configurada para {0} en ECF Settings.").format(
-                payment_method
+            _("La cuenta del Payment Entry no coincide con la cuenta predeterminada de Mode of Payment {0}.").format(
+                mode_of_payment
             ),
             frappe.ValidationError,
         )
@@ -389,19 +385,6 @@ def validate_payment_entry_ir17_references(doc, method=None):
         if abs(expected - withheld) > _as_decimal("0.02"):
             frappe.throw(
                 _("La retención de la referencia no concuerda con la base y la tasa del concepto IR-17 seleccionado."),
-                frappe.ValidationError,
-            )
-
-
-def validate_payment_accounts(settings):
-    for fieldname in set(PAYMENT_ACCOUNT_FIELDS.values()):
-        account_name = settings.get(fieldname)
-        if not account_name:
-            continue
-        account = frappe.db.get_value("Account", account_name, ["company", "is_group"], as_dict=True)
-        if not account or account.company != settings.company or account.is_group:
-            frappe.throw(
-                _("La cuenta configurada para pagos DGII debe ser una cuenta contable de la misma empresa."),
                 frappe.ValidationError,
             )
 

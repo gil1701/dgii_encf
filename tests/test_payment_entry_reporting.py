@@ -299,11 +299,12 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(result, {})
         self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["reference_doctype"], "Purchase Invoice")
 
-    def test_configured_payment_account_must_match_payment_entry_account(self):
+    def test_payment_entry_account_must_match_native_mode_of_payment_account(self):
         doc = AttrDict(
             company="TEST-COMPANY",
             payment_type="Receive",
             paid_to="Cash - TEST",
+            mode_of_payment="Transferencia",
             dgii_payment_method="Transferencia",
             references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
         )
@@ -322,25 +323,51 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "account mismatch"):
                 pe_module.validate_payment_entry_dgii_method(doc)
 
-    def test_unconfigured_payment_accounts_remain_optional(self):
-        settings = AttrDict(company="TEST-COMPANY")
-        pe_module.validate_payment_accounts(settings)
-
-    def test_configured_accounts_must_belong_to_company_and_be_posting_accounts(self):
-        settings = AttrDict(company="TEST-COMPANY", dgii_cash_payment_account="Cash - TEST")
-        invalid_account = AttrDict(company="OTHER-COMPANY", is_group=0)
+    def test_missing_native_mode_of_payment_account_is_optional(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            paid_to="Cash - TEST",
+            mode_of_payment="Efectivo",
+            dgii_payment_method="Efectivo",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
         frappe_stub = SimpleNamespace(
-            ValidationError=Exception,
-            throw=Mock(side_effect=ValueError("invalid account")),
-            db=SimpleNamespace(get_value=Mock(return_value=invalid_account)),
+            db=SimpleNamespace(get_value=Mock(return_value=None)),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
         )
 
         with (
             patch.object(pe_module, "frappe", frappe_stub),
             patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=True),
         ):
-            with self.assertRaisesRegex(ValueError, "invalid account"):
-                pe_module.validate_payment_accounts(settings)
+            pe_module.validate_payment_entry_dgii_method(doc)
+
+        frappe_stub.throw.assert_not_called()
+
+    def test_native_mode_of_payment_account_may_match_payment_entry(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            paid_to="Cash - TEST",
+            mode_of_payment="Efectivo",
+            dgii_payment_method="Efectivo",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
+        )
+        frappe_stub = SimpleNamespace(
+            db=SimpleNamespace(get_value=Mock(return_value="Cash - TEST")),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "_reference_is_ecf", return_value=True),
+        ):
+            pe_module.validate_payment_entry_dgii_method(doc)
+
+        frappe_stub.throw.assert_not_called()
 
 
 if __name__ == "__main__":

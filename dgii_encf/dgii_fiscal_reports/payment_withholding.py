@@ -18,12 +18,7 @@ CENT = Decimal("0.01")
 CONSTRUCTION_ISR_RATE = Decimal("0.03")
 CONSTRUCTION_ISR_PRE_JULY_2026_RATE = Decimal("0.02")
 CONSTRUCTION_DISTRIBUTION_RATE = Decimal("0.02")
-RETENTION_ACCOUNT_FIELDS = {
-    "ITBIS": "dgii_itbis_withholding_account",
-    "ISR": "dgii_isr_withholding_account",
-    "CONSTRUCTION_ISR": "dgii_construction_withholding_account",
-}
-RETENTION_ACCOUNT_NAMES = {
+RETENTION_LABELS = {
     "ITBIS": "ITBIS Retenido por Pagar",
     "ISR": "ISR Retenido por Pagar",
     "CONSTRUCTION_ISR": "ISR Construcción Retenido por Pagar",
@@ -197,74 +192,6 @@ def validate_construction_payment_entry(doc, method=None):
         )
 
 
-def validate_payment_withholding_accounts(settings):
-    for fieldname in RETENTION_ACCOUNT_FIELDS.values():
-        account_name = settings.get(fieldname)
-        if not account_name:
-            continue
-        account = frappe.db.get_value(
-            "Account", account_name, ["company", "is_group", "root_type", "account_currency"], as_dict=True
-        )
-        company_currency = frappe.db.get_value("Company", settings.company, "default_currency")
-        if (
-            not account
-            or account.company != settings.company
-            or account.is_group
-            or account.root_type != "Liability"
-            or account.account_currency != company_currency
-        ):
-            frappe.throw(
-                _("Cada cuenta para retenciones debe ser una cuenta contable de pasivo, de detalle y de la misma empresa."),
-                frappe.ValidationError,
-            )
-
-
-def ensure_withholding_accounts_for_settings(settings):
-    """Create missing company-specific retention liabilities and link them in ECF Settings."""
-    company = settings.get("company")
-    if not company:
-        return {}
-    company_info = frappe.db.get_value("Company", company, ["abbr", "default_currency"], as_dict=True)
-    if not company_info:
-        return {}
-    parent_account = _liability_parent_account(company)
-    updates = {}
-    for retention_type, fieldname in RETENTION_ACCOUNT_FIELDS.items():
-        account_name = settings.get(fieldname)
-        if account_name:
-            continue
-        label = RETENTION_ACCOUNT_NAMES[retention_type]
-        account = frappe.db.get_value("Account", {"company": company, "account_name": label}, "name")
-        if not account:
-            account_doc = frappe.new_doc("Account")
-            account_doc.update(
-                {
-                    "account_name": label,
-                    "company": company,
-                    "parent_account": parent_account,
-                    "root_type": "Liability",
-                    "report_type": "Balance Sheet",
-                    "account_type": "Tax",
-                    "is_group": 0,
-                }
-            )
-            account_doc.insert(ignore_permissions=True)
-            account = account_doc.name
-        updates[fieldname] = account
-    if updates:
-        frappe.db.set_value("ECF Settings", company, updates, update_modified=False)
-        for fieldname, account_name in updates.items():
-            settings.set(fieldname, account_name)
-    validate_payment_withholding_accounts(settings)
-    return {fieldname: settings.get(fieldname) for fieldname in RETENTION_ACCOUNT_FIELDS.values()}
-
-
-def ensure_withholding_accounts_for_all_settings():
-    for name in frappe.get_all("ECF Settings", pluck="name"):
-        settings = frappe.get_doc("ECF Settings", name)
-        ensure_withholding_accounts_for_settings(settings)
-
-
 def _prepare_construction_payment(doc):
     if doc.get("references"):
         frappe.throw(
@@ -434,18 +361,11 @@ def _posted_invoice_withholdings(invoice_name, exclude_payment_entry=None, compa
 
 
 def _append_retention_tax_rows(doc, totals):
-    company_amounts = {kind: _money(totals.get(kind, 0)) for kind in RETENTION_ACCOUNT_FIELDS}
+    company_amounts = {kind: _money(totals.get(kind, 0)) for kind in RETENTION_LABELS}
     company_amounts = {kind: amount for kind, amount in company_amounts.items() if amount > 0}
     if not company_amounts:
         return
-    settings = frappe.db.get_value(
-        "ECF Settings",
-        doc.company,
-        list(RETENTION_ACCOUNT_FIELDS.values()),
-        as_dict=True,
-    )
-    if not settings:
-        frappe.throw(_("Crea ECF Settings para la empresa antes de registrar retenciones."), frappe.ValidationError)
+    accounts_by_type = _native_retention_accounts_for_payment(doc)
     company_currency = frappe.db.get_value("Company", doc.company, "default_currency")
     payment_currency = doc.get("paid_from_account_currency")
     if not payment_currency and doc.get("paid_from"):
@@ -462,10 +382,13 @@ def _append_retention_tax_rows(doc, totals):
         )
 
     for kind, company_amount in company_amounts.items():
-        account = settings.get(RETENTION_ACCOUNT_FIELDS[kind])
+        withholding_type = "ITBIS" if kind == "ITBIS" else "ISR"
+        account = accounts_by_type.get(withholding_type)
         if not account:
             frappe.throw(
-                _("No está configurada la cuenta de pasivo para la retención {0} en ECF Settings.").format(kind),
+                _("Configura una cuenta de empresa para {0} en Tax Withholding Category.").format(
+                    withholding_type
+                ),
                 frappe.ValidationError,
             )
         doc.append(
@@ -475,7 +398,7 @@ def _append_retention_tax_rows(doc, totals):
                 "charge_type": "Actual",
                 "add_deduct_tax": "Deduct",
                 "account_head": account,
-                "description": RETENTION_ACCOUNT_NAMES[kind],
+                "description": RETENTION_LABELS[kind],
                 "rate": 0,
                 "tax_amount": company_amount,
                 "base_tax_amount": company_amount,
@@ -485,34 +408,49 @@ def _append_retention_tax_rows(doc, totals):
                 "is_tax_withholding_account": 0,
                 "dont_recompute_tax": 1,
                 "dgii_withholding_generated": 1,
-                "dgii_withholding_type": kind,
+                "dgii_withholding_type": withholding_type,
                 "cost_center": doc.get("cost_center"),
             },
         )
 
 
-def _liability_parent_account(company):
-    groups = frappe.get_all(
-        "Account",
-        filters={"company": company, "root_type": "Liability", "is_group": 1},
-        fields=["name", "account_name", "lft"],
-        order_by="lft asc",
+def _native_retention_accounts_for_payment(doc):
+    from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+        native_withholding_categories_for_invoice,
     )
-    preferred = (
-        "Duties and Taxes",
-        "Impuestos y Aranceles",
-        "IMPUESTOS Y ARANCELES",
-        "Current Liabilities",
-        "Other Current Liabilities",
-        "Pasivo circulante",
-    )
-    for label in preferred:
-        match = next((row for row in groups if row.account_name == label), None)
-        if match:
-            return match.name
-    if groups:
-        return groups[0].name
-    frappe.throw(_("No existe un grupo de cuentas de pasivo para crear las cuentas de retención."), frappe.ValidationError)
+
+    categories = {}
+    for reference in doc.get("references") or []:
+        if reference.get("reference_doctype") != "Purchase Invoice":
+            continue
+        invoice = frappe.get_doc("Purchase Invoice", reference.get("reference_name"))
+        for category in native_withholding_categories_for_invoice(invoice, "Purchase Invoice"):
+            categories[category.name] = category
+
+    category_name = str(doc.get("tax_withholding_category") or "").strip()
+    if category_name:
+        category = frappe.get_cached_doc("Tax Withholding Category", category_name)
+        categories[category.name] = category
+
+    accounts_by_type = {}
+    for category in categories.values():
+        withholding_type = str(category.get("dgii_withholding_type") or "").strip().upper()
+        if withholding_type not in {"ITBIS", "ISR"}:
+            continue
+        for account_row in category.get("accounts") or []:
+            account = str(account_row.get("account") or "").strip()
+            if account and account_row.get("company") == doc.company:
+                accounts_by_type.setdefault(withholding_type, set()).add(account)
+
+    ambiguous = [kind for kind, accounts in accounts_by_type.items() if len(accounts) > 1]
+    if ambiguous:
+        frappe.throw(
+            _("Las categorías ERPNext seleccionadas usan más de una cuenta para la clasificación DGII: {0}.").format(
+                ", ".join(sorted(ambiguous))
+            ),
+            frappe.ValidationError,
+        )
+    return {kind: next(iter(accounts)) for kind, accounts in accounts_by_type.items() if accounts}
 
 
 def _remove_generated_tax_rows(doc):

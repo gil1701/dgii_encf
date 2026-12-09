@@ -1,4 +1,5 @@
 include README.md
+include ANALISIS_INTEGRACION_ERPNEXT.md
 include scripts/deploy_pos_next_integration.sh
 recursive-include dgii_encf *.py
 recursive-include dgii_encf *.json *.js *.css *.csv *.txt *.md *.html *.xml *.xsd *.svg

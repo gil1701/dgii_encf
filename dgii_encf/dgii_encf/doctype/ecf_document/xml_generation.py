@@ -236,7 +236,6 @@ def build_ecf_xml(invoice, settings):
 
         native_withholding_total = native_withholding_deduction_totals(
             _value(generation_invoice, "taxes", []) or [],
-            settings,
             _value(generation_invoice, "conversion_rate", 1) or 1,
         )["amount"]
     gross_outstanding = outstanding + native_withholding_total

@@ -708,14 +708,12 @@ def _source_total(source, source_doctype):
             native_withholding_account_types_for_invoice,
         )
 
-        settings = frappe.get_cached_doc("ECF Settings", source.company)
         account_types = native_withholding_account_types_for_invoice(source, source_doctype)
         tax_rows = annotate_native_withholding_types(source.get("taxes") or [], account_types)
         allocations = map_native_withholding_allocations(
             source.get("items") or [],
             tax_rows,
             source.get("item_wise_tax_details") or [],
-            settings,
             source.get("conversion_rate") or 1,
         )
         if sales_invoice and ecf_type not in {"31", "33", "34"}:
@@ -732,7 +730,6 @@ def _source_total(source, source_doctype):
             grand_total,
             base_grand_total,
             tax_rows,
-            settings,
             source.get("conversion_rate") or 1,
         )
         total = totals["grand_total"]

@@ -273,7 +273,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "dgii_check_payment_account",
                 "dgii_transfer_payment_account",
                 "dgii_card_payment_account",
-            }.issubset(settings_fieldnames)
+                "dgii_itbis_withholding_account",
+                "dgii_isr_withholding_account",
+                "dgii_construction_withholding_account",
+            }.isdisjoint(settings_fieldnames)
         )
         self.assertIn("dgii_status_api_key", settings_fieldnames)
         self.assertIn("deferred_submission_public_base_url", settings_fieldnames)
@@ -326,6 +329,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("ensure_ecf_print_formats()", inbound_api)
         self.assertIn('if not getattr(frappe.flags, "in_install", False):', inbound_api)
         self.assertIn("verify_app_installation()", inbound_api)
+        self.assertNotIn("ensure_withholding_accounts_for_all_settings", inbound_api)
 
         print_script = (app_package / "public" / "js" / "ecf_document.js").read_text(encoding="utf-8")
         self.assertIn('__("Representación impresa")', print_script)
@@ -335,6 +339,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         manifest = (app_package.parent / "MANIFEST.in").read_text(encoding="utf-8")
         setup = (app_package.parent / "setup.py").read_text(encoding="utf-8")
         self.assertIn("include README.md", manifest)
+        self.assertIn("include ANALISIS_INTEGRACION_ERPNEXT.md", manifest)
         self.assertIn("include scripts/deploy_pos_next_integration.sh", manifest)
         self.assertIn("recursive-include dgii_encf *.py", manifest)
         self.assertIn("recursive-include dgii_encf *.json", manifest)
@@ -356,6 +361,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("apps/dgii_encf/scripts/deploy_pos_next_integration.sh", readme)
         self.assertIn("bench --site <sitio> migrate", readme)
         self.assertIn("ajuste de redondeo coherente de ERPNext", readme)
+        self.assertIn("ANALISIS_INTEGRACION_ERPNEXT.md", readme)
 
     def test_pos_next_customizations_have_a_coordinated_install_and_verification_flow(self):
         project_root = Path(__file__).resolve().parents[1]

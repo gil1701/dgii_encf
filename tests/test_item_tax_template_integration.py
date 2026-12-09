@@ -255,11 +255,6 @@ class ItemDefaultHookTests(unittest.TestCase):
 class NativeWithholdingIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.items = [{"name": "item-1"}, {"name": "item-2"}]
-        self.settings = {
-            "dgii_itbis_withholding_account": "ITBIS retenido - Company",
-            "dgii_isr_withholding_account": "ISR retenido - Company",
-            "dgii_construction_withholding_account": "ISR construcción - Company",
-        }
 
     def test_native_itbis_and_isr_withholdings_are_allocated_to_invoice_lines(self):
         taxes = [
@@ -270,6 +265,7 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 "is_tax_withholding_account": 1,
                 "category": "Total",
                 "add_deduct_tax": "Deduct",
+                "dgii_withholding_type": "ITBIS",
             },
             {
                 "name": "tax-isr",
@@ -278,6 +274,7 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 "is_tax_withholding_account": 1,
                 "category": "Total",
                 "add_deduct_tax": "Deduct",
+                "dgii_withholding_type": "ISR",
             },
         ]
         item_wise = [
@@ -287,7 +284,7 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
             {"item_row": "item-2", "tax_row": "tax-isr", "amount": "-5.00"},
         ]
 
-        result = map_native_withholding_allocations(self.items, taxes, item_wise, self.settings)
+        result = map_native_withholding_allocations(self.items, taxes, item_wise)
 
         self.assertEqual(result["item-1"]["itbis_withheld"], Decimal("5.00"))
         self.assertEqual(result["item-1"]["isr_withheld"], Decimal("3.00"))
@@ -305,10 +302,10 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                     "is_tax_withholding_account": 1,
                     "category": "Total",
                     "add_deduct_tax": "Deduct",
+                    "dgii_withholding_type": "ITBIS",
                 }
             ],
             [],
-            self.settings,
         )
 
         self.assertEqual(result["item-1"]["itbis_withheld"], Decimal("4.25"))
@@ -325,13 +322,13 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                     "is_tax_withholding_account": 1,
                     "category": "Total",
                     "add_deduct_tax": "Deduct",
+                    "dgii_withholding_type": "ITBIS",
                 }
             ],
             [
                 {"item_row": "item-1", "tax_row": "tax-itbis", "amount": "-200.00"},
                 {"item_row": "item-2", "tax_row": "tax-itbis", "amount": "-300.00"},
             ],
-            self.settings,
             conversion_rate=50,
         )
 
@@ -355,7 +352,6 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 }
             ],
             [],
-            {},
         )
 
         self.assertEqual(result["item-1"]["isr_withheld"], Decimal("4.25"))
@@ -372,7 +368,6 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                     "dgii_withholding_type": "ITBIS",
                 }
             ],
-            {},
         )
 
         self.assertEqual(totals["amount"], Decimal("4.25"))
@@ -496,7 +491,6 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 }
             ],
             [],
-            self.settings,
         )
 
         self.assertEqual(result, {})
@@ -513,10 +507,10 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                         "is_tax_withholding_account": 1,
                         "category": "Total",
                         "add_deduct_tax": "Deduct",
+                        "dgii_withholding_type": "ISR",
                     }
                 ],
                 [],
-                self.settings,
             )
 
     def test_unknown_withholding_type_and_mismatched_line_totals_are_rejected(self):
@@ -531,10 +525,10 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                         "is_tax_withholding_account": 1,
                         "category": "Total",
                         "add_deduct_tax": "Deduct",
+                        "dgii_withholding_type": "OTRO",
                     }
                 ],
                 [],
-                self.settings,
             )
 
         with self.assertRaisesRegex(ValueError, "no coincide con el importe"):
@@ -548,10 +542,10 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                         "is_tax_withholding_account": 1,
                         "category": "Total",
                         "add_deduct_tax": "Deduct",
+                        "dgii_withholding_type": "ITBIS",
                     }
                 ],
                 [{"item_row": "item-1", "tax_row": "tax-itbis", "amount": "-9.00"}],
-                self.settings,
             )
 
     def test_manual_snapshot_must_match_native_allocation(self):
@@ -570,9 +564,10 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
             "base_tax_amount_after_discount_amount": "500.00",
             "category": "Total",
             "add_deduct_tax": "Deduct",
+            "dgii_withholding_type": "ISR",
         }
 
-        result = native_withholding_deduction_totals([tax_row], self.settings, conversion_rate=50)
+        result = native_withholding_deduction_totals([tax_row], conversion_rate=50)
 
         self.assertEqual(result, {"amount": Decimal("10.00"), "base_amount": Decimal("500.00")})
         for category, add_deduct in (
@@ -584,7 +579,6 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "configurada como Deduct"):
                     native_withholding_deduction_totals(
                         [{**tax_row, "category": category, "add_deduct_tax": add_deduct}],
-                        self.settings,
                         conversion_rate=50,
                     )
 
@@ -600,13 +594,13 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                     "is_tax_withholding_account": 1,
                     "category": "Total",
                     "add_deduct_tax": "Deduct",
+                    "dgii_withholding_type": "ITBIS",
                 }
             ],
             [
                 {"item_row": "item-1", "tax_row": "tax-itbis", "amount": "4.00", "base_amount": "200.00"},
                 {"item_row": "item-2", "tax_row": "tax-itbis", "amount": "6.00", "base_amount": "300.00"},
             ],
-            self.settings,
             conversion_rate=50,
         )
 
@@ -623,10 +617,11 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 "base_tax_amount_after_discount_amount": "500.00",
                 "category": "Total",
                 "add_deduct_tax": "Deduct",
+                "dgii_withholding_type": "ISR",
             }
         ]
 
-        totals = purchase_ecf_gross_totals("226.00", "11300.00", tax_rows, self.settings, 50)
+        totals = purchase_ecf_gross_totals("226.00", "11300.00", tax_rows, 50)
 
         self.assertEqual(totals, {"grand_total": Decimal("236.00"), "base_grand_total": Decimal("11800.00")})
 

@@ -89,37 +89,25 @@ def resolve_dgii_tax_indicator(
     return _normalize_indicator(default_indicator) or "1"
 
 
-def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings, conversion_rate=1):
+def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversion_rate=1):
     """Map ERPNext withholding tax rows to e-CF line amounts when allocation is known."""
     item_names = {
         str(_get(item, "name") or _get(item, "source_row_name") or "")
         for item in items or []
     }
     allocations_by_item = {}
-    configured_accounts = {
-        "itbis": _get(settings, "dgii_itbis_withholding_account"),
-        "isr": _get(settings, "dgii_isr_withholding_account"),
-        "isr_construction": _get(settings, "dgii_construction_withholding_account"),
-    }
-
     for tax in tax_rows or []:
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
         category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-        is_configured_withholding = account in {
-            value for value in configured_accounts.values() if value
-        }
         is_withholding = (
             _truthy(_get(tax, "is_tax_withholding_account"))
-            or is_configured_withholding
             or bool(category_type)
             or _is_withholding_tax(tax)
         )
         if not is_withholding:
             continue
-        withholding_type = _withholding_type(
-            account, description, configured_accounts, category_type
-        )
+        withholding_type = _withholding_type(category_type)
 
         raw_amount = _get(tax, "tax_amount_after_discount_amount")
         if raw_amount in (None, ""):
@@ -245,7 +233,7 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings
     return allocations_by_item
 
 
-def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
+def native_withholding_deduction_totals(tax_rows, conversion_rate=1):
     """Return ERPNext withholding deductions already subtracted from invoice totals."""
     amount = Decimal("0.00")
     base_amount = Decimal("0.00")
@@ -253,28 +241,13 @@ def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
         category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-        configured_accounts = {
-            _get(settings, "dgii_itbis_withholding_account"),
-            _get(settings, "dgii_isr_withholding_account"),
-            _get(settings, "dgii_construction_withholding_account"),
-        } - {None, ""}
         if not (
             _truthy(_get(tax, "is_tax_withholding_account"))
-            or account in configured_accounts
             or bool(category_type)
             or _is_withholding_tax(tax)
         ):
             continue
-        withholding_type = _withholding_type(
-            account,
-            description,
-            {
-                "itbis": _get(settings, "dgii_itbis_withholding_account"),
-                "isr": _get(settings, "dgii_isr_withholding_account"),
-                "isr_construction": _get(settings, "dgii_construction_withholding_account"),
-            },
-            category_type,
-        )
+        withholding_type = _withholding_type(category_type)
         raw_amount = _get(tax, "tax_amount_after_discount_amount")
         if raw_amount in (None, ""):
             raw_amount = _get(tax, "tax_amount", 0)
@@ -303,12 +276,12 @@ def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
     return {"amount": amount, "base_amount": base_amount}
 
 
-def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate=1):
+def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
     """Compatibility wrapper for the invoice gross-total calculation."""
-    return ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate)
+    return ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate)
 
 
-def ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate=1):
+def ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
     """Restore deductible ERPNext withholdings to the e-CF gross total, without changing ERPNext."""
     try:
         rate = Decimal(str(conversion_rate or 1))
@@ -324,7 +297,7 @@ def ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversi
             base_total = Decimal(str(base_grand_total))
         except (InvalidOperation, TypeError, ValueError):
             raise ValueError("El total base de la factura no es numérico.")
-    deductions = native_withholding_deduction_totals(tax_rows, settings, rate)
+    deductions = native_withholding_deduction_totals(tax_rows, rate)
     return {
         "grand_total": (transaction_total + deductions["amount"]).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -359,8 +332,8 @@ def native_withholding_account_types_from_categories(categories):
     return account_types
 
 
-def native_withholding_account_types_for_invoice(invoice, source_doctype):
-    """Read the ERPNext withholding categories selected on the invoice, party, or Item."""
+def native_withholding_categories_for_invoice(invoice, source_doctype):
+    """Return ERPNext withholding categories selected on the invoice, party, or Item."""
     import frappe
 
     category_names = {
@@ -397,10 +370,14 @@ def native_withholding_account_types_for_invoice(invoice, source_doctype):
         if category_name:
             category_names.add(category_name)
 
-    categories = [
+    return [
         frappe.get_cached_doc("Tax Withholding Category", category_name)
         for category_name in sorted(category_names)
     ]
+
+
+def native_withholding_account_types_for_invoice(invoice, source_doctype):
+    categories = native_withholding_categories_for_invoice(invoice, source_doctype)
     return native_withholding_account_types_from_categories(categories)
 
 
@@ -598,20 +575,8 @@ def _item_group_tax_companies(item_group, company_by_template):
     return companies
 
 
-def _withholding_type(account, description, configured_accounts, category_type=None):
-    normalized_category_type = _normalize_withholding_type(category_type)
-    if normalized_category_type:
-        return normalized_category_type
-    if account and account in configured_accounts.values():
-        if account == configured_accounts.get("itbis"):
-            return "itbis"
-        return "isr"
-    label = f"{account} {description}".casefold()
-    if "itbis" in label:
-        return "itbis"
-    if "isr" in label or "renta" in label:
-        return "isr"
-    return None
+def _withholding_type(category_type=None):
+    return _normalize_withholding_type(category_type)
 
 
 def _is_total_deduction(tax):

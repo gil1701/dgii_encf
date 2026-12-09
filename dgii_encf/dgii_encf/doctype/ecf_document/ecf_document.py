@@ -1267,12 +1267,10 @@ def _expected_ecf_total(document):
             purchase_ecf_gross_totals,
         )
 
-        settings = _get_settings(document.company)
         totals = purchase_ecf_gross_totals(
             source.get("grand_total"),
             total,
             source.get("taxes") or [],
-            settings,
             source.get("conversion_rate") or 1,
         )
         total = totals["base_grand_total"]
@@ -1491,7 +1489,6 @@ def _sales_invoice_mapping(invoice, document, settings):
         invoice.items,
         tax_rows,
         item_wise_tax_details,
-        settings,
         conversion_rate,
     )
     if str(document.ecf_type) in {"31", "33", "34"}:
@@ -1505,7 +1502,6 @@ def _sales_invoice_mapping(invoice, document, settings):
             gross_total,
             base_gross_total,
             tax_rows,
-            settings,
             conversion_rate,
         )
     else:
@@ -1719,14 +1715,12 @@ def _purchase_invoice_mapping(invoice, document, settings):
         invoice.get("grand_total"),
         invoice.get("base_grand_total"),
         tax_rows,
-        settings,
         conversion_rate,
     )
     withholding_allocations = map_native_withholding_allocations(
         invoice.items,
         tax_rows,
         item_wise_tax_details,
-        settings,
         conversion_rate,
     )
     items = []

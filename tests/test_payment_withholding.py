@@ -237,32 +237,101 @@ class PaymentWithholdingTests(unittest.TestCase):
         self.assertEqual(doc.dgii_construction_isr_withheld, withholding.Decimal("300.00"))
         self.assertEqual(doc.dgii_construction_rate, withholding.Decimal("3.00"))
 
-    def test_retention_tax_row_posts_to_configured_liability_as_deduction(self):
+    def test_retention_tax_row_uses_native_withholding_category_account(self):
         doc = Row(
             company="TEST-COMPANY",
             source_exchange_rate="1",
             cost_center="Main - TC",
             taxes=[],
         )
-        accounts = Row(
-            dgii_itbis_withholding_account="ITBIS retenido por pagar - TC",
-            dgii_isr_withholding_account="ISR retenido por pagar - TC",
-            dgii_construction_withholding_account="ISR construcción retenido por pagar - TC",
-        )
         frappe_stub = SimpleNamespace(
             db=SimpleNamespace(
-                get_value=Mock(side_effect=lambda doctype, name, *args, **kwargs: "DOP" if doctype == "Company" else accounts)
+                get_value=Mock(return_value="DOP")
             )
         )
 
-        with patch.object(withholding, "frappe", frappe_stub):
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(
+                withholding,
+                "_native_retention_accounts_for_payment",
+                return_value={"ISR": "ISR payable - TC"},
+            ),
+        ):
             withholding._append_retention_tax_rows(doc, {"ISR": withholding.Decimal("75.00")})
 
         self.assertEqual(len(doc.taxes), 1)
-        self.assertEqual(doc.taxes[0].account_head, "ISR retenido por pagar - TC")
+        self.assertEqual(doc.taxes[0].account_head, "ISR payable - TC")
         self.assertEqual(doc.taxes[0].add_deduct_tax, "Deduct")
         self.assertEqual(doc.taxes[0].base_tax_amount, withholding.Decimal("75.00"))
         self.assertEqual(doc.taxes[0].dgii_withholding_generated, 1)
+        self.assertEqual(doc.taxes[0].dgii_withholding_type, "ISR")
+
+    def test_retention_category_accounts_are_filtered_by_company_and_dgii_type(self):
+        from dgii_encf.dgii_encf.doctype.ecf_sequence import tax_integration
+
+        doc = Row(
+            company="TEST-COMPANY",
+            references=[Row(reference_doctype="Purchase Invoice", reference_name="PI-001")],
+        )
+        invoice = Row(name="PI-001")
+        categories = [
+            Row(
+                name="ISR category",
+                dgii_withholding_type="ISR",
+                accounts=[
+                    Row(company="TEST-COMPANY", account="ISR payable - TC"),
+                    Row(company="OTHER-COMPANY", account="ISR payable - Other"),
+                ],
+            ),
+            Row(
+                name="ITBIS category",
+                dgii_withholding_type="ITBIS",
+                accounts=[Row(company="TEST-COMPANY", account="ITBIS payable - TC")],
+            ),
+        ]
+        frappe_stub = SimpleNamespace(get_doc=Mock(return_value=invoice))
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(tax_integration, "native_withholding_categories_for_invoice", return_value=categories),
+        ):
+            result = withholding._native_retention_accounts_for_payment(doc)
+
+        self.assertEqual(result, {"ISR": "ISR payable - TC", "ITBIS": "ITBIS payable - TC"})
+
+    def test_ambiguous_native_retention_accounts_are_rejected(self):
+        from dgii_encf.dgii_encf.doctype.ecf_sequence import tax_integration
+
+        doc = Row(
+            company="TEST-COMPANY",
+            references=[Row(reference_doctype="Purchase Invoice", reference_name="PI-001")],
+        )
+        categories = [
+            Row(
+                name="ISR category one",
+                dgii_withholding_type="ISR",
+                accounts=[Row(company="TEST-COMPANY", account="ISR payable one - TC")],
+            ),
+            Row(
+                name="ISR category two",
+                dgii_withholding_type="ISR",
+                accounts=[Row(company="TEST-COMPANY", account="ISR payable two - TC")],
+            ),
+        ]
+        frappe_stub = SimpleNamespace(
+            get_doc=Mock(return_value=Row(name="PI-001")),
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("ambiguous native account")),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(tax_integration, "native_withholding_categories_for_invoice", return_value=categories),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+        ):
+            with self.assertRaisesRegex(ValueError, "ambiguous native account"):
+                withholding._native_retention_accounts_for_payment(doc)
 
 
 if __name__ == "__main__":
