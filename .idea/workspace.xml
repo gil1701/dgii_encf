@@ -12,18 +12,11 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -165,7 +158,7 @@
       <workItem from="1796413877308" duration="5784000" />
       <workItem from="1796426246531" duration="47000" />
       <workItem from="1796426307519" duration="31842000" />
-      <workItem from="1796651075100" duration="41392000" />
+      <workItem from="1796651075100" duration="52737000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -311,7 +304,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796683680501</updated>
     </task>
-    <option name="localTasksCounter" value="19" />
+    <task id="LOCAL-00019" summary="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1796817514594</created>
+      <option name="number" value="00019" />
+      <option name="presentableId" value="LOCAL-00019" />
+      <option name="project" value="LOCAL" />
+      <updated>1796817514594</updated>
+    </task>
+    <option name="localTasksCounter" value="20" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -332,7 +333,8 @@
     <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ." />
     <MESSAGE value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
-    <option name="LAST_COMMIT_MESSAGE" value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
+    <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

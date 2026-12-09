@@ -67,6 +67,67 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
             ["not in", ["PINV-AMENDED", "PINV-ORIGINAL"]],
         )
 
+    def test_amended_invoice_excludes_matching_cancelled_ancestor_chain(self):
+        ancestor_chain = {
+            "ACC-PINV-2026-00001-1": Document(
+                name="ACC-PINV-2026-00001-1",
+                amended_from="ACC-PINV-2026-00001",
+                docstatus=2,
+                company="Company A",
+                supplier="Supplier A",
+                dgii_ecf_type="31",
+                dgii_encf="E310000017008",
+            ),
+            "ACC-PINV-2026-00001": Document(
+                name="ACC-PINV-2026-00001",
+                amended_from=None,
+                docstatus=2,
+                company="Company A",
+                supplier="Supplier A",
+                dgii_ecf_type="31",
+                dgii_encf="E310000017008",
+            ),
+        }
+        duplicate_names = list(ancestor_chain)
+        exists_filters = []
+
+        def get_value(doctype, name, fields=None, **kwargs):
+            if doctype == "Purchase Invoice":
+                return ancestor_chain.get(name)
+            return None
+
+        def exists(doctype, filters):
+            exists_filters.append(filters)
+            excluded = filters["name"][1]
+            return any(name not in excluded for name in duplicate_names)
+
+        fake_frappe = _frappe_stub(SimpleNamespace(exists=exists, get_value=get_value))
+        invoice = self._invoice(
+            name="ACC-PINV-2026-00001-1-1",
+            amended_from="ACC-PINV-2026-00001-1",
+            dgii_ecf_type="31",
+            dgii_encf="E310000017008",
+        )
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "_associate_received_ecf", return_value=None),
+        ):
+            purchase_invoice.validate_purchase_invoice_ecf(invoice)
+
+        self.assertEqual(
+            exists_filters[0]["name"],
+            [
+                "not in",
+                [
+                    "ACC-PINV-2026-00001-1-1",
+                    "ACC-PINV-2026-00001-1",
+                    "ACC-PINV-2026-00001",
+                ],
+            ],
+        )
+
     def test_amended_invoice_still_rejects_encf_used_by_unrelated_invoice(self):
         source = Document(
             name="PINV-ORIGINAL",
@@ -90,6 +151,39 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "registrado para el mismo proveedor"):
                 purchase_invoice.validate_purchase_invoice_ecf(self._invoice())
+
+    def test_amendment_does_not_exclude_source_before_it_is_cancelled(self):
+        source = Document(
+            name="PINV-ORIGINAL",
+            docstatus=1,
+            company="Company A",
+            supplier="Supplier A",
+            dgii_ecf_type="31",
+            dgii_encf="E310000000001",
+        )
+        exists_filters = []
+
+        def exists(doctype, filters):
+            exists_filters.append(filters)
+            return True
+
+        fake_frappe = _frappe_stub(
+            SimpleNamespace(
+                exists=exists,
+                get_value=Mock(return_value=source),
+            )
+        )
+        invoice = self._invoice()
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "_associate_received_ecf", return_value=None),
+        ):
+            with self.assertRaisesRegex(ValueError, "registrado para el mismo proveedor"):
+                purchase_invoice.validate_purchase_invoice_ecf(invoice)
+
+        self.assertEqual(exists_filters[0]["name"], ["not in", ["PINV-AMENDED"]])
 
     def test_cancelled_type_41_invoice_can_be_amended_after_dgii_acceptance(self):
         source = Document(
