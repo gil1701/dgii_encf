@@ -1769,5 +1769,17 @@
   "options": "\n1\n2\n3\n4",
   "module": "dgii_encf",
   "name": "Item Tax Template-dgii_tax_indicator"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Tax Withholding Category",
+  "fieldname": "dgii_withholding_type",
+  "fieldtype": "Select",
+  "insert_after": "category_name",
+  "label": "Clasificación de retención DGII",
+  "description": "Clasifica las cuentas de esta categoría para el XML e-CF. ERPNext calcula la base, tasa, importe y contabilización de la retención.",
+  "options": "\nITBIS\nISR",
+  "module": "dgii_encf",
+  "name": "Tax Withholding Category-dgii_withholding_type"
  }
 ]

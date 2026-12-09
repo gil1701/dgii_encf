@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 
 DGII_INDICATORS = frozenset({"1", "2", "3", "4"})
+DGII_WITHHOLDING_TYPES = frozenset({"ITBIS", "ISR"})
 DEFAULT_ITEM_TAX_TEMPLATES = (
     {"indicator": "1", "title": "DGII ITBIS 18%", "rate": 18, "not_applicable": 0},
     {"indicator": "2", "title": "DGII ITBIS 16%", "rate": 16, "not_applicable": 0},
@@ -104,17 +105,21 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings
     for tax in tax_rows or []:
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
+        category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
         is_configured_withholding = account in {
             value for value in configured_accounts.values() if value
         }
         is_withholding = (
             _truthy(_get(tax, "is_tax_withholding_account"))
             or is_configured_withholding
+            or bool(category_type)
             or _is_withholding_tax(tax)
         )
         if not is_withholding:
             continue
-        withholding_type = _withholding_type(account, description, configured_accounts)
+        withholding_type = _withholding_type(
+            account, description, configured_accounts, category_type
+        )
 
         raw_amount = _get(tax, "tax_amount_after_discount_amount")
         if raw_amount in (None, ""):
@@ -144,11 +149,25 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings
             raise ValueError("La factura tiene una retención, pero no contiene artículos para asignarla.")
 
         tax_name = str(_get(tax, "source_row_name") or _get(tax, "name") or "")
+        details = [
+            detail
+            for detail in item_wise_rows or []
+            if str(_get(detail, "tax_row", "") or "") == tax_name
+        ]
         tax_allocations = {}
-        has_base_allocations = False
-        for detail in item_wise_rows or []:
-            if str(_get(detail, "tax_row", "") or "") != tax_name:
-                continue
+        has_explicit_base_allocations = any(
+            _get(detail, "base_amount") not in (None, "") for detail in details
+        )
+        if has_explicit_base_allocations and any(
+            _get(detail, "base_amount") in (None, "") for detail in details
+        ):
+            raise ValueError(
+                f"El desglose base por artículo de la retención de {account or description} está incompleto."
+            )
+
+        base_allocations = {}
+        transaction_allocations = {}
+        for detail in details:
             item_name = str(_get(detail, "item_row", "") or "")
             if item_name not in item_names:
                 raise ValueError(
@@ -157,37 +176,62 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings
             item_amount = _absolute_money(_get(detail, "amount"))
             item_base_amount = _get(detail, "base_amount")
             if item_base_amount not in (None, ""):
-                has_base_allocations = True
                 item_base_amount = _absolute_money(item_base_amount)
+                transaction_allocations[item_name] = (
+                    transaction_allocations.get(item_name, Decimal("0.00")) + item_amount
+                )
             else:
-                item_base_amount = _amount_in_base_currency(item_amount, conversion_rate)
-            previous_amount, previous_base_amount = tax_allocations.get(
-                item_name, (Decimal("0.00"), Decimal("0.00"))
-            )
-            tax_allocations[item_name] = (
-                previous_amount + item_amount,
-                previous_base_amount + item_base_amount,
+                # ERPNext guarda Item Wise Tax Detail.amount en la moneda base de la empresa.
+                item_base_amount = item_amount
+            base_allocations[item_name] = (
+                base_allocations.get(item_name, Decimal("0.00")) + item_base_amount
             )
 
-        if not tax_allocations:
+        if not details:
             if len(item_names) != 1:
                 raise ValueError(
                     f"La retención de la cuenta {account or description} no tiene desglose por artículo; "
                     "no se distribuirá entre varias líneas."
                 )
             tax_allocations[next(iter(item_names))] = (amount, base_amount)
-        elif abs(sum((values[0] for values in tax_allocations.values()), Decimal("0.00")) - amount) > MONETARY_TOLERANCE:
-            raise ValueError(
-                f"El desglose por artículo de la retención de {account or description} "
-                "no coincide con el importe de la fila ERPNext."
-            )
-        elif has_base_allocations and abs(
-            sum((values[1] for values in tax_allocations.values()), Decimal("0.00")) - base_amount
-        ) > MONETARY_TOLERANCE:
-            raise ValueError(
-                f"El desglose base por artículo de la retención de {account or description} "
-                "no coincide con el importe base de la fila ERPNext."
-            )
+        else:
+            allocated_base_total = sum(base_allocations.values(), Decimal("0.00"))
+            if abs(allocated_base_total - base_amount) > MONETARY_TOLERANCE:
+                raise ValueError(
+                    f"El desglose base por artículo de la retención de {account or description} "
+                    "no coincide con el importe base de la fila ERPNext."
+                )
+            if has_explicit_base_allocations:
+                allocated_transaction_total = sum(
+                    transaction_allocations.values(), Decimal("0.00")
+                )
+                if abs(allocated_transaction_total - amount) > MONETARY_TOLERANCE:
+                    raise ValueError(
+                        f"El desglose por artículo de la retención de {account or description} "
+                        "no coincide con el importe de la fila ERPNext."
+                    )
+            elif not allocated_base_total:
+                raise ValueError(
+                    f"El desglose base por artículo de la retención de {account or description} "
+                    "no permite distribuir el importe de la fila ERPNext."
+                )
+            else:
+                remaining_amount = amount
+                ordered_allocations = list(base_allocations.items())
+                for index, (item_name, item_base_amount) in enumerate(ordered_allocations):
+                    if index == len(ordered_allocations) - 1:
+                        item_amount = remaining_amount
+                    else:
+                        item_amount = (amount * item_base_amount / allocated_base_total).quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        )
+                        remaining_amount -= item_amount
+                    transaction_allocations[item_name] = item_amount
+
+            tax_allocations = {
+                item_name: (transaction_allocations[item_name], item_base_amount)
+                for item_name, item_base_amount in base_allocations.items()
+            }
 
         fieldname = "itbis_withheld" if withholding_type == "itbis" else "isr_withheld"
         base_fieldname = f"base_{fieldname}"
@@ -202,12 +246,13 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, settings
 
 
 def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
-    """Return ERPNext withholding deductions already subtracted from Purchase Invoice totals."""
+    """Return ERPNext withholding deductions already subtracted from invoice totals."""
     amount = Decimal("0.00")
     base_amount = Decimal("0.00")
     for tax in tax_rows or []:
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
+        category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
         configured_accounts = {
             _get(settings, "dgii_itbis_withholding_account"),
             _get(settings, "dgii_isr_withholding_account"),
@@ -216,6 +261,7 @@ def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
         if not (
             _truthy(_get(tax, "is_tax_withholding_account"))
             or account in configured_accounts
+            or bool(category_type)
             or _is_withholding_tax(tax)
         ):
             continue
@@ -227,6 +273,7 @@ def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
                 "isr": _get(settings, "dgii_isr_withholding_account"),
                 "isr_construction": _get(settings, "dgii_construction_withholding_account"),
             },
+            category_type,
         )
         raw_amount = _get(tax, "tax_amount_after_discount_amount")
         if raw_amount in (None, ""):
@@ -257,12 +304,17 @@ def native_withholding_deduction_totals(tax_rows, settings, conversion_rate=1):
 
 
 def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate=1):
+    """Compatibility wrapper for the invoice gross-total calculation."""
+    return ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate)
+
+
+def ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings, conversion_rate=1):
     """Restore deductible ERPNext withholdings to the e-CF gross total, without changing ERPNext."""
     try:
         rate = Decimal(str(conversion_rate or 1))
         transaction_total = Decimal(str(grand_total or 0))
     except (InvalidOperation, TypeError, ValueError):
-        raise ValueError("El total o tipo de cambio de la factura de compra no es numérico.")
+        raise ValueError("El total o tipo de cambio de la factura no es numérico.")
     if rate <= 0:
         raise ValueError("El tipo de cambio debe ser mayor que cero para calcular el total bruto del e-CF.")
     if base_grand_total in (None, ""):
@@ -271,7 +323,7 @@ def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings,
         try:
             base_total = Decimal(str(base_grand_total))
         except (InvalidOperation, TypeError, ValueError):
-            raise ValueError("El total base de la factura de compra no es numérico.")
+            raise ValueError("El total base de la factura no es numérico.")
     deductions = native_withholding_deduction_totals(tax_rows, settings, rate)
     return {
         "grand_total": (transaction_total + deductions["amount"]).quantize(
@@ -281,6 +333,89 @@ def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, settings,
             Decimal("0.01"), rounding=ROUND_HALF_UP
         ),
     }
+
+
+def native_withholding_account_types_from_categories(categories):
+    """Map each configured Tax Withholding Category account to its DGII tax type."""
+    account_types = {}
+    for category in categories or []:
+        withholding_type = _normalize_withholding_type(
+            _get(category, "dgii_withholding_type")
+        )
+        if not withholding_type:
+            continue
+        for account_row in _get(category, "accounts", []) or []:
+            account = str(
+                _get(account_row, "account") or _get(account_row, "account_head") or ""
+            ).strip()
+            if not account:
+                continue
+            existing_type = account_types.get(account)
+            if existing_type and existing_type != withholding_type:
+                raise ValueError(
+                    f"La cuenta {account} está asociada a categorías DGII de retención incompatibles."
+                )
+            account_types[account] = withholding_type
+    return account_types
+
+
+def native_withholding_account_types_for_invoice(invoice, source_doctype):
+    """Read the ERPNext withholding categories selected on the invoice, party, or Item."""
+    import frappe
+
+    category_names = {
+        str(_get(invoice, "tax_withholding_category") or "").strip()
+    } - {""}
+    party_field = "supplier" if source_doctype == "Purchase Invoice" else "customer"
+    party_doctype = "Supplier" if source_doctype == "Purchase Invoice" else "Customer"
+    party_name = _get(invoice, party_field)
+    if party_name:
+        party = frappe.get_cached_doc(party_doctype, party_name)
+        category_name = str(_get(party, "tax_withholding_category") or "").strip()
+        if category_name:
+            category_names.add(category_name)
+
+    for withholding_entry in _get(invoice, "tax_withholding_entries", []) or []:
+        category_name = str(
+            _get(withholding_entry, "tax_withholding_category") or ""
+        ).strip()
+        if category_name:
+            category_names.add(category_name)
+
+    for item_row in _get(invoice, "items", []) or []:
+        category_name = str(_get(item_row, "tax_withholding_category") or "").strip()
+        if not category_name:
+            item_code = _get(item_row, "item_code")
+            if item_code:
+                item = frappe.get_cached_doc("Item", item_code)
+                item_category_field = (
+                    "purchase_tax_withholding_category"
+                    if source_doctype == "Purchase Invoice"
+                    else "sales_tax_withholding_category"
+                )
+                category_name = str(_get(item, item_category_field) or "").strip()
+        if category_name:
+            category_names.add(category_name)
+
+    categories = [
+        frappe.get_cached_doc("Tax Withholding Category", category_name)
+        for category_name in sorted(category_names)
+    ]
+    return native_withholding_account_types_from_categories(categories)
+
+
+def annotate_native_withholding_types(tax_rows, account_types):
+    """Attach category-derived DGII types to native tax rows for downstream XML mapping."""
+    annotated = []
+    for tax in tax_rows or []:
+        as_dict = getattr(tax, "as_dict", None)
+        row = dict(tax) if isinstance(tax, dict) else as_dict() if callable(as_dict) else {}
+        account = str(_get(row, "account_head") or "").strip()
+        withholding_type = (account_types or {}).get(account)
+        if withholding_type:
+            row["dgii_withholding_type"] = withholding_type
+        annotated.append(row)
+    return annotated
 
 
 def reconcile_withholding_amount(manual_amount, native_amount, label):
@@ -463,7 +598,10 @@ def _item_group_tax_companies(item_group, company_by_template):
     return companies
 
 
-def _withholding_type(account, description, configured_accounts):
+def _withholding_type(account, description, configured_accounts, category_type=None):
+    normalized_category_type = _normalize_withholding_type(category_type)
+    if normalized_category_type:
+        return normalized_category_type
     if account and account in configured_accounts.values():
         if account == configured_accounts.get("itbis"):
             return "itbis"
@@ -524,6 +662,13 @@ def _normalize_indicator(value):
     if " - " in value:
         value = value.split(" - ", 1)[0].strip()
     return value if value in DGII_INDICATORS else None
+
+
+def _normalize_withholding_type(value):
+    value = str(value or "").strip().upper()
+    if value not in DGII_WITHHOLDING_TYPES:
+        return None
+    return value.lower()
 
 
 def _is_not_applicable_rate(value):

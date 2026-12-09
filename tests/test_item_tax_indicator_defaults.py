@@ -36,6 +36,19 @@ class ItemTaxIndicatorDefaultsTests(unittest.TestCase):
         self.assertEqual(field["fieldtype"], "Select")
         self.assertEqual(field["options"].splitlines()[1:], ["1", "2", "3", "4"])
 
+    def test_native_withholding_categories_have_a_dgii_classification(self):
+        custom_fields = json.loads(
+            (self.app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+        field = next(
+            item for item in custom_fields
+            if item["name"] == "Tax Withholding Category-dgii_withholding_type"
+        )
+
+        self.assertEqual(field["dt"], "Tax Withholding Category")
+        self.assertEqual(field["fieldtype"], "Select")
+        self.assertEqual(field["options"].splitlines()[1:], ["ITBIS", "ISR"])
+
     def test_installation_seeds_all_supported_indicator_templates(self):
         self.assertEqual(
             [(row["indicator"], row["rate"], row["not_applicable"]) for row in DEFAULT_ITEM_TAX_TEMPLATES],

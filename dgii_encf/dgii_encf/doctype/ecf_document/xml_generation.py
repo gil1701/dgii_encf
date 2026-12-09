@@ -14,6 +14,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import validate_
 
 
 ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
+WITHHOLDING_ECF_TYPES = frozenset({"31", "33", "34", "41", "47"})
 SOURCE_DOCTYPE_BY_ECF_TYPE = {
     "31": "Sales Invoice",
     "32": "Sales Invoice",
@@ -228,7 +229,7 @@ def build_ecf_xml(invoice, settings):
         _value(generation_invoice, "outstanding_amount", grand_total), "Balance pendiente"
     )
     native_withholding_total = Decimal("0.00")
-    if ecf_type in {"41", "47"}:
+    if ecf_type in WITHHOLDING_ECF_TYPES:
         from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
             native_withholding_deduction_totals,
         )
@@ -350,7 +351,7 @@ def build_ecf_xml(invoice, settings):
                 if additional_tax["other"]:
                     _append(tax_element, "OtrosImpuestosAdicionales", _format_money(additional_tax["other"]))
     _append(totals_element, "MontoTotal", _format_money(grand_total))
-    if ecf_type in {"41", "47"}:
+    if ecf_type in WITHHOLDING_ECF_TYPES:
         has_withholding = totals["itbis_withheld"] or totals["isr_withheld"]
         if ecf_type == "47" or has_withholding:
             _append(
@@ -358,7 +359,7 @@ def build_ecf_xml(invoice, settings):
                 "ValorPagar",
                 _format_money(grand_total - totals["itbis_withheld"] - totals["isr_withheld"]),
             )
-        if ecf_type == "41":
+        if ecf_type == "41" or (ecf_type in {"31", "33", "34"} and has_withholding):
             _append(totals_element, "TotalITBISRetenido", _format_money(totals["itbis_withheld"]))
         if ecf_type == "47" or totals["isr_withheld"]:
             _append(totals_element, "TotalISRRetencion", _format_money(totals["isr_withheld"]))
@@ -371,13 +372,15 @@ def build_ecf_xml(invoice, settings):
         item = etree.SubElement(details, "Item")
         _append(item, "NumeroLinea", index)
         _append(item, "IndicadorFacturacion", line["tax_indicator"])
-        if ecf_type in {"41", "47"}:
+        if ecf_type in {"41", "47"} or (
+            ecf_type in {"31", "33", "34"} and line["withholding_indicator"]
+        ):
             retention = etree.SubElement(item, "Retencion")
             _append(retention, "IndicadorAgenteRetencionoPercepcion", line["withholding_indicator"])
-            if ecf_type == "47" or line["isr_withheld"]:
-                _append(retention, "MontoISRRetenido", _format_money(line["isr_withheld"]))
-            if ecf_type == "41":
+            if ecf_type in {"31", "33", "34", "41"}:
                 _append(retention, "MontoITBISRetenido", _format_money(line["itbis_withheld"]))
+            if ecf_type == "47" or ecf_type in {"31", "33", "34"} or line["isr_withheld"]:
+                _append(retention, "MontoISRRetenido", _format_money(line["isr_withheld"]))
         _append(item, "NombreItem", line["name"][:80])
         _append(item, "IndicadorBienoServicio", "1" if line["is_stock_item"] else "2")
         description = line["description"]
@@ -914,8 +917,23 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
                 raise ValueError("Cada línea del e-CF 47 requiere el monto de ISR retenido, aunque sea 0.00.")
             line_itbis_withheld = _money(raw_itbis_withheld or 0, "ITBIS retenido")
             line_isr_withheld = _money(raw_isr_withheld or 0, "ISR retenido")
+        elif ecf_type in {"31", "33", "34"}:
+            line_itbis_withheld = _money(_value(line, "itbis_withheld") or 0, "ITBIS retenido")
+            line_isr_withheld = _money(_value(line, "isr_withheld") or 0, "ISR retenido")
+            if line_itbis_withheld or line_isr_withheld:
+                withholding_indicator = str(
+                    _value(line, "withholding_indicator", "") or "1"
+                ).strip()
+                if withholding_indicator != "1":
+                    raise ValueError(
+                        "Las categorías de Tax Withholding Category se serializan como retención DGII (indicador 1)."
+                    )
+
+        if ecf_type in WITHHOLDING_ECF_TYPES:
             if line_itbis_withheld < 0 or line_isr_withheld < 0:
                 raise ValueError("Los montos retenidos no pueden ser negativos.")
+            if ecf_type == "47" and line_itbis_withheld:
+                raise ValueError("El e-CF 47 solo admite retención de ISR, no de ITBIS.")
             line_itbis_amount = _money(
                 (amount + line_isc_amounts.get(line_index, Decimal("0.00")))
                 * TAX_RATES[tax_indicator]

@@ -10,6 +10,8 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     indicator_for_rate,
     map_native_withholding_allocations,
     native_withholding_deduction_totals,
+    native_withholding_account_types_from_categories,
+    native_withholding_account_types_for_invoice,
     purchase_ecf_gross_totals,
     reconcile_withholding_amount,
     resolve_dgii_tax_indicator,
@@ -310,6 +312,175 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
         )
 
         self.assertEqual(result["item-1"]["itbis_withheld"], Decimal("4.25"))
+
+    def test_erpnext_base_currency_itemwise_details_allocate_foreign_currency_withholding(self):
+        result = map_native_withholding_allocations(
+            self.items,
+            [
+                {
+                    "name": "tax-itbis",
+                    "account_head": "ITBIS retenido - Company",
+                    "tax_amount_after_discount_amount": "-10.00",
+                    "base_tax_amount_after_discount_amount": "-500.00",
+                    "is_tax_withholding_account": 1,
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                }
+            ],
+            [
+                {"item_row": "item-1", "tax_row": "tax-itbis", "amount": "-200.00"},
+                {"item_row": "item-2", "tax_row": "tax-itbis", "amount": "-300.00"},
+            ],
+            self.settings,
+            conversion_rate=50,
+        )
+
+        self.assertEqual(result["item-1"]["itbis_withheld"], Decimal("4.00"))
+        self.assertEqual(result["item-1"]["base_itbis_withheld"], Decimal("200.00"))
+        self.assertEqual(result["item-2"]["itbis_withheld"], Decimal("6.00"))
+        self.assertEqual(result["item-2"]["base_itbis_withheld"], Decimal("300.00"))
+
+    def test_native_category_mapping_classifies_withholding_without_ecf_settings_accounts(self):
+        result = map_native_withholding_allocations(
+            [{"name": "item-1"}],
+            [
+                {
+                    "name": "tax-isr",
+                    "account_head": "Cuenta de retenciones - Company",
+                    "tax_amount": "-4.25",
+                    "is_tax_withholding_account": 1,
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "dgii_withholding_type": "ISR",
+                }
+            ],
+            [],
+            {},
+        )
+
+        self.assertEqual(result["item-1"]["isr_withheld"], Decimal("4.25"))
+
+    def test_native_category_mapping_classifies_deductions_in_totals_without_ecf_settings(self):
+        totals = native_withholding_deduction_totals(
+            [
+                {
+                    "account_head": "Cuenta de ITBIS retenido - Company",
+                    "tax_amount_after_discount_amount": "-4.25",
+                    "is_tax_withholding_account": 1,
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "dgii_withholding_type": "ITBIS",
+                }
+            ],
+            {},
+        )
+
+        self.assertEqual(totals["amount"], Decimal("4.25"))
+
+    def test_native_withholding_category_maps_its_accounts_to_dgii_tax_type(self):
+        account_types = native_withholding_account_types_from_categories(
+            [
+                {
+                    "dgii_withholding_type": "ISR",
+                    "accounts": [
+                        {"account": "Retenciones ISR - Company"},
+                        {"account": "ISR por pagar - Company"},
+                    ],
+                },
+                {
+                    "dgii_withholding_type": "ITBIS",
+                    "accounts": [{"account": "ITBIS retenido - Company"}],
+                },
+            ]
+        )
+
+        self.assertEqual(
+            account_types,
+            {
+                "Retenciones ISR - Company": "isr",
+                "ISR por pagar - Company": "isr",
+                "ITBIS retenido - Company": "itbis",
+            },
+        )
+
+    def test_conflicting_dgii_types_for_same_native_account_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "categorías DGII de retención incompatibles"):
+            native_withholding_account_types_from_categories(
+                [
+                    {
+                        "dgii_withholding_type": "ITBIS",
+                        "accounts": [{"account": "Cuenta retenida - Company"}],
+                    },
+                    {
+                        "dgii_withholding_type": "ISR",
+                        "accounts": [{"account": "Cuenta retenida - Company"}],
+                    },
+                ]
+            )
+
+    def test_native_item_categories_are_resolved_for_sales_and_purchase_lines(self):
+        fake_frappe = ModuleType("frappe")
+
+        def get_cached_doc(doctype, name):
+            if doctype in {"Customer", "Supplier"}:
+                return {"tax_withholding_category": None}
+            if doctype == "Item":
+                return {
+                    "purchase_tax_withholding_category": "Purchase ISR",
+                    "sales_tax_withholding_category": "Sales ITBIS",
+                }
+            if name == "Purchase ISR":
+                return {
+                    "dgii_withholding_type": "ISR",
+                    "accounts": [{"account": "ISR retenido - Company"}],
+                }
+            return {
+                "dgii_withholding_type": "ITBIS",
+                "accounts": [{"account": "ITBIS retenido - Company"}],
+            }
+
+        fake_frappe.get_cached_doc = get_cached_doc
+        invoice_items = [{"item_code": "Item-1"}]
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe}):
+            sales_account_types = native_withholding_account_types_for_invoice(
+                {"customer": "Customer-1", "items": invoice_items}, "Sales Invoice"
+            )
+            purchase_account_types = native_withholding_account_types_for_invoice(
+                {"supplier": "Supplier-1", "items": invoice_items}, "Purchase Invoice"
+            )
+
+        self.assertEqual(sales_account_types, {"ITBIS retenido - Company": "itbis"})
+        self.assertEqual(purchase_account_types, {"ISR retenido - Company": "isr"})
+
+    def test_native_tax_withholding_entry_categories_are_resolved_for_invoice_overrides(self):
+        fake_frappe = ModuleType("frappe")
+
+        def get_cached_doc(doctype, name):
+            if doctype == "Customer":
+                return {"tax_withholding_category": None}
+            if doctype == "Tax Withholding Category":
+                return {
+                    "dgii_withholding_type": "ISR",
+                    "accounts": [{"account": "Retenciones ISR - Company"}],
+                }
+            raise AssertionError(f"Unexpected document lookup: {doctype} {name}")
+
+        fake_frappe.get_cached_doc = get_cached_doc
+        invoice = {
+            "customer": "Customer-1",
+            "tax_withholding_entries": [
+                {"tax_withholding_category": "Overridden ISR Category"}
+            ],
+            "items": [{"name": "item-1"}],
+        }
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe}):
+            account_types = native_withholding_account_types_for_invoice(
+                invoice, "Sales Invoice"
+            )
+
+        self.assertEqual(account_types, {"Retenciones ISR - Company": "isr"})
 
     def test_regular_itbis_tax_row_is_not_reported_as_withholding(self):
         result = map_native_withholding_allocations(

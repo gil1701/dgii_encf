@@ -693,23 +693,45 @@ def _source_buyer(source, source_doctype):
 
 def _source_total(source, source_doctype):
     total = source.get("grand_total") or 0
-    if source_doctype == "Purchase Invoice" and source.get("dgii_generate_ecf_type") in {"41", "47"}:
+    ecf_type = str(
+        source.get("dgii_generate_ecf_type")
+        if source_doctype == "Purchase Invoice"
+        else source.get("dgii_ecf_type") or ""
+    )
+    purchase_withholding = source_doctype == "Purchase Invoice" and ecf_type in {"41", "47"}
+    sales_invoice = source_doctype == "Sales Invoice"
+    if purchase_withholding or sales_invoice:
         from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
-            purchase_ecf_gross_totals,
+            annotate_native_withholding_types,
+            ecf_gross_totals,
+            map_native_withholding_allocations,
+            native_withholding_account_types_for_invoice,
         )
 
         settings = frappe.get_cached_doc("ECF Settings", source.company)
-        map_native_withholding_allocations(
+        account_types = native_withholding_account_types_for_invoice(source, source_doctype)
+        tax_rows = annotate_native_withholding_types(source.get("taxes") or [], account_types)
+        allocations = map_native_withholding_allocations(
             source.get("items") or [],
-            source.get("taxes") or [],
+            tax_rows,
             source.get("item_wise_tax_details") or [],
             settings,
             source.get("conversion_rate") or 1,
         )
-        totals = purchase_ecf_gross_totals(
-            total,
-            source.get("base_grand_total"),
-            source.get("taxes") or [],
+        if sales_invoice and ecf_type not in {"31", "33", "34"}:
+            if allocations:
+                raise ValueError(
+                    f"El e-CF {ecf_type} no admite las retenciones configuradas en la factura."
+                )
+            return total
+        grand_total = abs(total) if ecf_type == "34" else total
+        base_grand_total = source.get("base_grand_total")
+        if ecf_type == "34" and base_grand_total not in (None, ""):
+            base_grand_total = abs(base_grand_total)
+        totals = ecf_gross_totals(
+            grand_total,
+            base_grand_total,
+            tax_rows,
             settings,
             source.get("conversion_rate") or 1,
         )

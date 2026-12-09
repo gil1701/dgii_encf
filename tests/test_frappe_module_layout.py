@@ -473,6 +473,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "Purchase Invoice-dgii_606_amounts_auto",
             "Purchase Invoice-dgii_606_report_overrides",
             "Sales Invoice-dgii_607_report_overrides",
+            "Tax Withholding Category-dgii_withholding_type",
         ):
             self.assertIn(field, custom_field_names)
         self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
