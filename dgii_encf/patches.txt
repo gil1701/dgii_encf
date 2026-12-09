@@ -1,1 +1,1 @@
-dgii_encf.installation.remove_legacy_payment_entry_dgii_method_field
+dgii_encf.patches.remove_legacy_payment_entry_dgii_method_field

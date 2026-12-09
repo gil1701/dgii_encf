@@ -488,6 +488,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)
         patches = (app_package / "patches.txt").read_text(encoding="utf-8")
         self.assertIn("remove_legacy_payment_entry_dgii_method_field", patches)
+        patch_module = app_package / "patches/remove_legacy_payment_entry_dgii_method_field.py"
+        self.assertIn("def execute()", patch_module.read_text(encoding="utf-8"))
 
         report_logic = (module_path / "reporting.py").read_text(encoding="utf-8")
         report_controller = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(
