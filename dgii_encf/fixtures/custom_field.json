@@ -1050,6 +1050,32 @@
  },
  {
   "doctype": "Custom Field",
+  "dt": "Sales Taxes and Charges",
+  "fieldname": "dgii_withholding_type",
+  "fieldtype": "Select",
+  "insert_after": "dgii_additional_tax_code",
+  "label": "Clasificación de retención DGII",
+  "description": "Clasifica esta fila de deducción nativa ERPNext como ITBIS o ISR para el e-CF. ERPNext calcula y contabiliza el importe.",
+  "options": "\nITBIS\nISR",
+  "depends_on": "eval:doc.is_tax_withholding_account",
+  "module": "dgii_encf",
+  "name": "Sales Taxes and Charges-dgii_withholding_type"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Purchase Taxes and Charges",
+  "fieldname": "dgii_withholding_type",
+  "fieldtype": "Select",
+  "insert_after": "dgii_additional_tax_code",
+  "label": "Clasificación de retención DGII",
+  "description": "Clasifica esta fila de deducción nativa ERPNext como ITBIS o ISR para el e-CF. ERPNext calcula y contabiliza el importe.",
+  "options": "\nITBIS\nISR",
+  "depends_on": "eval:doc.is_tax_withholding_account",
+  "module": "dgii_encf",
+  "name": "Purchase Taxes and Charges-dgii_withholding_type"
+ },
+ {
+  "doctype": "Custom Field",
   "dt": "Sales Invoice Item",
   "fieldname": "dgii_reference_quantity",
   "fieldtype": "Float",

@@ -91,7 +91,7 @@ function add_ecf_transmission_actions(frm) {
 	if (frm.doc.dgii_status === "No enviado") {
 		frm.add_custom_button(__("Validar, firmar y enviar"), () => {
 			frappe.confirm(
-				__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al endpoint seleccionado en ECF Settings. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
+				__("Se generará y validará el XML, se firmará con el certificado configurado y se enviará al servicio seleccionado en Configuración e-CF. Verifica el ambiente DGII antes de continuar. Si el resultado queda incierto, no se reenviará automáticamente."),
 				() => run_action(frm, "validate_sign_and_send_ecf")
 			);
 		});

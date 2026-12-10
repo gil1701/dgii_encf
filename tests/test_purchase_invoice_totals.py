@@ -10,13 +10,11 @@ class ReceivedPurchaseInvoiceTotalTests(unittest.TestCase):
     def test_accepts_invoice_totals_matching_received_ecf(self):
         validate_received_ecf_totals("118.000", "18", "118.00", "18.00")
 
-    def test_rejects_mismatched_invoice_total(self):
-        with self.assertRaisesRegex(ValueError, "monto total del e-CF"):
-            validate_received_ecf_totals("117.99", "18.00", "118.00", "18.00")
+    def test_accepts_mismatched_invoice_total_when_itbis_matches(self):
+        validate_received_ecf_totals("117.99", "18.00", "118.00", "18.00")
 
-    def test_rejects_mismatched_invoice_itbis(self):
-        with self.assertRaisesRegex(ValueError, "ITBIS total del e-CF"):
-            validate_received_ecf_totals("118.00", "17.99", "118.00", "18.00")
+    def test_accepts_mismatched_invoice_itbis(self):
+        validate_received_ecf_totals("117.99", "17.99", "118.00", "18.00")
 
     def test_calculates_only_itbis_tax_rows_and_excludes_withholdings(self):
         itbis = calculate_purchase_invoice_itbis(

@@ -143,7 +143,7 @@ def validate_construction_payment_entry(doc, method=None):
         return
     if doc.get("payment_type") != "Pay" or doc.get("references"):
         frappe.throw(
-            _("El pago a maestro/ajustero sin NCF debe ser un Payment Entry tipo Pay sin facturas vinculadas."),
+            _("El pago a maestro/ajustero sin NCF debe ser un comprobante de pago tipo Pago y no tener facturas vinculadas."),
             frappe.ValidationError,
         )
     gross = _as_decimal(doc.get("dgii_construction_gross_amount"))
@@ -200,7 +200,7 @@ def _prepare_construction_payment(doc):
         )
     if abs(gross - _money(doc.get("paid_amount"))) > CENT:
         frappe.throw(
-            _("El monto bruto de construcción debe coincidir con el monto bruto del Payment Entry antes de descontar ISR."),
+            _("El monto bruto de construcción debe coincidir con el monto bruto del comprobante de pago antes de descontar ISR."),
             frappe.ValidationError,
         )
     payment_kind = doc.get("dgii_construction_payment_type")
@@ -210,18 +210,18 @@ def _prepare_construction_payment(doc):
     category_name = str(doc.get("tax_withholding_category") or (supplier or {}).get("tax_withholding_category") or "").strip()
     if not category_name:
         frappe.throw(
-            _("Selecciona una Tax Withholding Category de ISR en el Payment Entry o en el Supplier."),
+            _("Selecciona una categoría de retención de ISR en el comprobante de pago o en el proveedor."),
             frappe.ValidationError,
         )
     category = frappe.get_cached_doc("Tax Withholding Category", category_name)
     if str(category.get("dgii_withholding_type") or "").strip().upper() != "ISR":
         frappe.throw(
-            _("La Tax Withholding Category del pago de construcción debe estar clasificada como ISR para DGII."),
+            _("La categoría de retención del pago de construcción debe estar clasificada como ISR para la DGII."),
             frappe.ValidationError,
         )
     if normalize_retention_category(category.get("dgii_ir17_retention_category")) != "18":
         frappe.throw(
-            _("La Tax Withholding Category del pago de construcción debe mapearse a la casilla 18 del IR-6."),
+            _("La categoría de retención del pago de construcción debe corresponder a la casilla 18 del IR-6."),
             frappe.ValidationError,
         )
 
@@ -280,30 +280,11 @@ def _invoice_retention_configuration(invoice):
     conversion_rate = _as_decimal(invoice.get("conversion_rate") or 1)
     if conversion_rate <= 0:
         frappe.throw(
-            _("La tasa de conversión de la factura debe ser positiva para leer Tax Withholding Entry."),
+            _("La tasa de conversión de la factura debe ser positiva para consultar los registros de retención."),
             frappe.ValidationError,
         )
 
     native_isr = native["ISR"]
-    legacy_isr = _as_decimal(invoice.get("dgii_ir17_taxable_amount")) + sum(
-        (_as_decimal(item.get("dgii_isr_withheld")) for item in (invoice.get("items") or [])),
-        Decimal("0.00"),
-    )
-    legacy_itbis = sum(
-        (_as_decimal(item.get("dgii_itbis_withheld")) for item in (invoice.get("items") or [])),
-        Decimal("0.00"),
-    )
-    if (legacy_isr > 0 and native_isr["withheld"] <= 0) or (
-        legacy_itbis > 0 and native["ITBIS"]["withheld"] <= 0
-    ):
-        frappe.throw(
-            _(
-                "La factura tiene importes fiscales de retención, pero no tiene filas equivalentes en Tax Withholding Entry. "
-                "Configura la retención nativa de ERPNext antes de registrar el pago."
-            ),
-            frappe.ValidationError,
-        )
-
     return {
         "taxable": _money(native_isr["taxable"] / conversion_rate),
         "ISR": _money(native_isr["withheld"] / conversion_rate),
@@ -339,7 +320,7 @@ def native_withholding_totals(doc):
             rate /= 100
         if taxable <= 0 or rate <= 0:
             frappe.throw(
-                _("La fila de Tax Withholding Entry para {0} no tiene base y tasa válidas.").format(category_name),
+                _("El registro de retención de impuestos de {0} no tiene una base ni una tasa válidas.").format(category_name),
                 frappe.ValidationError,
             )
         totals[kind]["taxable"] += taxable
@@ -349,7 +330,7 @@ def native_withholding_totals(doc):
             ir6_category = str(category.get("dgii_ir17_retention_category") or "").strip()
             if not normalize_retention_category(ir6_category):
                 frappe.throw(
-                    _("Configura la casilla IR-6 en la Tax Withholding Category {0} antes de usar su retención.").format(
+                    _("Configura la casilla IR-6 en la categoría de retención {0} antes de usarla.").format(
                         category_name
                     ),
                     frappe.ValidationError,
@@ -362,12 +343,12 @@ def native_withholding_totals(doc):
         categories = values.pop("categories", set())
         if kind == "ISR" and len(rates) > 1:
             frappe.throw(
-                _("Tax Withholding Entry contiene tasas ISR distintas y no se puede clasificar como una sola operación IR-6."),
+                _("Los registros de retención contienen tasas ISR distintas y no pueden clasificarse como una sola operación IR-6."),
                 frappe.ValidationError,
             )
         if kind == "ISR" and len(categories) > 1:
             frappe.throw(
-                _("Tax Withholding Entry contiene varias casillas IR-6 ISR; usa una categoría por operación."),
+                _("Los registros de retención contienen varias casillas IR-6 para ISR; usa una categoría por operación."),
                 frappe.ValidationError,
             )
         result[kind] = {
@@ -376,6 +357,35 @@ def native_withholding_totals(doc):
             "rate": next(iter(rates)) if rates else Decimal("0.00"),
             "category": next(iter(categories)) if categories else "",
         }
+
+    # ERPNext's category engine calculates TDS on the item base. For a full
+    # ITBIS withholding, the native tax table can instead deduct the ITBIS tax
+    # row itself and tag it explicitly for DGII.
+    tax_rows = doc.get("taxes") or []
+    source_doctype = doc.get("doctype")
+    if tax_rows and source_doctype in {"Purchase Invoice", "Sales Invoice"}:
+        from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+            annotate_native_withholding_types,
+            native_withholding_account_types_for_invoice,
+        )
+
+        account_types = native_withholding_account_types_for_invoice(doc, source_doctype)
+        tax_rows = annotate_native_withholding_types(tax_rows, account_types)
+
+    if tax_rows and result["ITBIS"]["withheld"] <= 0:
+        from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+            native_withholding_deduction_totals_by_type,
+        )
+
+        itbis_rows = [
+            tax
+            for tax in tax_rows
+            if str(tax.get("dgii_withholding_type") or "").strip().upper() == "ITBIS"
+        ]
+        if itbis_rows:
+            itbis_totals = native_withholding_deduction_totals_by_type(itbis_rows)["itbis"]
+            result["ITBIS"]["taxable"] = _money(itbis_totals["base_amount"])
+            result["ITBIS"]["withheld"] = _money(itbis_totals["base_amount"])
     return result
 
 

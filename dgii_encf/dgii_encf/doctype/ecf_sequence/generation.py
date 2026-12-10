@@ -666,7 +666,7 @@ def _generate_xml_if_configured(ecf_document, ecf_type, company):
     if ecf_type in {"31", "32", "33", "34", "44", "45", "46"}:
         if not frappe.db.exists("ECF Settings", company):
             frappe.throw(
-                _("Configura ECF Settings para la empresa antes de emitir un e-CF de venta."),
+                _("Configura la ficha Configuración e-CF de la empresa antes de emitir un e-CF de venta."),
                 frappe.ValidationError,
             )
 

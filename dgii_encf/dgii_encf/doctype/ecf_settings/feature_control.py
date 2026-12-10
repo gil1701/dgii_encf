@@ -64,6 +64,6 @@ def ensure_electronic_invoicing_enabled(company=None):
 
     if not is_electronic_invoicing_enabled(company):
         frappe.throw(
-            _("La facturación electrónica está pausada para esta empresa. Actívala en ECF Settings para continuar."),
+            _("La facturación electrónica está pausada para esta empresa. Actívala en Configuración e-CF para continuar."),
             frappe.ValidationError,
         )

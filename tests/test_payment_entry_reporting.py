@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import dgii_encf.dgii_fiscal_reports.payment_entries as pe_module
+import dgii_encf.dgii_fiscal_reports.payment_withholding as withholding_module
 from dgii_encf.dgii_fiscal_reports.reporting import summarize_payment_entries
 
 
@@ -353,6 +354,48 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "exceeds invoice balance"):
                 pe_module.validate_payment_entry_ir17_references(doc)
+
+    def test_ir17_validation_uses_native_withholding_category_not_legacy_invoice_snapshot(self):
+        reference = AttrDict(
+            reference_doctype="Purchase Invoice",
+            reference_name="PI-001",
+            allocated_amount="1000.00",
+            dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            dgii_ir17_taxable_amount="1000.00",
+            dgii_ir17_withheld_amount="150.00",
+            dgii_ir17_rate="15.00",
+        )
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Cash",
+            references=[reference],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="")),
+            get_doc=Mock(return_value=AttrDict(dgii_ir17_retention_category="")),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "lock_purchase_invoice_state", return_value={"outstanding_amount": "1000.00"}),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
+            patch.object(
+                withholding_module,
+                "native_withholding_totals",
+                return_value={
+                    "ISR": {
+                        "category": "2 - Honorarios por servicios independientes",
+                    }
+                },
+            ),
+        ):
+            pe_module.validate_payment_entry_ir17_references(doc)
+
+        frappe_stub.throw.assert_not_called()
 
     def test_construction_payment_without_purchase_reference_is_not_a_606_invoice_payment(self):
         payment = AttrDict(name="PE-CONSTRUCTION", posting_date="2026-07-14", dgii_construction_withholding=1)

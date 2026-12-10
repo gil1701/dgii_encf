@@ -331,12 +331,12 @@ def validate_payment_entry_dgii_method(doc, method=None):
     payment_method = get_dgii_payment_method_for_mode(mode_of_payment, frappe)
     if not payment_method:
         frappe.throw(
-            _("Configura el DGII Payment Method en el Mode of Payment usado para los e-CF o B02 asociados."),
+            _("Configura la clasificación DGII de la forma de pago utilizada para los e-CF o B02 asociados."),
             frappe.ValidationError,
         )
 
     if payment_method not in VALID_PAYMENT_METHODS:
-        frappe.throw(_("Selecciona una forma de pago DGII válida en Payment Entry."), frappe.ValidationError)
+        frappe.throw(_("Selecciona una forma de pago DGII válida en el comprobante de pago."), frappe.ValidationError)
 
     if not mode_of_payment:
         return
@@ -351,7 +351,7 @@ def validate_payment_entry_dgii_method(doc, method=None):
     payment_account = doc.get("paid_to") if doc.payment_type == "Receive" else doc.get("paid_from")
     if mapped_account != payment_account:
         frappe.throw(
-            _("La cuenta del Payment Entry no coincide con la cuenta predeterminada de Mode of Payment {0}.").format(
+            _("La cuenta del comprobante de pago no coincide con la cuenta predeterminada de la forma de pago {0}.").format(
                 mode_of_payment
             ),
             frappe.ValidationError,
@@ -398,12 +398,13 @@ def validate_payment_entry_ir17_references(doc, method=None):
                 frappe.ValidationError,
             )
 
-        invoice_category = frappe.db.get_value(
-            "Purchase Invoice", reference.reference_name, "dgii_ir17_retention_category"
-        )
+        from dgii_encf.dgii_fiscal_reports.payment_withholding import native_withholding_totals
+
+        invoice = frappe.get_doc("Purchase Invoice", reference.reference_name)
+        invoice_category = native_withholding_totals(invoice)["ISR"]["category"]
         if normalize_retention_category(invoice_category) != category:
             frappe.throw(
-                _("El concepto IR-17 del pago debe coincidir con la clasificación registrada en la factura."),
+                _("El concepto IR-17 del pago debe coincidir con la categoría nativa de retención de ERPNext."),
                 frappe.ValidationError,
             )
 

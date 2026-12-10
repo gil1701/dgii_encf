@@ -180,9 +180,9 @@ function open_test_ecf31_dialog(frm) {
 				const details = [
 					result.encf ? `${__("e-NCF")}: ${frappe.utils.escape_html(result.encf)}` : "",
 					result.status ? `${__("Estado DGII")}: ${frappe.utils.escape_html(result.status)}` : "",
-					result.track_id ? `${__("TrackId")}: ${frappe.utils.escape_html(result.track_id)}` : "",
+					result.track_id ? `${__("Identificador de seguimiento (TrackId)")}: ${frappe.utils.escape_html(result.track_id)}` : "",
 					result.received_document
-						? `${__("ECF Received Document")}: ${frappe.utils.escape_html(result.received_document)}`
+						? `${__("Registro del e-CF recibido")}: ${frappe.utils.escape_html(result.received_document)}`
 						: "",
 					result.total ? `${__("Total")}: ${frappe.utils.escape_html(String(result.total))} DOP` : "",
 				].filter(Boolean).join("<br>");

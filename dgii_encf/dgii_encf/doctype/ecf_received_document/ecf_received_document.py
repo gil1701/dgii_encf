@@ -62,7 +62,7 @@ def query_received_ecf_status(name):
 
     settings = _get_company_settings(document.company)
     if not settings.ecf_status_url:
-        frappe.throw(_("Configura el endpoint ConsultaEstado para este ambiente en ECF Settings."))
+        frappe.throw(_("Configura la URL del servicio de consulta de estado (ConsultaEstado) para este ambiente en Configuración e-CF."))
 
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
         _certificate_material,
@@ -208,7 +208,7 @@ def send_commercial_approval_to_dgii(name, confirm_uncertain=False):
     _validate_ready_for_transmission(document)
     settings = _get_company_settings(document.company)
     if not settings.commercial_approval_url:
-        frappe.throw(_("Configura en ECF Settings la URL oficial de aprobación comercial DGII."))
+        frappe.throw(_("Configura en Configuración e-CF la URL oficial DGII para aprobación comercial."))
 
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
         _certificate_material,
@@ -310,14 +310,14 @@ def send_commercial_approval_to_supplier(name, confirm_uncertain=False):
     document = _get_writable_received_document(name)
     _validate_ready_for_transmission(document)
     if not document.supplier:
-        frappe.throw(_("Asocia primero un Supplier al e-CF para entregar el ACECF."))
+        frappe.throw(_("Asocia primero un proveedor al e-CF para entregar el ACECF."))
     supplier = frappe.get_doc("Supplier", document.supplier)
     endpoint = _supplier_approval_endpoint(
         supplier.get("dgii_commercial_approval_url"),
         _get_company_settings(document.company).environment,
     )
     if not endpoint:
-        frappe.throw(_("Configura en Supplier la URL de aprobación comercial publicada para este proveedor."))
+        frappe.throw(_("Configura en el proveedor la URL de aprobación comercial publicada para este proveedor."))
 
     settings = _get_company_settings(document.company)
     from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import _private_file_content
@@ -509,7 +509,7 @@ def _save_received_ecf_status(name, status, response, environment):
 
 def _get_company_settings(company):
     if not frappe.db.exists("ECF Settings", company):
-        frappe.throw(_("Crea ECF Settings para la empresa antes de aprobar el documento."))
+        frappe.throw(_("Crea la ficha Configuración e-CF de la empresa antes de aprobar el documento."))
     return frappe.get_doc("ECF Settings", company)
 
 

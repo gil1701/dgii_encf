@@ -24,7 +24,7 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
     report.check_permission("write")
     if not REPAIR_ROLES.intersection(frappe.get_roles()):
         frappe.throw(
-            _("Solo Accounts Manager o System Manager puede reparar clasificaciones de pagos POS."),
+            _("Solo el Gerente de cuentas o el Administrador del sistema puede corregir clasificaciones de pagos POS."),
             frappe.PermissionError,
         )
     start_date, end_date = _period_dates(report.fiscal_period)
@@ -33,16 +33,16 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
     sales_invoice_meta = frappe.get_meta("Sales Invoice")
     if not _invoice_payment_meta.has_field(INVOICE_PAYMENT_FIELD):
         frappe.throw(
-            _("Falta el campo de clasificación en Sales Invoice Payment; instala/migra POSNext y dgii_encf."),
+            _("Falta el campo de clasificación en los pagos de facturas de venta; instala o migra POSNext y dgii_encf."),
             frappe.ValidationError,
         )
     if not mode_of_payment_meta.has_field(MODE_OF_PAYMENT_FIELD):
         frappe.throw(
-            _("Falta el mapeo DGII en Mode of Payment; instala/migra POSNext antes de reparar."),
+            _("Falta la clasificación DGII en la forma de pago; instala o migra POSNext antes de corregir los datos."),
             frappe.ValidationError,
         )
     if not sales_invoice_meta.has_field("dgii_ecf_type") or not sales_invoice_meta.has_field("dgii_607_ncf"):
-        frappe.throw(_("Faltan los campos fiscales de Sales Invoice; ejecuta la migración de dgii_encf."), frappe.ValidationError)
+        frappe.throw(_("Faltan los campos fiscales de la factura de venta; ejecuta la migración de dgii_encf."), frappe.ValidationError)
 
     invoices = frappe.get_all(
         "Sales Invoice",

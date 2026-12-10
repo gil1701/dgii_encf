@@ -126,7 +126,7 @@ def build_ecf_xml(invoice, settings):
     income_type = str(_value(settings, "income_type", "") or "").strip()
     income_required = ecf_type in {"31", "32", "33", "44", "45", "46"}
     if income_required and income_type not in {"01", "02", "03", "04", "05", "06"}:
-        raise ValueError("Configura un Tipo de Ingresos DGII válido en ECF Settings.")
+        raise ValueError("Configura un tipo de ingresos DGII válido en Configuración e-CF.")
 
     sequence_expiry = _value(invoice, "sequence_expiry_date")
     expiry_required = ecf_type in {"31", "33", "41", "43", "44", "45", "46", "47"}
@@ -1007,7 +1007,7 @@ def _build_lines_and_totals(lines, invoice, ecf_type):
 def _payment_forms(invoice, settings, grand_total, payment_type, withholding_total=Decimal("0.00")):
     configured_form = str(_value(settings, "default_payment_form", "") or "").strip()
     if configured_form not in {str(value) for value in range(1, 9)}:
-        raise ValueError("Configura la forma de pago DGII por defecto en ECF Settings.")
+        raise ValueError("Configura la forma de pago DGII predeterminada en Configuración e-CF.")
     payments = _value(invoice, "payments", []) or []
     result = []
     for payment in payments:

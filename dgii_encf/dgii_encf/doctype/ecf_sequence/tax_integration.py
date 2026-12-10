@@ -235,25 +235,34 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversi
 
 def native_withholding_deduction_totals(tax_rows, conversion_rate=1):
     """Return ERPNext withholding deductions already subtracted from invoice totals."""
-    amount = Decimal("0.00")
-    base_amount = Decimal("0.00")
+    by_type = native_withholding_deduction_totals_by_type(tax_rows, conversion_rate)
+    return {
+        "amount": sum((totals["amount"] for totals in by_type.values()), Decimal("0.00")),
+        "base_amount": sum((totals["base_amount"] for totals in by_type.values()), Decimal("0.00")),
+    }
+
+
+def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1):
+    """Return ERPNext tax-row withholding deductions separated by DGII tax type."""
+    totals = {
+        withholding_type: {"amount": Decimal("0.00"), "base_amount": Decimal("0.00")}
+        for withholding_type in ("itbis", "isr")
+    }
     for tax in tax_rows or []:
+        if not _is_native_withholding_row(tax):
+            continue
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
-        category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-        if not (
-            _truthy(_get(tax, "is_tax_withholding_account"))
-            or bool(category_type)
-            or _is_withholding_tax(tax)
-        ):
-            continue
-        withholding_type = _withholding_type(category_type)
+        withholding_type = _withholding_type(
+            _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
+        )
         raw_amount = _get(tax, "tax_amount_after_discount_amount")
         if raw_amount in (None, ""):
             raw_amount = _get(tax, "tax_amount", 0)
-        if not _absolute_money(raw_amount):
+        amount = _absolute_money(raw_amount)
+        if not amount:
             continue
-        if withholding_type not in {"itbis", "isr"}:
+        if withholding_type not in totals:
             raise ValueError(
                 f"La retención de la cuenta {account or description or '(sin cuenta)'} "
                 "no se puede mapear a ITBIS o ISR para el e-CF."
@@ -264,16 +273,26 @@ def native_withholding_deduction_totals(tax_rows, conversion_rate=1):
                 "Total configurada como Deduct."
             )
 
-        amount += _absolute_money(raw_amount)
         raw_base_amount = _get(tax, "base_tax_amount_after_discount_amount")
         if raw_base_amount in (None, ""):
             raw_base_amount = _get(tax, "base_tax_amount")
-        base_amount += (
+        base_amount = (
             _absolute_money(raw_base_amount)
             if raw_base_amount not in (None, "")
-            else _amount_in_base_currency(_absolute_money(raw_amount), conversion_rate)
+            else _amount_in_base_currency(amount, conversion_rate)
         )
-    return {"amount": amount, "base_amount": base_amount}
+        totals[withholding_type]["amount"] += amount
+        totals[withholding_type]["base_amount"] += base_amount
+    return totals
+
+
+def _is_native_withholding_row(tax):
+    category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
+    return (
+        _truthy(_get(tax, "is_tax_withholding_account"))
+        or bool(category_type)
+        or _is_withholding_tax(tax)
+    )
 
 
 def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
@@ -382,30 +401,21 @@ def native_withholding_account_types_for_invoice(invoice, source_doctype):
 
 
 def annotate_native_withholding_types(tax_rows, account_types):
-    """Attach category-derived DGII types to native tax rows for downstream XML mapping."""
+    """Use the category mapping as the source of truth, falling back to row metadata."""
     annotated = []
     for tax in tax_rows or []:
         as_dict = getattr(tax, "as_dict", None)
         row = dict(tax) if isinstance(tax, dict) else as_dict() if callable(as_dict) else {}
-        account = str(_get(row, "account_head") or "").strip()
-        withholding_type = (account_types or {}).get(account)
-        if withholding_type:
-            row["dgii_withholding_type"] = withholding_type
+        row["dgii_withholding_type"] = native_withholding_type_for_tax_row(row, account_types)
         annotated.append(row)
     return annotated
 
 
-def reconcile_withholding_amount(manual_amount, native_amount, label):
-    """Prefer ERPNext's line allocation and reject conflicting manual snapshots."""
-    if native_amount is None:
-        return manual_amount
-    manual = _absolute_money(manual_amount)
-    native = _absolute_money(native_amount)
-    if manual and abs(manual - native) > MONETARY_TOLERANCE:
-        raise ValueError(
-            f"El {label} capturado en la línea no coincide con la retención distribuida por ERPNext."
-        )
-    return native
+def native_withholding_type_for_tax_row(tax, account_types):
+    account = str(_get(tax, "account_head") or "").strip()
+    mapped_type = _normalize_withholding_type((account_types or {}).get(account))
+    explicit_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
+    return (mapped_type or explicit_type or "").upper()
 
 
 def ensure_default_item_tax_templates_for_item(item, method=None):

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import dgii_encf.dgii_fiscal_reports.payment_withholding as withholding
+from dgii_encf.dgii_encf.doctype.ecf_sequence import tax_integration
 
 
 class Row(dict):
@@ -72,6 +73,39 @@ class PaymentWithholdingTests(unittest.TestCase):
             "category": "2 - Honorarios por servicios independientes",
         })
         self.assertEqual(result["ITBIS"]["withheld"], withholding.Decimal("60.00"))
+
+    def test_native_tax_category_maps_itbis_deduction_without_a_duplicate_row_selector(self):
+        invoice = Row(
+            doctype="Purchase Invoice",
+            supplier="Supplier-1",
+            tax_withholding_entries=[],
+            items=[],
+            taxes=[
+                Row(
+                    account_head="ITBIS retenido - Company",
+                    tax_amount_after_discount_amount="-18.00",
+                    base_tax_amount_after_discount_amount="-18.00",
+                    is_tax_withholding_account=1,
+                    category="Total",
+                    add_deduct_tax="Deduct",
+                    dgii_withholding_type="ISR",
+                )
+            ],
+        )
+        frappe_stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=ValueError))
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(
+                tax_integration,
+                "native_withholding_account_types_for_invoice",
+                return_value={"ITBIS retenido - Company": "ITBIS"},
+            ),
+        ):
+            result = withholding.native_withholding_totals(invoice)
+
+        self.assertEqual(result["ITBIS"]["taxable"], withholding.Decimal("18.00"))
+        self.assertEqual(result["ITBIS"]["withheld"], withholding.Decimal("18.00"))
 
     def test_construction_payment_enables_native_tax_withholding_category(self):
         doc = Row(
@@ -245,6 +279,57 @@ class PaymentWithholdingTests(unittest.TestCase):
         self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("30.00"))
         self.assertEqual(doc.taxes, [])
 
+    def test_payment_combines_native_isr_entry_and_full_itbis_tax_row(self):
+        reference = Row(
+            reference_doctype="Purchase Invoice",
+            reference_name="PI-001",
+            allocated_amount="590.00",
+            dgii_withholding_manual=0,
+        )
+        doc = self._payment(reference)
+        invoice = self._invoice()
+        invoice["tax_withholding_entries"] = [invoice["tax_withholding_entries"][0]]
+        invoice["items"][0].dgii_itbis_withheld = "180.00"
+        invoice["taxes"] = [
+            Row(
+                account_head="ITBIS retenido - TEST-COMPANY",
+                description="Retención ITBIS 100%",
+                rate="100.00",
+                tax_amount_after_discount_amount="-180.00",
+                base_tax_amount_after_discount_amount="-180.00",
+                category="Total",
+                add_deduct_tax="Deduct",
+                is_tax_withholding_account=1,
+                dgii_withholding_type="ITBIS",
+            )
+        ]
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            get_cached_doc=Mock(
+                return_value=Row(
+                    dgii_withholding_type="ISR",
+                    dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                )
+            ),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+            patch.object(withholding, "_validate_purchase_invoice_allocations"),
+            patch.object(
+                withholding,
+                "_posted_invoice_withholdings",
+                return_value={"taxable": withholding.Decimal("0"), "ISR": withholding.Decimal("0"), "ITBIS": withholding.Decimal("0")},
+            ),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("75.00"))
+        self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("90.00"))
+        self.assertEqual(doc.taxes, [])
+
     def test_legacy_manual_reference_values_are_replaced_by_native_erpnext_amounts(self):
         reference = Row(
             reference_doctype="Purchase Invoice",
@@ -288,6 +373,42 @@ class PaymentWithholdingTests(unittest.TestCase):
         self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("500.00"))
         self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("75.00"))
         self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("30.00"))
+
+    def test_legacy_invoice_retention_snapshots_do_not_block_native_payment_flow(self):
+        reference = Row(
+            reference_doctype="Purchase Invoice",
+            reference_name="PI-LEGACY",
+            allocated_amount="590.00",
+            dgii_withholding_manual=0,
+        )
+        invoice = self._invoice()
+        invoice["dgii_ir17_retention_category"] = ""
+        invoice["dgii_ir17_taxable_amount"] = "1000.00"
+        invoice["items"] = [Row(dgii_isr_withheld="150.00", dgii_itbis_withheld="60.00")]
+        invoice["tax_withholding_entries"] = []
+        invoice["taxes"] = []
+        doc = self._payment(reference)
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            throw=Mock(side_effect=ValueError("legacy snapshots must not block payment")),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+            patch.object(withholding, "_validate_purchase_invoice_allocations"),
+            patch.object(
+                withholding,
+                "_posted_invoice_withholdings",
+                return_value={"taxable": withholding.Decimal("0"), "ISR": withholding.Decimal("0"), "ITBIS": withholding.Decimal("0")},
+            ),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("0.00"))
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("0.00"))
+        self.assertEqual(reference.dgii_itbis_withheld_amount, withholding.Decimal("0.00"))
 
     def test_itbis_only_payment_does_not_create_incomplete_isr_ir6_data(self):
         reference = Row(

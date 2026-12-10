@@ -359,7 +359,7 @@ def _settings_for_recipient(buyer_rnc):
     if len(candidates) == 1:
         company = candidates[0].company
         return _get_settings(company), _company_rnc(company)
-    raise InboundHTTPError(404, "No se encontró ECF Settings para el RNC comprador de la factura.")
+    raise InboundHTTPError(404, "No se encontró la configuración e-CF para el RNC comprador de la factura.")
 
 
 def _company_for_rnc(rnc):
@@ -378,7 +378,7 @@ def _company_rnc(company):
 def _get_settings(company):
     settings = frappe.get_doc("ECF Settings", company)
     if not settings.certificate_file:
-        raise InboundHTTPError(503, "ECF Settings debe tener un certificado PKCS#12 para firmar los acuses ARECF.")
+        raise InboundHTTPError(503, "La configuración e-CF debe incluir un certificado PKCS#12 para firmar los acuses ARECF.")
     return settings
 
 
@@ -411,7 +411,7 @@ def _authorized_sender_rnc(settings, fingerprint, token_info):
     try:
         trusted = parse_trusted_sender_certificates(settings.trusted_sender_certificates)
     except ValueError as error:
-        raise InboundHTTPError(503, "La lista de certificados autorizados de ECF Settings no es válida.") from error
+        raise InboundHTTPError(503, "La lista de certificados autorizados en Configuración e-CF no es válida.") from error
     sender_rnc = trusted.get(fingerprint)
     if not sender_rnc:
         raise InboundHTTPError(403, "El certificado remitente no está en la lista autorizada de esta empresa.")
@@ -431,7 +431,7 @@ def _trusted_sender_rnc(fingerprint):
         try:
             rnc = parse_trusted_sender_certificates(row.trusted_sender_certificates).get(fingerprint)
         except ValueError as error:
-            raise InboundHTTPError(503, "La lista de certificados autorizados de ECF Settings no es válida.") from error
+            raise InboundHTTPError(503, "La lista de certificados autorizados en Configuración e-CF no es válida.") from error
         if rnc:
             matches.add(rnc)
     if len(matches) > 1:

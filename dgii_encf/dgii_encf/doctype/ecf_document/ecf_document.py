@@ -304,10 +304,10 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
         frappe.throw(_(str(error)), frappe.ValidationError)
     is_rfce = _is_rfce(document)
     if is_rfce and not settings.receive_rfce_url:
-        frappe.throw(_("Configura en ECF Settings la URL oficial del servicio de recepción RFCE para este ambiente."))
+        frappe.throw(_("Configura en Configuración e-CF la URL oficial del servicio de recepción RFCE para este ambiente."))
     submission_url = settings.receive_rfce_url if is_rfce else settings.receive_ecf_url
     if not submission_url:
-        frappe.throw(_("Configura la URL de recepción DGII correspondiente en ECF Settings."))
+        frappe.throw(_("Configura la URL de recepción DGII correspondiente en Configuración e-CF."))
 
     filename = f"{_issuer_rnc(document.company)}{document.encf}.xml"
     if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", filename, re.IGNORECASE):
@@ -423,21 +423,21 @@ def _send_ecf_to_dgii(name, recovery_retry=False):
             from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import enqueue_accepted_ecf_delivery
 
             enqueue_accepted_ecf_delivery(document.name)
-        return {"status": status, "message": "DGII procesó sincrónicamente el RFCE; no se genera TrackId."}
+        return {"status": status, "message": "DGII procesó sincrónicamente el RFCE; no se genera un identificador de seguimiento."}
 
     if not track_id:
         document.db_set("dgii_status", "Envío incierto", update_modified=False)
         _save_dgii_response(document, result)
         return {
             "status": "Envío incierto",
-            "message": "DGII no devolvió un TrackId. No reenvíes; consulta primero el estado del comprobante.",
+            "message": "DGII no devolvió un identificador de seguimiento. No reenvíes; consulta primero el estado del comprobante.",
         }
 
     document.db_set("track_id", track_id, update_modified=False)
     document.db_set("dgii_status", "Enviado", update_modified=False)
     frappe.db.set_value("ECF Document", document.name, "next_submission_retry_at", None, update_modified=False)
     _save_dgii_response(document, result)
-    return {"status": "Enviado", "track_id": track_id, "message": "DGII recibió el archivo; consulta el TrackId para conocer su estado final."}
+    return {"status": "Enviado", "track_id": track_id, "message": "DGII recibió el archivo; consulta el identificador de seguimiento para conocer su estado final."}
 
 
 @frappe.whitelist()
@@ -1185,7 +1185,7 @@ def query_dgii_status(name):
                 security_code,
             )
         else:
-            frappe.throw(_("El documento no tiene TrackId ni XML firmado para consultar por e-NCF."))
+            frappe.throw(_("El documento no tiene identificador de seguimiento ni XML firmado para consultar por e-NCF."))
     except DGIIAPIError as error:
         _save_dgii_response(document, error.response_data or {"error": str(error)})
         return {"status": document.dgii_status, "message": str(error)}
@@ -1234,7 +1234,7 @@ def _get_document(name):
 
 def _get_settings(company):
     if not frappe.db.exists("ECF Settings", company):
-        frappe.throw(_("Configura ECF Settings para la empresa antes de generar o firmar el e-CF."))
+        frappe.throw(_("Configura la ficha Configuración e-CF de la empresa antes de generar o firmar el e-CF."))
     return frappe.get_doc("ECF Settings", company)
 
 
@@ -1421,6 +1421,14 @@ def _issuer_mapping(company_name, settings):
     return company, issuer_address
 
 
+def _tax_row_withholding_type(row, withholding_account_types):
+    from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+        native_withholding_type_for_tax_row,
+    )
+
+    return native_withholding_type_for_tax_row(row, withholding_account_types)
+
+
 def _tax_rows_mapping(invoice, withholding_account_types=None):
     return [
         {
@@ -1437,9 +1445,7 @@ def _tax_rows_mapping(invoice, withholding_account_types=None):
             "add_deduct_tax": row.get("add_deduct_tax"),
             "included_in_print_rate": row.get("included_in_print_rate"),
             "is_tax_withholding_account": row.get("is_tax_withholding_account"),
-            "dgii_withholding_type": (withholding_account_types or {}).get(
-                str(row.get("account_head") or "").strip()
-            ),
+            "dgii_withholding_type": _tax_row_withholding_type(row, withholding_account_types),
         }
         for row in (invoice.get("taxes") or [])
     ]
@@ -1464,9 +1470,9 @@ def _sales_invoice_mapping(invoice, document, settings):
     )
 
     if document.ecf_type == "33" and not invoice.get("is_debit_note"):
-        frappe.throw(_("Para generar un e-CF 33, la Sales Invoice debe estar marcada como nota de débito."))
+        frappe.throw(_("Para generar un e-CF 33, la factura de venta debe estar marcada como nota de débito."))
     if document.ecf_type == "34" and not invoice.get("is_return"):
-        frappe.throw(_("Para generar un e-CF 34, la Sales Invoice debe ser una nota de crédito/devolución."))
+        frappe.throw(_("Para generar un e-CF 34, la factura de venta debe ser una nota de crédito o devolución."))
     company, issuer_address = _issuer_mapping(invoice.company, settings)
     customer = frappe.get_cached_doc("Customer", invoice.customer)
     address_name = invoice.customer_address or customer.customer_primary_address
@@ -1706,7 +1712,6 @@ def _purchase_invoice_mapping(invoice, document, settings):
     from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
         map_native_withholding_allocations,
         purchase_ecf_gross_totals,
-        reconcile_withholding_amount,
         resolve_dgii_tax_indicator,
     )
 
@@ -1732,6 +1737,9 @@ def _purchase_invoice_mapping(invoice, document, settings):
             else None
         )
         native_withholding = withholding_allocations.get(row.name, {})
+        has_native_withholding = bool(
+            native_withholding.get("itbis_withheld") or native_withholding.get("isr_withheld")
+        )
         items.append(
             {
                 "item_code": row.item_code,
@@ -1762,21 +1770,11 @@ def _purchase_invoice_mapping(invoice, document, settings):
                     legacy_indicator=item.get("dgii_tax_indicator"),
                 ),
                 "is_stock_item": item.is_stock_item,
-                "withholding_indicator": row.get("dgii_withholding_indicator") or (
-                    "1" if str(document.ecf_type) == "47" else None
-                ),
-                "itbis_withheld": reconcile_withholding_amount(
-                    row.get("dgii_itbis_withheld"),
-                    native_withholding.get("itbis_withheld"),
-                    "ITBIS retenido",
-                ),
+                "withholding_indicator": "1" if has_native_withholding or str(document.ecf_type) == "47" else None,
+                "itbis_withheld": native_withholding.get("itbis_withheld"),
                 "base_itbis_withheld": native_withholding.get("base_itbis_withheld"),
                 "isr_withheld": (
-                    reconcile_withholding_amount(
-                        row.get("dgii_isr_withheld"),
-                        native_withholding.get("isr_withheld"),
-                        "ISR retenido",
-                    )
+                    native_withholding.get("isr_withheld")
                     or (Decimal("0.00") if str(document.ecf_type) == "47" else None)
                 ),
                 "base_isr_withheld": native_withholding.get("base_isr_withheld"),
@@ -1911,10 +1909,10 @@ def _private_file_content(file_url):
 
 def _certificate_material(settings):
     if not settings.certificate_file:
-        frappe.throw(_("Adjunta el certificado PKCS#12 en ECF Settings."))
+        frappe.throw(_("Adjunta el certificado PKCS#12 en Configuración e-CF."))
     password = settings.get_password("certificate_password")
     if password is None:
-        frappe.throw(_("Configura la contraseña del certificado en ECF Settings."))
+        frappe.throw(_("Configura la contraseña del certificado en Configuración e-CF."))
     p12_content = _private_file_content(settings.certificate_file)
     return p12_content, password
 
@@ -1924,7 +1922,7 @@ def _assert_production_certificate_authorization(settings):
         return
     if not settings.dgii_certificate_authorization_confirmed or not settings.dgii_certificate_authorization_fingerprint:
         frappe.throw(
-            _("Confirma en ECF Settings la verificación en DGII del certificado y del representante antes de firmar o transmitir."),
+            _("Confirma en Configuración e-CF la verificación en DGII del certificado y del representante antes de firmar o transmitir."),
             frappe.ValidationError,
         )
     from dgii_encf.dgii_encf.doctype.ecf_settings.certificate_authorization import (
@@ -1991,12 +1989,12 @@ def _assert_ecf_not_anecf_blocked(document):
 def _configured_certificate(company, required=False):
     if not frappe.db.exists("ECF Settings", company):
         if required:
-            frappe.throw(_("Configura el certificado de la empresa en ECF Settings."))
+            frappe.throw(_("Configura el certificado de la empresa en Configuración e-CF."))
         return None
     settings = frappe.get_doc("ECF Settings", company)
     if not settings.certificate_file:
         if required:
-            frappe.throw(_("Adjunta el certificado PKCS#12 en ECF Settings."))
+            frappe.throw(_("Adjunta el certificado PKCS#12 en Configuración e-CF."))
         return None
     p12_content, password = _certificate_material(settings)
     return load_pkcs12_certificate(p12_content, password)

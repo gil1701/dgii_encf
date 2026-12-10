@@ -30,10 +30,24 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "ECF Received Document",
                     "ECF Technical Contingency",
                     "ECF Deferred Submission",
+                    "DGII Electronic Issuer",
+                    "ECF Minor Expense Item",
                     "dgii_fiscal_reports",
                     "DGII Fiscal Reports",
                     "DGII Fiscal Report",
                     "DGII Fiscal Report Line",
+                    "DGII Fiscal Report 606",
+                    "DGII Fiscal Report 606 Line",
+                    "DGII Fiscal Report 607",
+                    "DGII Fiscal Report 607 Line",
+                    "DGII Fiscal Report IR17",
+                    "DGII Fiscal Report IR17 Invoice",
+                    "DGII Fiscal Report IR17 Payment",
+                    "DGII e-CF RI",
+                    "DGII e-CF recibido RI",
+                    "DGII e-CF envío diferido temporal",
+                    "DGII IR-17 Papel de Trabajo",
+                    "TrackId",
                 )
             },
             {
@@ -50,12 +64,38 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Received Document": "Comprobantes e-CF recibidos",
                 "ECF Technical Contingency": "Contingencias técnicas e-CF",
                 "ECF Deferred Submission": "Documentos temporales de envío diferido",
+                "DGII Electronic Issuer": "Emisor electrónico DGII",
+                "ECF Minor Expense Item": "Detalle de gasto menor",
                 "dgii_fiscal_reports": "Reportes Fiscales",
                 "DGII Fiscal Reports": "Reportes Fiscales",
                 "DGII Fiscal Report": "Reporte Fiscal DGII",
                 "DGII Fiscal Report Line": "Detalle de reporte fiscal",
+                "DGII Fiscal Report 606": "Reporte fiscal 606",
+                "DGII Fiscal Report 606 Line": "Detalle del reporte fiscal 606",
+                "DGII Fiscal Report 607": "Reporte fiscal 607",
+                "DGII Fiscal Report 607 Line": "Detalle del reporte fiscal 607",
+                "DGII Fiscal Report IR17": "Papel de trabajo IR-17",
+                "DGII Fiscal Report IR17 Invoice": "Factura con retención IR-17",
+                "DGII Fiscal Report IR17 Payment": "Pago aplicado IR-17",
+                "DGII e-CF RI": "Representación impresa e-CF de DGII",
+                "DGII e-CF recibido RI": "Representación impresa del e-CF recibido",
+                "DGII e-CF envío diferido temporal": "Representación impresa temporal de e-CF con envío diferido",
+                "DGII IR-17 Papel de Trabajo": "Papel de trabajo DGII IR-17",
+                "TrackId": "Identificador de seguimiento (TrackId)",
             },
         )
+
+        doctype_paths = [
+            *app_package.glob("dgii_encf/doctype/**/*.json"),
+            *app_package.glob("dgii_fiscal_reports/doctype/**/*.json"),
+        ]
+        doctype_names = {json.loads(path.read_text(encoding="utf-8"))["name"] for path in doctype_paths}
+        print_format_path = app_package / "fixtures" / "print_format.json"
+        print_format_names = {row["name"] for row in json.loads(print_format_path.read_text(encoding="utf-8"))}
+        untranslated_names = {
+            name for name in doctype_names | print_format_names if not translations.get(name)
+        }
+        self.assertEqual(untranslated_names, set())
 
     def test_installation_hooks_include_all_custom_fields_and_form_assets(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -1203,6 +1243,13 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             fields_by_name["Sales Taxes and Charges-dgii_additional_tax_code"]["options"],
         )
         for fieldname in (
+            "Sales Taxes and Charges-dgii_withholding_type",
+            "Purchase Taxes and Charges-dgii_withholding_type",
+        ):
+            withholding_field = fields_by_name[fieldname]
+            self.assertEqual(withholding_field["options"], "\nITBIS\nISR")
+            self.assertEqual(withholding_field["depends_on"], "eval:doc.is_tax_withholding_account")
+        for fieldname in (
             "dgii_modified_ecf_document",
             "dgii_modification_code",
             "dgii_modification_reason",
@@ -1218,6 +1265,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         for fieldname in (
             "Sales Taxes and Charges-dgii_additional_tax_code",
             "Purchase Taxes and Charges-dgii_additional_tax_code",
+            "Sales Taxes and Charges-dgii_withholding_type",
+            "Purchase Taxes and Charges-dgii_withholding_type",
             "Sales Invoice Item-dgii_reference_quantity",
             "Sales Invoice Item-dgii_reference_unit",
             "Sales Invoice Item-dgii_subquantity",

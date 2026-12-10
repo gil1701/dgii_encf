@@ -198,7 +198,7 @@ class DGIIClient:
     def submit_anecf(self, endpoint, xml_content, filename, token=None):
         endpoint = str(endpoint or "").strip()
         if not endpoint:
-            raise ValueError("Configura la URL oficial de anulación de e-NCF en ECF Settings.")
+            raise ValueError("Configura la URL oficial de anulación de e-NCF en Configuración e-CF.")
         token = token or self._get_token()
         response = requests.post(
             endpoint,
@@ -277,7 +277,7 @@ class DGIIClient:
     def _required_url(self, key):
         value = str(self.urls.get(key) or "").strip()
         if not value:
-            raise ValueError(f"Configura la URL {key} en ECF Settings.")
+            raise ValueError(f"Configura la URL {key} en Configuración e-CF.")
         return value
 
     def _get_token(self):

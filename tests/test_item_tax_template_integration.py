@@ -10,10 +10,11 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     indicator_for_rate,
     map_native_withholding_allocations,
     native_withholding_deduction_totals,
+    native_withholding_deduction_totals_by_type,
     native_withholding_account_types_from_categories,
     native_withholding_account_types_for_invoice,
+    annotate_native_withholding_types,
     purchase_ecf_gross_totals,
-    reconcile_withholding_amount,
     resolve_dgii_tax_indicator,
 )
 
@@ -291,6 +292,44 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
         self.assertEqual(result["item-2"]["itbis_withheld"], Decimal("7.00"))
         self.assertEqual(result["item-2"]["isr_withheld"], Decimal("5.00"))
 
+    def test_rst_itbis_and_isr_withholdings_can_share_one_invoice_line(self):
+        tax_rows = [
+            {
+                "name": "itbis-withholding",
+                "account_head": "ITBIS retenido - Company",
+                "tax_amount_after_discount_amount": "-180.00",
+                "base_tax_amount_after_discount_amount": "-180.00",
+                "rate": 100,
+                "is_tax_withholding_account": 1,
+                "category": "Total",
+                "add_deduct_tax": "Deduct",
+                "dgii_withholding_type": "ITBIS",
+            },
+            {
+                "name": "isr-withholding",
+                "account_head": "ISR retenido - Company",
+                "tax_amount_after_discount_amount": "-100.00",
+                "base_tax_amount_after_discount_amount": "-100.00",
+                "rate": 10,
+                "is_tax_withholding_account": 1,
+                "category": "Total",
+                "add_deduct_tax": "Deduct",
+                "dgii_withholding_type": "ISR",
+            },
+        ]
+        item_wise = [
+            {"item_row": "item-1", "tax_row": "itbis-withholding", "amount": "-180.00"},
+            {"item_row": "item-1", "tax_row": "isr-withholding", "amount": "-100.00"},
+        ]
+
+        allocations = map_native_withholding_allocations(self.items[:1], tax_rows, item_wise)
+        totals = native_withholding_deduction_totals_by_type(tax_rows)
+
+        self.assertEqual(allocations["item-1"]["itbis_withheld"], Decimal("180.00"))
+        self.assertEqual(allocations["item-1"]["isr_withheld"], Decimal("100.00"))
+        self.assertEqual(totals["itbis"]["base_amount"], Decimal("180.00"))
+        self.assertEqual(totals["isr"]["base_amount"], Decimal("100.00"))
+
     def test_single_line_withholding_can_use_the_invoice_row_amount(self):
         result = map_native_withholding_allocations(
             [{"name": "item-1"}],
@@ -397,6 +436,22 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 "ITBIS retenido - Company": "itbis",
             },
         )
+
+    def test_native_category_mapping_overrides_duplicated_tax_row_classification(self):
+        for source_doctype in ("Sales Invoice", "Purchase Invoice"):
+            with self.subTest(source_doctype=source_doctype):
+                annotated = annotate_native_withholding_types(
+                    [
+                        {
+                            "account_head": "Retenciones ISR - Company",
+                            "is_tax_withholding_account": 1,
+                            "dgii_withholding_type": "ITBIS",
+                        }
+                    ],
+                    {"Retenciones ISR - Company": "isr"},
+                )
+
+                self.assertEqual(annotated[0]["dgii_withholding_type"], "ISR")
 
     def test_conflicting_dgii_types_for_same_native_account_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "categorías DGII de retención incompatibles"):
@@ -547,14 +602,6 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
                 ],
                 [{"item_row": "item-1", "tax_row": "tax-itbis", "amount": "-9.00"}],
             )
-
-    def test_manual_snapshot_must_match_native_allocation(self):
-        self.assertEqual(
-            reconcile_withholding_amount("0.00", Decimal("12.50"), "ITBIS retenido"),
-            Decimal("12.50"),
-        )
-        with self.assertRaisesRegex(ValueError, "no coincide"):
-            reconcile_withholding_amount("5.00", Decimal("12.50"), "ITBIS retenido")
 
     def test_purchase_totals_reject_misconfigured_native_withholdings(self):
         tax_row = {

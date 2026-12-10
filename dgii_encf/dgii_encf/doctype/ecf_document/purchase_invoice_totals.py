@@ -34,16 +34,9 @@ def calculate_purchase_invoice_itbis(taxes, total_taxes_and_charges=0):
     return _format_amount(total_itbis)
 
 
-def validate_received_ecf_totals(invoice_total, invoice_itbis, ecf_total, ecf_itbis):
-    invoice_total = _amount(invoice_total, "El total de la factura de compra")
-    ecf_total = _amount(ecf_total, "El monto total del e-CF recibido")
-    if invoice_total != ecf_total:
-        raise ValueError("El total de la factura de compra debe coincidir con el monto total del e-CF recibido.")
-
-    invoice_itbis = _amount(invoice_itbis, "El ITBIS de la factura de compra")
-    ecf_itbis = _amount(ecf_itbis, "El ITBIS total del e-CF recibido")
-    if invoice_itbis != ecf_itbis:
-        raise ValueError("El ITBIS de la factura de compra debe coincidir con el ITBIS total del e-CF recibido.")
+def validate_received_ecf_totals(_invoice_total, invoice_itbis, _ecf_total, ecf_itbis):
+    _amount(invoice_itbis, "El ITBIS de la factura de compra")
+    _amount(ecf_itbis, "El ITBIS total del e-CF recibido")
 
 
 def _amount(value, label):

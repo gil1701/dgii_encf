@@ -79,7 +79,7 @@ def process_accepted_ecf_delivery(document_name):
         if settings.environment not in DIRECTORY_ROOTS:
             raise ValueError("Configura un ambiente oficial DGII para consultar el directorio del comprador.")
         if document.dgii_environment != settings.environment:
-            raise ValueError("El ambiente del documento no coincide con ECF Settings; no se enviará a otro ambiente.")
+            raise ValueError("El ambiente del documento no coincide con Configuración e-CF; no se enviará a otro ambiente.")
 
         from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
             _certificate_material,

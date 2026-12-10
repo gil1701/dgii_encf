@@ -84,7 +84,7 @@ def validate_deferred_submission(requested, ecf_type, environment, authorized):
         return False
     authorized = str(authorized or "").strip().lower() in {"1", "true", "yes", "on"}
     if not authorized:
-        raise ValueError("La modalidad de envío diferido requiere autorización previa de DGII registrada en ECF Settings.")
+        raise ValueError("La modalidad de envío diferido requiere autorización previa de DGII registrada en Configuración e-CF.")
     if environment != "eCF":
         raise ValueError("El envío diferido solo puede usarse en producción después de la autorización de DGII.")
     if str(ecf_type or "") not in DEFERRED_SUBMISSION_ECF_TYPES:

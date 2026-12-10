@@ -199,7 +199,7 @@ def production_certificate_authorization_fingerprint(settings):
         certificate_file.save(ignore_permissions=True)
     password = settings.get_password("certificate_password", raise_exception=False)
     if password is None:
-        frappe.throw(_("Configura la contraseña del certificado en ECF Settings."), frappe.ValidationError)
+        frappe.throw(_("Configura la contraseña del certificado en Configuración e-CF."), frappe.ValidationError)
 
     from dgii_encf.dgii_encf.doctype.ecf_document.signing import load_pkcs12_certificate
 
@@ -308,7 +308,7 @@ def test_dgii_connection(name):
     )
     return {
         "success": True,
-        "message": _("Autenticación completada. El token se guardó cifrado en ECF Settings."),
+        "message": _("Autenticación completada. El token se guardó cifrado en Configuración e-CF."),
         "expires": expires,
     }
 

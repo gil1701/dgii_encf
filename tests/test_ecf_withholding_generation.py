@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 from unittest.mock import patch
 
+from dgii_encf.dgii_encf.doctype.ecf_document import ecf_document
 from dgii_encf.dgii_encf.doctype.ecf_sequence import generation
 
 
@@ -48,6 +49,7 @@ class ECFWithholdingGenerationTests(unittest.TestCase):
                     "category": "Total",
                     "add_deduct_tax": "Deduct",
                     "is_tax_withholding_account": 1,
+                    "dgii_withholding_type": "ITBIS",
                 }
             ],
             "item_wise_tax_details": [
@@ -73,6 +75,17 @@ class ECFWithholdingGenerationTests(unittest.TestCase):
 
         self.assertEqual(sales_total, Decimal("236.00"))
         self.assertEqual(purchase_total, Decimal("236.00"))
+
+    def test_xml_mapping_prefers_native_category_over_legacy_tax_row_snapshot(self):
+        withholding_type = ecf_document._tax_row_withholding_type(
+            {
+                "account_head": "Retenciones ISR - Company",
+                "dgii_withholding_type": "ITBIS",
+            },
+            {"Retenciones ISR - Company": "ISR"},
+        )
+
+        self.assertEqual(withholding_type, "ISR")
 
     def test_sales_type_without_retention_block_fails_before_sequence_reservation(self):
         invoice = self._invoice("Sales Invoice", "32")

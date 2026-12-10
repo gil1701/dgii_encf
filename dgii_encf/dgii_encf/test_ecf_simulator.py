@@ -164,15 +164,15 @@ def simulate_test_ecf31(settings_name, buyer_company):
     buyer_settings = frappe.get_doc("ECF Settings", buyer_company)
     buyer_settings.check_permission("read")
     if buyer_settings.environment != "TesteCF":
-        frappe.throw(_("Configura ECF Settings de la empresa receptora en TesteCF."))
+        frappe.throw(_("Configura la ficha Configuración e-CF de la empresa receptora en TesteCF."))
     buyer = frappe.get_doc("Company", buyer_company)
     buyer_rnc = normalize_tax_id(buyer.tax_id)
     if len(buyer_rnc) not in {9, 11}:
         frappe.throw(_("La empresa receptora debe tener un RNC/Cédula de 9 u 11 dígitos."))
     if not buyer_settings.certificate_file:
-        frappe.throw(_("Adjunta en ECF Settings de la empresa receptora el certificado para firmar el ARECF."))
+        frappe.throw(_("Adjunta en Configuración e-CF de la empresa receptora el certificado para firmar el ARECF."))
     if not buyer_settings.require_inbound_auth:
-        frappe.throw(_("Activa Exigir Bearer Token en servicios entrantes para probar la autenticación local."))
+        frappe.throw(_("Activa la opción para exigir un token Bearer en los servicios entrantes y probar la autenticación local."))
     buyer_certificate_data, buyer_password = _certificate_material(buyer_settings)
     buyer_certificate_pem = load_pkcs12_certificate(buyer_certificate_data, buyer_password)
     buyer_certificate = verify_certificate_pem(buyer_certificate_pem)
@@ -196,7 +196,7 @@ def simulate_test_ecf31(settings_name, buyer_company):
     trusted_senders = parse_trusted_sender_certificates(buyer_settings.trusted_sender_certificates)
     if trusted_senders.get(fingerprint) != issuer_rnc:
         frappe.throw(
-            _("Autoriza en ECF Settings de la empresa receptora esta línea en Certificados de remitentes autorizados: {0}|{1}.").format(
+            _("Autoriza en Configuración e-CF de la empresa receptora esta línea en Certificados de remitentes autorizados: {0}|{1}.").format(
                 fingerprint, issuer_rnc
             )
         )
@@ -208,7 +208,7 @@ def simulate_test_ecf31(settings_name, buyer_company):
 
     issuer_address = str(issuer_settings.issuer_address or "").strip()
     if not issuer_address:
-        frappe.throw(_("Completa la Dirección fiscal del emisor en ECF Settings."))
+        frappe.throw(_("Completa la dirección fiscal del emisor en Configuración e-CF."))
 
     receiver_url = os.environ.get("DGII_TEST_RECEIVER_URL", "").strip()
     site_host = os.environ.get("DGII_TEST_RECEIVER_SITE", "").strip() or frappe.local.site
@@ -309,7 +309,7 @@ def simulate_test_ecf31(settings_name, buyer_company):
             "track_id": track_id,
             "status": dgii_status,
             "message": _(
-                "DGII aceptó el e-CF, pero no se confirmó la entrega local. No generes otro número; revisa ECF Received Document por e-NCF antes de reintentar. {0}"
+                "DGII aceptó el e-CF, pero no se confirmó la entrega local. No generes otro número; revisa el registro del e-CF recibido por su e-NCF antes de reintentar. {0}"
             ).format(str(error)),
         }
 
@@ -347,7 +347,7 @@ def simulate_test_ecf31(settings_name, buyer_company):
             "encf": invoice["encf"],
             "track_id": track_id,
             "status": dgii_status,
-            "message": _("El acuse fue correcto, pero no se localizó el registro ECF Received Document."),
+            "message": _("El acuse fue correcto, pero no se localizó el registro del e-CF recibido."),
         }
 
     frappe.db.set_value(
