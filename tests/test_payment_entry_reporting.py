@@ -267,6 +267,177 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(get_all.call_args.args[0], "Mode of Payment")
         frappe_stub.throw.assert_not_called()
 
+    def test_purchase_invoice_over_50000_cannot_be_paid_in_cash_even_in_installments(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Cash",
+            base_paid_amount="1000.00",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-LARGE")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="50000.01")),
+            throw=Mock(side_effect=ValueError("cash payment rejected")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
+        ):
+            with self.assertRaisesRegex(ValueError, "cash payment rejected"):
+                pe_module.validate_payment_entry_dgii_method(doc)
+
+        frappe_stub.get_doc.assert_called_once_with("Purchase Invoice", "PI-LARGE")
+
+    def test_purchase_invoice_and_payment_at_50000_allow_cash(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Cash",
+            base_paid_amount="50000.00",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-BOUNDARY")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="50000.00")),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
+        ):
+            pe_module.validate_purchase_invoice_cash_payment(doc)
+
+        frappe_stub.throw.assert_not_called()
+
+    def test_high_value_purchase_invoice_accepts_bank_intermediary_payment(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Bank transfer",
+            base_paid_amount="60000.00",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-LARGE")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="60000.00")),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Transferencia"),
+        ):
+            pe_module.validate_purchase_invoice_cash_payment(doc)
+
+        frappe_stub.throw.assert_not_called()
+
+    def test_cash_payment_over_50000_across_small_purchase_invoices_is_rejected(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Cash",
+            base_paid_amount="50000.01",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-SMALL")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="20000.00")),
+            throw=Mock(side_effect=ValueError("cash disbursement over limit")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
+        ):
+            with self.assertRaisesRegex(ValueError, "cash disbursement over limit"):
+                pe_module.validate_purchase_invoice_cash_payment(doc)
+
+    def test_high_value_purchase_invoice_requires_explicit_payment_classification(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Unmapped",
+            base_paid_amount="100.00",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-LARGE")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="50000.01")),
+            throw=Mock(side_effect=ValueError("payment classification required")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value=""),
+        ):
+            with self.assertRaisesRegex(ValueError, "payment classification required"):
+                pe_module.validate_purchase_invoice_cash_payment(doc)
+
+    def test_nonfinancial_method_is_not_accepted_for_high_value_purchase_invoice(self):
+        doc = AttrDict(
+            company="TEST-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Barter",
+            base_paid_amount="100.00",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-LARGE")],
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_doc=Mock(return_value=AttrDict(base_grand_total="50000.01")),
+            throw=Mock(side_effect=ValueError("financial intermediary required")),
+        )
+
+        with (
+            patch.object(pe_module, "frappe", frappe_stub),
+            patch.object(pe_module, "_", side_effect=lambda message: message),
+            patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Permuta"),
+        ):
+            with self.assertRaisesRegex(ValueError, "financial intermediary required"):
+                pe_module.validate_purchase_invoice_cash_payment(doc)
+
+    def test_cash_received_for_sales_invoice_is_not_subject_to_purchase_payment_rule(self):
+        doc = AttrDict(
+            payment_type="Receive",
+            mode_of_payment="Cash",
+            references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-LARGE")],
+        )
+
+        with patch.object(pe_module, "frappe", Mock()) as frappe_stub:
+            pe_module.validate_purchase_invoice_cash_payment(doc)
+
+        frappe_stub.assert_not_called()
+
+    def test_company_with_non_dop_base_currency_is_not_blocked_by_dop_threshold(self):
+        doc = AttrDict(
+            company="FOREIGN-COMPANY",
+            payment_type="Pay",
+            mode_of_payment="Cash",
+            references=[AttrDict(reference_doctype="Purchase Invoice", reference_name="PI-FOREIGN")],
+        )
+        frappe_stub = SimpleNamespace(
+            db=SimpleNamespace(get_value=Mock(return_value="USD")),
+            get_doc=Mock(),
+            throw=Mock(side_effect=ValueError("unexpected validation")),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            pe_module.validate_purchase_invoice_cash_payment(doc)
+
+        frappe_stub.get_doc.assert_not_called()
+        frappe_stub.throw.assert_not_called()
+
     def test_payment_reporting_module_imports_cleanly(self):
         self.assertTrue(callable(pe_module.get_invoice_payment_entries))
 

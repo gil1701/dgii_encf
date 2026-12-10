@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import frappe
 from frappe import _
 
@@ -23,6 +25,14 @@ VALID_PAYMENT_METHODS = {
     "Otra forma",
 }
 MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"
+CASH_PAYMENT_LIMIT_DOP = Decimal("50000.00")
+BANK_INTERMEDIATION_PAYMENT_METHODS = {
+    "Cheque",
+    "Transferencia",
+    "Depósito",
+    "Tarjeta de débito",
+    "Tarjeta de crédito",
+}
 
 
 def get_dgii_payment_methods_for_modes(mode_of_payments, frappe_module=None):
@@ -55,6 +65,76 @@ def get_dgii_payment_method_for_mode(mode_of_payment, frappe_module=None):
     if not mode_name:
         return ""
     return get_dgii_payment_methods_for_modes([mode_name], frappe_module).get(mode_name, "")
+
+
+def validate_purchase_invoice_cash_payment(doc, method=None):
+    """Require a traceable financial intermediary for high-value supplier payments."""
+    if doc.get("payment_type") != "Pay":
+        return
+
+    invoice_names = sorted(
+        {
+            str(reference.get("reference_name") or "").strip()
+            for reference in (doc.get("references") or [])
+            if reference.get("reference_doctype") == "Purchase Invoice"
+            and str(reference.get("reference_name") or "").strip()
+        }
+    )
+    if not invoice_names:
+        return
+
+    company_currency = (frappe.db.get_value("Company", doc.get("company"), "default_currency") or "DOP").upper()
+    if company_currency != "DOP":
+        return
+
+    high_value_invoices = []
+    for invoice_name in invoice_names:
+        invoice = frappe.get_doc("Purchase Invoice", invoice_name)
+        base_total = invoice.get("base_grand_total")
+        invoice_total = _as_decimal(base_total if base_total not in (None, "") else invoice.get("grand_total"))
+        if invoice_total > CASH_PAYMENT_LIMIT_DOP:
+            high_value_invoices.append(invoice_name)
+
+    base_paid_amount = doc.get("base_paid_amount")
+    payment_amount = _as_decimal(
+        base_paid_amount if base_paid_amount not in (None, "") else doc.get("paid_amount")
+    )
+    payment_exceeds_limit = payment_amount > CASH_PAYMENT_LIMIT_DOP
+    if not high_value_invoices and not payment_exceeds_limit:
+        return
+
+    payment_method = get_dgii_payment_method_for_mode(doc.get("mode_of_payment"), frappe)
+    if not payment_method:
+        frappe.throw(
+            _(
+                "Para pagar facturas de compra superiores a RD$50,000 o realizar desembolsos mayores a ese monto, "
+                "configura una clasificación DGII explícita en la forma de pago."
+            ),
+            frappe.ValidationError,
+        )
+
+    if payment_method == "Efectivo":
+        if high_value_invoices:
+            frappe.throw(
+                _(
+                    "La factura de compra {0} supera RD$50,000; debe pagarse mediante cheque, transferencia, "
+                    "depósito o tarjeta, no en efectivo."
+                ).format(", ".join(high_value_invoices)),
+                frappe.ValidationError,
+            )
+        frappe.throw(
+            _("Los desembolsos superiores a RD$50,000 no pueden registrarse en efectivo."),
+            frappe.ValidationError,
+        )
+
+    if payment_method not in BANK_INTERMEDIATION_PAYMENT_METHODS:
+        frappe.throw(
+            _(
+                "Para montos superiores a RD$50,000, utiliza una forma de pago clasificada como cheque, "
+                "transferencia, depósito o tarjeta."
+            ),
+            frappe.ValidationError,
+        )
 
 
 def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payment_date_to=None):
@@ -315,6 +395,7 @@ def _get_posted_pos_invoice_payments(company, invoice_names, invoice_rates):
 
 def validate_payment_entry_dgii_method(doc, method=None):
     """Require a DGII payment classification for e-CF and B02 invoice payments."""
+    validate_purchase_invoice_cash_payment(doc)
     invoice_references = [
         reference
         for reference in (doc.get("references") or [])

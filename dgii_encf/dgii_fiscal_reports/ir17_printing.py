@@ -50,6 +50,9 @@ def render_ir17_workpaper_html(report, company):
     def money(value):
         return f"{currency_label} {_decimal(value):,.2f}"
 
+    def annex_money(value):
+        return f"{_decimal(value):,.2f}"
+
     def percentage(value):
         return f"{_decimal(value):.2f}%"
 
@@ -94,13 +97,17 @@ def render_ir17_workpaper_html(report, company):
         f"<td>{text(row.get('construction_payment_type'))}</td>"
         f"<td>{text(row.get('construction_project'))}</td>"
         f"<td>{text(row.get('source_document'))} / {text(row.get('payment_entry'))}</td>"
-        f"<td class='number'>{money(row.get('payment_amount'))}</td>"
-        f"<td class='number'>{money(row.get('taxable_amount'))}</td>"
+        f"<td class='number'>{annex_money(row.get('payment_amount'))}</td>"
+        f"<td class='number'>{annex_money(row.get('taxable_amount'))}</td>"
         f"<td class='number'>{percentage(_payment_rate(row))}</td>"
-        f"<td class='number'>{money(row.get('withheld_amount'))}</td>"
+        f"<td class='number'>{annex_money(row.get('withheld_amount'))}</td>"
         "</tr>"
         for row in payment_rows
     ) or '<tr><td colspan="14">No hay asignaciones de pago clasificadas para este período.</td></tr>'
+    annex_column_widths = (5.5, 7.5, 10.5, 7.5, 7.5, 4, 7.5, 5, 5, 9, 9, 9, 4, 9)
+    annex_columns = "".join(
+        f"<col style='width:{width}%'>" for width in annex_column_widths
+    )
 
     invoice_html = "".join(
         "<tr>"
@@ -169,8 +176,10 @@ def render_ir17_workpaper_html(report, company):
       .signatures td {{ height: 28px; vertical-align: bottom; text-align: center; }}
       .blank {{ display: inline-block; border-bottom: 1px solid #333; min-width: 90px; height: 10px; }}
       .page-break {{ page-break-before: always; }}
-      .annex {{ font-size: 7pt; }}
-      .annex th {{ font-size: 6.5pt; }}
+      .annex {{ table-layout: fixed; width: 100%; font-size: 5.2pt; }}
+      .annex th {{ font-size: 4.8pt; line-height: 1.05; vertical-align: top; }}
+      .annex th, .annex td {{ padding: 2px; word-wrap: break-word; overflow-wrap: anywhere; }}
+      .annex td.number {{ white-space: nowrap; font-size: 5pt; }}
       .appendix {{ font-size: 7pt; }}
       .foot {{ font-size: 6pt; color: #424e59; margin-top: 4px; }}
     </style>
@@ -254,16 +263,16 @@ def render_ir17_workpaper_html(report, company):
       <h1>ANEXO IR-6 · DETALLE DE OTRAS RETENCIONES</h1>
       <p><strong>{text(company_name)}</strong> &nbsp; RNC/Cédula: {text(company_tax_id)} &nbsp; Período: {text(display_period)}</p>
       <p class="subtle">Detalle basado en asignaciones de pago contabilizadas y clasificadas que se registraron para este papel de trabajo.</p>
-      <table class="annex"><thead><tr>
+      <table class="annex"><colgroup>{annex_columns}</colgroup><thead><tr>
         <th>Fecha</th><th>Forma de pago</th><th>Beneficiario</th><th>RNC/Cédula o pasaporte</th>
         <th>Dirección</th><th>Código concepto</th><th>NCF/e-CF</th><th>Supuesto de construcción</th><th>Proyecto</th><th>Factura / Pago</th>
-        <th class="number">Monto pago</th><th class="number">Monto sujeto</th><th class="number">Tasa</th>
-        <th class="number">Impuesto retenido</th>
+        <th class="number">Monto pago ({text(currency_label)})</th><th class="number">Monto sujeto ({text(currency_label)})</th><th class="number">Tasa</th>
+        <th class="number">Impuesto retenido ({text(currency_label)})</th>
       </tr></thead><tbody>{payment_html}</tbody>
       <tfoot><tr class="section-title"><td colspan="10">Totales incluidos en el anexo</td>
-        <td class="number">{money(sum((_decimal(row.get('payment_amount')) for row in payment_rows), Decimal('0.00')))}</td>
-        <td class="number">{money(sum((_decimal(row.get('taxable_amount')) for row in payment_rows), Decimal('0.00')))}</td>
-        <td></td><td class="number">{money(ir6_total)}</td>
+        <td class="number">{annex_money(sum((_decimal(row.get('payment_amount')) for row in payment_rows), Decimal('0.00')))}</td>
+        <td class="number">{annex_money(sum((_decimal(row.get('taxable_amount')) for row in payment_rows), Decimal('0.00')))}</td>
+        <td></td><td class="number">{annex_money(ir6_total)}</td>
       </tr></tfoot></table>
       <p class="foot">Los pagos sin concepto, monto sujeto, retención, forma de pago IR-6 o tasa conciliada no se incorporan a las casillas del formulario; revise los contadores de errores del reporte.</p>
     </section>

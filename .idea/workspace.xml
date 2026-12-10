@@ -12,36 +12,13 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/feature_control.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/feature_control.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_withholding_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_withholding_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir17_workpaper_print.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_workpaper_print.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_withholding.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -184,7 +161,7 @@
       <workItem from="1796426246531" duration="47000" />
       <workItem from="1796426307519" duration="31842000" />
       <workItem from="1796651075100" duration="56987000" />
-      <workItem from="1796859030821" duration="5938000" />
+      <workItem from="1796859030821" duration="8620000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -346,7 +323,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796839061276</updated>
     </task>
-    <option name="localTasksCounter" value="21" />
+    <task id="LOCAL-00021" summary="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1796865440347</created>
+      <option name="number" value="00021" />
+      <option name="presentableId" value="LOCAL-00021" />
+      <option name="project" value="LOCAL" />
+      <updated>1796865440347</updated>
+    </task>
+    <option name="localTasksCounter" value="22" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -369,7 +354,8 @@
     <MESSAGE value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
     <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

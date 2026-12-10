@@ -1,3 +1,4 @@
+import re
 import unittest
 
 from dgii_encf.dgii_fiscal_reports.ir17_printing import render_ir17_workpaper_html
@@ -14,6 +15,46 @@ class PrintReport(dict):
 
 
 class IR17WorkpaperPrintTests(unittest.TestCase):
+    def test_ir6_annex_uses_fixed_widths_and_wraps_long_values(self):
+        report = PrintReport(
+            company="Company Test",
+            currency="DOP",
+            fiscal_period="202612",
+            ecf_environment="eCF",
+            invoice_rows=[],
+            payment_rows=[
+                PrintRow(
+                    source_document="ACC-PINV-2026-00001-5",
+                    payment_entry="ACC-PAY-2026-00002",
+                    supplier_name="Beneficiario con una denominacion comercial extensa",
+                    supplier_tax_id="00112226261",
+                    beneficiary_address="Avenida principal numero 123, sector centro, Santo Domingo",
+                    ncf="E310000017008",
+                    posting_date="2026-12-09",
+                    retention_category="2 - Honorarios por servicios independientes",
+                    ir6_payment_form="TRANSFERENCIA BANCARIA",
+                    construction_payment_type="",
+                    construction_project="Proyecto de construccion de prueba",
+                    payment_amount="11839.00",
+                    taxable_amount="13928.00",
+                    rate="15.00",
+                    withheld_amount="2089.20",
+                )
+            ],
+        )
+
+        rendered = render_ir17_workpaper_html(report, {"company_name": "Company Test"})
+
+        annex = rendered.split('<table class="annex">', 1)[1].split("</table>", 1)[0]
+        widths = re.findall(r"<col style='width:([0-9.]+)%'>", annex)
+        self.assertEqual(len(widths), 14)
+        self.assertAlmostEqual(sum(float(width) for width in widths), 100.0)
+        self.assertIn("overflow-wrap: anywhere", rendered)
+        self.assertIn("Monto pago (RD$)", annex)
+        self.assertIn("11,839.00", annex)
+        self.assertNotIn("RD$ 11,839.00", annex)
+        self.assertIn("Beneficiario con una denominacion comercial extensa", annex)
+
     def test_pdf_html_escapes_source_data_and_marks_test_environment(self):
         report = PrintReport(
             name="DFR-IR17-2026-00001",
