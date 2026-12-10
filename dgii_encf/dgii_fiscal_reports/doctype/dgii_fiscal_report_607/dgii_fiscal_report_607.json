@@ -11,7 +11,7 @@
   "consumer_summary_itbis", "consumer_summary_payment_section", "consumer_summary_cash_amount",
   "consumer_summary_bank_amount", "consumer_summary_card_amount", "consumer_summary_credit_amount",
   "consumer_summary_gift_amount", "consumer_summary_barter_amount", "consumer_summary_other_payment_amount",
-  "consumer_summary_unclassified_amount", "report_file", "section_break_rows", "rows"
+  "consumer_summary_unclassified_amount", "report_file", "review_pdf", "section_break_rows", "rows"
  ],
  "fields": [
   {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
@@ -37,6 +37,7 @@
   {"fieldname":"consumer_summary_other_payment_amount","fieldtype":"Currency","label":"607 - Otras formas de venta","options":"currency","default":"0","read_only":1},
   {"fieldname":"consumer_summary_unclassified_amount","fieldtype":"Currency","label":"607 - Pagos sin clasificar o diferencia pendiente","options":"currency","default":"0","read_only":1,"description":"Debe quedar en cero para que la distribución por tipo de venta concilie."},
   {"fieldname":"report_file","fieldtype":"Attach","label":"Archivo TXT generado","read_only":1},
+  {"fieldname":"review_pdf","fieldtype":"Attach","label":"PDF privado de revisión","read_only":1},
   {"fieldname":"section_break_rows","fieldtype":"Section Break","label":"Comprobantes del período","description":"Revise la clasificación, NCF, retenciones e importes antes de generar. El TXT no se envía a DGII desde esta pantalla."},
   {"fieldname":"rows","fieldtype":"Table","label":"Detalle fiscal 607","options":"DGII Fiscal Report 607 Line"}
  ],

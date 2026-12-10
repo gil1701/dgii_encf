@@ -453,6 +453,26 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
 
                 self.assertEqual(annotated[0]["dgii_withholding_type"], "ISR")
 
+    def test_native_itbis_deduction_is_classified_from_explicit_description(self):
+        tax_rows = annotate_native_withholding_types(
+            [
+                {
+                    "account_head": "ITBIS Retenido por Pagar - Company",
+                    "description": "ITBIS Retenido por Pagar",
+                    "tax_amount_after_discount_amount": "-180.00",
+                    "base_tax_amount_after_discount_amount": "-180.00",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 0,
+                }
+            ],
+            {},
+        )
+
+        self.assertEqual(tax_rows[0]["dgii_withholding_type"], "ITBIS")
+        totals = native_withholding_deduction_totals_by_type(tax_rows)
+        self.assertEqual(totals["itbis"]["amount"], Decimal("180.00"))
+
     def test_conflicting_dgii_types_for_same_native_account_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "categorías DGII de retención incompatibles"):
             native_withholding_account_types_from_categories(

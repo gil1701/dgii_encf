@@ -415,7 +415,13 @@ def native_withholding_type_for_tax_row(tax, account_types):
     account = str(_get(tax, "account_head") or "").strip()
     mapped_type = _normalize_withholding_type((account_types or {}).get(account))
     explicit_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-    return (mapped_type or explicit_type or "").upper()
+    if mapped_type or explicit_type:
+        return (mapped_type or explicit_type).upper()
+
+    label = f"{account} {_get(tax, 'description') or ''}"
+    if _is_total_deduction(tax) and _is_itbis_account(label) and _is_withholding_account(label):
+        return "ITBIS"
+    return ""
 
 
 def ensure_default_item_tax_templates_for_item(item, method=None):

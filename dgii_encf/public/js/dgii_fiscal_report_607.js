@@ -106,5 +106,21 @@ frappe.ui.form.on("DGII Fiscal Report 607", {
 				generateTxt();
 			}
 		}, __("Acciones"));
+
+		frm.add_custom_button(__("Generar PDF de revisión 607"), () => {
+			frappe.call({
+				method: "dgii_encf.dgii_fiscal_reports.fiscal_report_pdf.generate_review_pdf_607",
+				args: { name: frm.doc.name },
+				freeze: true,
+				freeze_message: __("Generando el PDF privado de revisión..."),
+			}).then((response) => {
+				const result = response.message || {};
+				if (!result.file_url) return;
+				frm.reload_doc();
+				const previewUrl = new URL(frappe.utils.get_url(result.file_url));
+				previewUrl.searchParams.set("_", Date.now());
+				window.open(previewUrl.toString(), "_blank", "noopener");
+			});
+		});
 	},
 });

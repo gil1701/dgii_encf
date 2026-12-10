@@ -288,19 +288,20 @@ class PaymentWithholdingTests(unittest.TestCase):
         )
         doc = self._payment(reference)
         invoice = self._invoice()
+        invoice["doctype"] = "Purchase Invoice"
         invoice["tax_withholding_entries"] = [invoice["tax_withholding_entries"][0]]
         invoice["items"][0].dgii_itbis_withheld = "180.00"
         invoice["taxes"] = [
             Row(
-                account_head="ITBIS retenido - TEST-COMPANY",
-                description="Retención ITBIS 100%",
+                account_head="ITBIS Retenido por Pagar - TEST-COMPANY",
+                description="ITBIS Retenido por Pagar",
                 rate="100.00",
                 tax_amount_after_discount_amount="-180.00",
                 base_tax_amount_after_discount_amount="-180.00",
                 category="Total",
                 add_deduct_tax="Deduct",
-                is_tax_withholding_account=1,
-                dgii_withholding_type="ITBIS",
+                is_tax_withholding_account=0,
+                dgii_withholding_type="",
             )
         ]
         frappe_stub = SimpleNamespace(
@@ -318,6 +319,10 @@ class PaymentWithholdingTests(unittest.TestCase):
             patch.object(withholding, "frappe", frappe_stub),
             patch.object(withholding, "_", side_effect=lambda message: message),
             patch.object(withholding, "_validate_purchase_invoice_allocations"),
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.native_withholding_account_types_for_invoice",
+                return_value={},
+            ),
             patch.object(
                 withholding,
                 "_posted_invoice_withholdings",

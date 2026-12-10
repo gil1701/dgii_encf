@@ -32,6 +32,8 @@ class FiscalReportSeparationTests(unittest.TestCase):
                 self.assertEqual(parent["autoname"], f"DFR-{report_type}-.YYYY.-.#####")
                 self.assertNotIn("report_type", fields)
                 self.assertEqual(fields["rows"]["options"], line_name)
+                self.assertEqual(fields["review_pdf"]["fieldtype"], "Attach")
+                self.assertTrue(fields["review_pdf"]["read_only"])
                 self.assertEqual(line["name"], line_name)
                 self.assertEqual(line["istable"], 1)
                 line_fields = {field["fieldname"]: field for field in line["fields"]}
@@ -63,6 +65,26 @@ class FiscalReportSeparationTests(unittest.TestCase):
                 self.assertIn(expected_source, source)
                 self.assertNotIn(unexpected_source, source)
                 self.assertIn(f"build_{report_type}_txt", source)
+
+        pdf_module = (REPORTS / "fiscal_report_pdf.py").read_text(encoding="utf-8")
+        self.assertIn("generate_review_pdf_606", pdf_module)
+        self.assertIn("generate_review_pdf_607", pdf_module)
+
+    def test_review_pdf_buttons_are_wired_to_private_report_endpoints(self):
+        for report_type in ("606", "607"):
+            with self.subTest(report_type=report_type):
+                script = (APP / f"public/js/dgii_fiscal_report_{report_type}.js").read_text(encoding="utf-8")
+                self.assertIn(f"Generar PDF de revisión {report_type}", script)
+                self.assertIn(f"generate_review_pdf_{report_type}", script)
+                pdf_button = script.split(f'add_custom_button(__("Generar PDF de revisión {report_type}")', 1)[1]
+                self.assertNotIn('__("Acciones")', pdf_button)
+                self.assertIn("Date.now()", pdf_button)
+
+        printing = (REPORTS / "fiscal_report_printing.py").read_text(encoding="utf-8")
+        self.assertIn("_606_IDENTIFICATION_FIELDS", printing)
+        self.assertIn("_607_IDENTIFICATION_FIELDS", printing)
+        self.assertIn("_render_607_consumer_summary", printing)
+        self.assertIn("No presente este detalle ni su TXT como Formato 607 ante DGII", printing)
 
 
 if __name__ == "__main__":

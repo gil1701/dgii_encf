@@ -481,15 +481,20 @@ def generate_report_txt(name):
 
 
 def _save_report_txt_file(report, filename, content):
+    return _save_report_attachment(report, filename, content, "report_file")
+
+
+def _save_report_attachment(report, filename, content, attachment_field):
     report_doctype = getattr(report, "doctype", None) or "DGII Fiscal Report"
     attachment_filters = {
         "attached_to_doctype": report_doctype,
         "attached_to_name": report.name,
     }
     file_name = frappe.db.get_value("File", {**attachment_filters, "file_name": filename}, "name")
-    if not file_name and report.report_file:
+    attached_url = getattr(report, attachment_field, None)
+    if not file_name and isinstance(attached_url, str) and attached_url:
         file_name = frappe.db.get_value(
-            "File", {**attachment_filters, "file_url": report.report_file}, "name"
+            "File", {**attachment_filters, "file_url": attached_url}, "name"
         )
 
     is_new_file = not file_name
@@ -520,7 +525,7 @@ def _save_report_txt_file(report, filename, content):
     ]
     if conflicting_references:
         frappe.throw(
-            _("El nombre de archivo TXT solicitado ya está asociado a otro archivo con contenido distinto.")
+            _("El nombre de archivo solicitado ya está asociado a otro archivo con contenido distinto.")
         )
 
     report_file.file_name = filename
@@ -712,9 +717,9 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
         taxes = _tax_totals(invoice)
         conversion_rate = _decimal(invoice.get("conversion_rate") or 1)
         current_period_payments = payments_in_period.get(invoice.name, [])
-        item_itbis_withheld = sum(
-            (_decimal(payment.get("itbis_withheld_amount")) for payment in current_period_payments),
-            Decimal("0.00"),
+        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
+        item_itbis_withheld = _get_period_itbis_withheld_amount(
+            current_period_payments, taxes["itbis_withheld"], gross_total
         )
         item_isr_withheld = sum(
             (_decimal(payment.get("isr_withheld_amount")) for payment in current_period_payments),
@@ -725,7 +730,6 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             Decimal("0.00"),
         )
         payment_dates = [payment.get("posting_date") for payment in current_period_payments if payment.get("posting_date")]
-        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * conversion_rate
@@ -1060,9 +1064,9 @@ def _tax_totals(invoice):
         )
         if is_withholding:
             if "itbis" in description:
-                result["itbis_withheld"] += amount
+                result["itbis_withheld"] += abs(amount)
             elif "isr" in description:
-                result["isr_withheld"] += amount
+                result["isr_withheld"] += abs(amount)
             continue
         if "itbis" in description:
             result["itbis"] += amount
@@ -1075,6 +1079,28 @@ def _tax_totals(invoice):
         elif code or amount:
             result["other"] += amount
     return result
+
+
+def _get_period_itbis_withheld_amount(payment_entries, invoice_itbis_withheld, gross_total):
+    invoice_itbis_withheld = abs(_decimal(invoice_itbis_withheld))
+    gross_total = abs(_decimal(gross_total))
+    if invoice_itbis_withheld <= 0 or gross_total <= 0:
+        return Decimal("0.00")
+
+    period_total = Decimal("0.00")
+    for payment in payment_entries or []:
+        recorded_amount = abs(_decimal(payment.get("itbis_withheld_amount")))
+        if recorded_amount:
+            period_total += recorded_amount
+            continue
+
+        allocated_amount = max(_decimal(payment.get("amount")), Decimal("0.00"))
+        if allocated_amount:
+            period_total += (invoice_itbis_withheld * allocated_amount / gross_total).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
+    return min(period_total, invoice_itbis_withheld)
 
 
 def _tax_code(value):

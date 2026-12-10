@@ -68,8 +68,9 @@ class DGIIFiscalReport607(Document):
 
     def _clear_stale_file(self):
         previous = self.get_doc_before_save()
-        if previous and previous.report_file and _report_data(previous, "607") != _report_data(self, "607"):
+        if previous and (previous.report_file or previous.review_pdf) and _report_data(previous, "607") != _report_data(self, "607"):
             self.report_file = None
+            self.review_pdf = None
             self.generation_status = "Borrador"
 
     def on_update(self):
@@ -80,9 +81,9 @@ class DGIIFiscalReport607(Document):
             persist_report_source_overrides(self, previous, "607")
 
     def on_trash(self):
-        if self.get("generation_status") != "Borrador" or self.get("report_file"):
+        if self.get("generation_status") != "Borrador" or self.get("report_file") or self.get("review_pdf"):
             frappe.throw(
-                _("Solo se pueden eliminar reportes fiscales en borrador sin archivo TXT generado."),
+                _("Solo se pueden eliminar reportes en borrador sin archivos TXT o PDF generados."),
                 frappe.ValidationError,
             )
 

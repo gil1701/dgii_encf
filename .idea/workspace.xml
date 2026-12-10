@@ -12,13 +12,21 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir17_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir17_workpaper_print.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_workpaper_print.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_606.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_606.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_607.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_607.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_separation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_separation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_withholding.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -161,7 +169,7 @@
       <workItem from="1796426246531" duration="47000" />
       <workItem from="1796426307519" duration="31842000" />
       <workItem from="1796651075100" duration="56987000" />
-      <workItem from="1796859030821" duration="8620000" />
+      <workItem from="1796859030821" duration="15515000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -331,7 +339,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796865440347</updated>
     </task>
-    <option name="localTasksCounter" value="22" />
+    <task id="LOCAL-00022" summary="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1796867978535</created>
+      <option name="number" value="00022" />
+      <option name="presentableId" value="LOCAL-00022" />
+      <option name="project" value="LOCAL" />
+      <updated>1796867978535</updated>
+    </task>
+    <option name="localTasksCounter" value="23" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -355,7 +371,8 @@
     <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

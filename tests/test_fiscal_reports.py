@@ -8,9 +8,11 @@ import frappe
 
 from dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report import (
     DGIIFiscalReport,
+    _get_period_itbis_withheld_amount,
     _get_purchase_invoice_rows,
     _get_sales_invoice_rows,
     _identification,
+    _save_report_attachment,
     _save_report_txt_file,
     generate_report_txt,
 )
@@ -124,6 +126,15 @@ class FiscalReportDeletionTests(unittest.TestCase):
 
 
 class FiscalReportTextTests(unittest.TestCase):
+    def test_606_legacy_itbis_withholding_is_prorated_for_partial_payment(self):
+        amount = _get_period_itbis_withheld_amount(
+            [{"amount": "59.00", "itbis_withheld_amount": "0.00"}],
+            Decimal("18.00"),
+            Decimal("118.00"),
+        )
+
+        self.assertEqual(amount, Decimal("9.00"))
+
     def test_606_validation_returns_all_row_errors_with_specific_remedies(self):
         row = self._valid_606_row()
         row.update(
@@ -243,6 +254,37 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(report_file.is_private, 1)
         self.assertTrue(report_file.content_hash)
         report_file.write_file.assert_called_once()
+        report_file.insert.assert_called_once_with(ignore_permissions=True)
+
+    def test_review_pdf_attachment_is_private_and_linked_to_the_report(self):
+        report = Mock()
+        report.doctype = "DGII Fiscal Report 606"
+        report.name = "DFR-606-2026-00001"
+        report_file = Mock()
+        report_file.name = None
+        report_file.flags = Mock()
+        frappe_mock = Mock()
+        frappe_mock.new_doc.return_value = report_file
+        frappe_mock.db.get_all.return_value = []
+        frappe_mock.db.get_value.return_value = None
+
+        with patch(
+            "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.frappe",
+            frappe_mock,
+        ):
+            saved_file = _save_report_attachment(
+                report,
+                "DGII_F_606_101010101_202612_REVISION.pdf",
+                b"%PDF-test",
+                "review_pdf",
+            )
+
+        self.assertIs(saved_file, report_file)
+        self.assertEqual(report_file.attached_to_doctype, "DGII Fiscal Report 606")
+        self.assertEqual(report_file.attached_to_name, "DFR-606-2026-00001")
+        self.assertEqual(report_file.file_url, "/private/files/DGII_F_606_101010101_202612_REVISION.pdf")
+        self.assertEqual(report_file.is_private, 1)
+        self.assertEqual(report_file.content_type, "application/pdf")
         report_file.insert.assert_called_once_with(ignore_permissions=True)
 
     def test_regenerating_606_reuses_the_report_file_without_hash_suffix(self):
@@ -720,7 +762,15 @@ class FiscalReportTextTests(unittest.TestCase):
                     account_head="ITBIS - TEST",
                     description="ITBIS",
                     base_tax_amount_after_discount_amount="18.00",
-                )
+                ),
+                frappe._dict(
+                    account_head="ITBIS Retenido por Pagar - TEST",
+                    description="ITBIS Retenido por Pagar",
+                    tax_amount_after_discount_amount="-9.00",
+                    base_tax_amount_after_discount_amount="-18.00",
+                    category="Total",
+                    add_deduct_tax="Deduct",
+                ),
             ],
             items=[frappe._dict(dgii_isr_withheld="5.00")],
             dgii_606_expense_type="2 - Trabajos, suministros y servicios",
@@ -775,6 +825,7 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["source_document"], "PI-TEST-0001")
         self.assertEqual(rows[0]["source_amount"], "100.00")
         self.assertEqual(rows[0]["gross_total"], "118.00")
+        self.assertEqual(rows[0]["itbis_withheld"], "18.00")
         self.assertEqual(rows[0]["issue_date"], "2025-01-15")
         self.assertEqual(rows[0]["expense_type"], "2 - Trabajos, suministros y servicios")
         self.assertEqual(rows[0]["services_amount"], "40.00")
