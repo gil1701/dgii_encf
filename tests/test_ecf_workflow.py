@@ -44,6 +44,18 @@ class ECFValidationWorkflowTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "no coincide con su XML firmado"):
                 ecf_document_controller._assert_deferred_submission_configuration(document, settings, xml)
+
+    def test_deferred_configuration_parses_unicode_xml_with_encoding_declaration(self):
+        document = SimpleNamespace(deferred_submission=0, ecf_type="32")
+        settings = SimpleNamespace(environment="TesteCF", dgii_deferred_submission_authorized=0)
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            "<ECF><Encabezado><IdDoc><IndicadorEnvioDiferido>0</IndicadorEnvioDiferido>"
+            "</IdDoc></Encabezado></ECF>"
+        )
+
+        ecf_document_controller._assert_deferred_submission_configuration(document, settings, xml)
+
     def test_deadline_scheduler_marks_only_past_due_unsent_deferred_documents(self):
         now = datetime(2026, 12, 9, 7, 18, 1)
         get_all = Mock(return_value=[SimpleNamespace(name="ECF-1")])
@@ -308,6 +320,144 @@ class ECFValidationWorkflowTests(unittest.TestCase):
                 ("error", "broken", "DGII temporalmente no disponible"),
             ],
         )
+
+
+class ECFDocumentImmutabilityTests(unittest.TestCase):
+    @staticmethod
+    def _document(**values):
+        class DocumentStub(SimpleNamespace):
+            def get(self, fieldname):
+                return getattr(self, fieldname, None)
+
+        return DocumentStub(**values)
+
+    @staticmethod
+    def _fake_frappe():
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        return SimpleNamespace(ValidationError=ValueError, throw=throw)
+
+    def _validate(self, current, previous):
+        with patch.object(ecf_document_controller, "frappe", self._fake_frappe()), patch.object(
+            ecf_document_controller, "_", lambda message: message
+        ):
+            ecf_document_controller.ECFDocument._validate_fiscal_payload_immutability(
+                current, previous
+            )
+
+    def test_signed_document_rejects_changes_to_fiscal_identity_and_amount(self):
+        previous = self._document(
+            company="Company A",
+            sales_invoice="SINV-0001",
+            ecf_type="31",
+            encf="E310000000001",
+            grand_total="100.00",
+            signed_xml="/private/files/signed.xml",
+            dgii_status="No enviado",
+        )
+        current = self._document(
+            company="Company B",
+            sales_invoice="SINV-0001",
+            ecf_type="31",
+            encf="E310000000001",
+            grand_total="100.00",
+            signed_xml="/private/files/signed.xml",
+            dgii_status="No enviado",
+        )
+
+        with self.assertRaisesRegex(ValueError, "inmutables"):
+            self._validate(current, previous)
+
+    def test_signed_xml_cannot_be_replaced(self):
+        previous = self._document(
+            encf="E310000000001",
+            signed_xml="/private/files/signed.xml",
+            dgii_status="No enviado",
+        )
+        current = self._document(
+            encf="E310000000001",
+            signed_xml="/private/files/other-signed.xml",
+            dgii_status="No enviado",
+        )
+
+        with self.assertRaisesRegex(ValueError, "inmutables"):
+            self._validate(current, previous)
+
+    def test_transmitted_document_is_locked_even_if_signed_file_is_missing(self):
+        previous = self._document(encf="E310000000001", dgii_status="Envío incierto")
+        current = self._document(encf="E310000000002", dgii_status="Envío incierto")
+
+        with self.assertRaisesRegex(ValueError, "inmutables"):
+            self._validate(current, previous)
+
+    def test_unsigned_document_without_generated_xml_can_still_be_corrected(self):
+        previous = self._document(
+            encf="E310000000001",
+            grand_total="100.00",
+            dgii_status="No enviado",
+        )
+        current = self._document(
+            encf="E310000000001",
+            grand_total="125.00",
+            dgii_status="No enviado",
+        )
+
+        self._validate(current, previous)
+
+    def test_generated_unsigned_document_locks_its_fiscal_payload(self):
+        previous = self._document(
+            encf="E310000000001",
+            grand_total="100.00",
+            generated_xml="/private/files/unsigned.xml",
+            dgii_status="No enviado",
+        )
+        current = self._document(
+            encf="E310000000001",
+            grand_total="125.00",
+            generated_xml="/private/files/unsigned.xml",
+            dgii_status="No enviado",
+        )
+
+        with self.assertRaisesRegex(ValueError, "inmutables"):
+            self._validate(current, previous)
+
+    def test_workflow_status_and_polling_metadata_remain_mutable(self):
+        previous = self._document(
+            encf="E310000000001",
+            grand_total="100.00",
+            signed_xml="/private/files/signed.xml",
+            dgii_status="En proceso",
+            status_check_attempts=1,
+            dgii_response_message="En proceso",
+        )
+        current = self._document(
+            encf="E310000000001",
+            grand_total="100.00",
+            signed_xml="/private/files/signed.xml",
+            dgii_status="Aceptado",
+            status_check_attempts=2,
+            dgii_response_message="Aceptado",
+        )
+
+        self._validate(current, previous)
+
+    def test_anecf_attempt_locks_the_ecf_number_and_identity(self):
+        previous = self._document(
+            encf="E310000000001",
+            anecf_signed_xml="/private/files/anecf.xml",
+            anecf_status="Preparada",
+            dgii_status="No enviado",
+        )
+        current = self._document(
+            encf="E310000000002",
+            anecf_signed_xml="/private/files/anecf.xml",
+            anecf_status="Preparada",
+            dgii_status="No enviado",
+        )
+
+        with self.assertRaisesRegex(ValueError, "inmutables"):
+            self._validate(current, previous)
 
 
 if __name__ == "__main__":

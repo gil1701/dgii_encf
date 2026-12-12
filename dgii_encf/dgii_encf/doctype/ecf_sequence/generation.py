@@ -41,6 +41,28 @@ def _deferred_submission_requested(document):
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def default_sales_invoice_ecf_type(ecf_type, is_return, is_debit_note):
+    """Use the credit-note e-CF type for Sales Invoice returns."""
+    is_credit_note = str(is_return or "").strip().lower() in {"1", "true", "yes", "on"}
+    is_debit_note = str(is_debit_note or "").strip().lower() in {"1", "true", "yes", "on"}
+    if is_credit_note and not is_debit_note:
+        return "34"
+    return ecf_type
+
+
+def apply_sales_invoice_ecf_type_defaults(invoice, method=None):
+    if invoice.get("docstatus") not in (None, 0, "0"):
+        return
+
+    ecf_type = default_sales_invoice_ecf_type(
+        invoice.get("dgii_ecf_type"),
+        invoice.get("is_return"),
+        invoice.get("is_debit_note"),
+    )
+    if ecf_type != invoice.get("dgii_ecf_type"):
+        invoice.set("dgii_ecf_type", ecf_type)
+
+
 def validate_sales_invoice_ecf(invoice, method=None):
     deferred_submission = _deferred_submission_requested(invoice)
     if not is_electronic_invoicing_enabled(invoice.company):

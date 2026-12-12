@@ -24,7 +24,10 @@ VALID_PAYMENT_METHODS = {
     "Notas de crédito",
     "Otra forma",
 }
-MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"
+MODE_OF_PAYMENT_DGII_FIELD = "dgii_encf_payment_method"
+LEGACY_MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"
+SALES_INVOICE_PAYMENT_DGII_FIELD = "dgii_encf_payment_method"
+LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD = "dgii_payment_method"
 CASH_PAYMENT_LIMIT_DOP = Decimal("50000.00")
 BANK_INTERMEDIATION_PAYMENT_METHODS = {
     "Cheque",
@@ -41,20 +44,27 @@ def get_dgii_payment_methods_for_modes(mode_of_payments, frappe_module=None):
     mode_names = sorted({str(name).strip() for name in mode_of_payments or [] if str(name or "").strip()})
     if not mode_names:
         return {}
-    if not frappe_api.get_meta("Mode of Payment").has_field(MODE_OF_PAYMENT_DGII_FIELD):
+    mode_meta = frappe_api.get_meta("Mode of Payment")
+    mapping_fields = [
+        fieldname
+        for fieldname in (MODE_OF_PAYMENT_DGII_FIELD, LEGACY_MODE_OF_PAYMENT_DGII_FIELD)
+        if mode_meta.has_field(fieldname)
+    ]
+    if not mapping_fields:
         return {name: "" for name in mode_names}
 
+    fields = ["name", *mapping_fields]
     rows = []
     for offset in range(0, len(mode_names), 500):
         rows.extend(
             frappe_api.get_all(
                 "Mode of Payment",
                 filters={"name": ["in", mode_names[offset : offset + 500]]},
-                fields=["name", MODE_OF_PAYMENT_DGII_FIELD],
+                fields=fields,
             )
         )
     return {
-        row.name: str(row.get(MODE_OF_PAYMENT_DGII_FIELD) or "").strip()
+        row.name: _mode_payment_classification(row)
         for row in rows
     }
 
@@ -65,6 +75,41 @@ def get_dgii_payment_method_for_mode(mode_of_payment, frappe_module=None):
     if not mode_name:
         return ""
     return get_dgii_payment_methods_for_modes([mode_name], frappe_module).get(mode_name, "")
+
+
+def _mode_payment_classification(row):
+    return str(
+        row.get(MODE_OF_PAYMENT_DGII_FIELD) or row.get(LEGACY_MODE_OF_PAYMENT_DGII_FIELD) or ""
+    ).strip()
+
+
+def prepare_sales_invoice_payment_classifications(doc, method=None):
+    """Snapshot explicit Mode of Payment mappings on draft POS invoice payment rows."""
+    if int(doc.get("docstatus") or 0) != 0 or int(doc.get("is_pos") or 0) != 1:
+        return
+
+    payment_rows = doc.get("payments") or []
+    mode_names = [row.get("mode_of_payment") for row in payment_rows if row.get("mode_of_payment")]
+    if not mode_names or not frappe.get_meta("Sales Invoice Payment").has_field(
+        SALES_INVOICE_PAYMENT_DGII_FIELD
+    ):
+        return
+
+    mappings = get_dgii_payment_methods_for_modes(mode_names, frappe)
+    payment_meta = frappe.get_meta("Sales Invoice Payment")
+    has_legacy_snapshot = payment_meta.has_field(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
+    for row in payment_rows:
+        mode_name = str(row.get("mode_of_payment") or "").strip()
+        if not mode_name:
+            continue
+        snapshot = row.get(SALES_INVOICE_PAYMENT_DGII_FIELD)
+        if not snapshot and has_legacy_snapshot:
+            snapshot = row.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
+        if snapshot:
+            if not row.get(SALES_INVOICE_PAYMENT_DGII_FIELD):
+                row[SALES_INVOICE_PAYMENT_DGII_FIELD] = snapshot
+            continue
+        row[SALES_INVOICE_PAYMENT_DGII_FIELD] = mappings.get(mode_name, "")
 
 
 def validate_purchase_invoice_cash_payment(doc, method=None):
@@ -356,8 +401,16 @@ def _get_posted_pos_invoice_payments(company, invoice_names, invoice_rates):
     invoice_names = [invoice.name for invoice in invoices]
     invoice_posting_dates = {invoice.name: invoice.posting_date for invoice in invoices}
     payment_fields = ["parent", "amount", "base_amount", "idx"]
-    if frappe.get_meta("Sales Invoice Payment").has_field("dgii_payment_method"):
-        payment_fields.append("dgii_payment_method")
+    payment_meta = frappe.get_meta("Sales Invoice Payment")
+    snapshot_fields = [
+        fieldname
+        for fieldname in (
+            SALES_INVOICE_PAYMENT_DGII_FIELD,
+            LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD,
+        )
+        if payment_meta.has_field(fieldname)
+    ]
+    payment_fields.extend(snapshot_fields)
 
     payment_rows = []
     for offset in range(0, len(invoice_names), 500):
@@ -385,12 +438,20 @@ def _get_posted_pos_invoice_payments(company, invoice_names, invoice_rates):
         )
         grouped.setdefault(invoice_name, []).append(
             {
-                "payment_method": payment.get("dgii_payment_method") or "",
+                "payment_method": _payment_row_classification(payment),
                 "amount": str(amount),
                 "posting_date": invoice_posting_dates.get(invoice_name),
             }
         )
     return grouped
+
+
+def _payment_row_classification(row):
+    return str(
+        row.get(SALES_INVOICE_PAYMENT_DGII_FIELD)
+        or row.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
+        or ""
+    ).strip()
 
 
 def validate_payment_entry_dgii_method(doc, method=None):

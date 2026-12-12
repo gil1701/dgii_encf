@@ -75,15 +75,126 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
 )
 
 
+ECF_FISCAL_PAYLOAD_FIELDS = (
+    "company",
+    "sales_invoice",
+    "purchase_invoice",
+    "minor_expense",
+    "ecf_type",
+    "encf",
+    "ecf_sequence",
+    "sequence_expiry_date",
+    "issue_date",
+    "buyer_rnc",
+    "buyer_name",
+    "buyer_foreign_id",
+    "buyer_country",
+    "modified_ecf_document",
+    "modified_ecf_encf",
+    "modified_ecf_issue_date",
+    "modified_ecf_total",
+    "modification_code",
+    "modification_reason",
+    "export_destination_country",
+    "export_shipment_date",
+    "export_shipment_number",
+    "export_container_number",
+    "export_port_of_loading",
+    "export_delivery_terms",
+    "export_fob_total",
+    "export_insurance",
+    "export_freight",
+    "export_other_charges",
+    "export_customs_regime",
+    "export_port_of_exit",
+    "export_port_of_discharge",
+    "currency",
+    "grand_total",
+    "generated_xml",
+    "signed_xml",
+    "submission_xml",
+    "security_code",
+    "dgii_environment",
+    "contingency_replacement",
+    "contingency_record",
+    "contingency_receipt_number",
+    "deferred_submission",
+    "deferred_submission_deadline_hours",
+    "deferred_submission_deadline_at",
+    "anecf_signed_xml",
+    "anecf_payload_hash",
+)
+ECF_FISCAL_AMOUNT_FIELDS = frozenset(
+    {
+        "modified_ecf_total",
+        "export_fob_total",
+        "export_insurance",
+        "export_freight",
+        "export_other_charges",
+        "grand_total",
+    }
+)
+ECF_FISCAL_BOOLEAN_FIELDS = frozenset({"contingency_replacement", "deferred_submission"})
+
+
+def _document_field_value(document, fieldname):
+    getter = getattr(document, "get", None)
+    if callable(getter):
+        return getter(fieldname)
+    return getattr(document, fieldname, None)
+
+
+def _normalize_fiscal_field_value(fieldname, value):
+    if fieldname in ECF_FISCAL_AMOUNT_FIELDS:
+        try:
+            return Decimal(str(value or 0)).normalize()
+        except (ArithmeticError, ValueError):
+            return value
+    if fieldname in ECF_FISCAL_BOOLEAN_FIELDS:
+        return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+    if value in (None, ""):
+        return None
+    return str(value)
+
+
+def _ecf_fiscal_payload_is_committed(document):
+    if any(
+        _document_field_value(document, fieldname)
+        for fieldname in (
+            "generated_xml",
+            "signed_xml",
+            "submission_xml",
+            "track_id",
+            "submission_last_attempt_at",
+            "submission_idempotency_key",
+            "submission_payload_hash",
+            "anecf_signed_xml",
+            "anecf_last_attempt_at",
+            "anecf_payload_hash",
+        )
+    ):
+        return True
+
+    dgii_status = _document_field_value(document, "dgii_status")
+    if dgii_status not in (None, "", "No enviado"):
+        return True
+
+    anecf_status = _document_field_value(document, "anecf_status")
+    return anecf_status not in (None, "", "No solicitada")
+
+
 class ECFDocument(Document):
     def validate(self):
         if self.is_new():
             ensure_electronic_invoicing_enabled(self.company)
 
+        previous = None
         if not self.is_new():
             previous = self.get_doc_before_save()
-            if previous and self.dgii_status != previous.dgii_status:
-                self.dgii_status = previous.dgii_status
+            if previous:
+                self._validate_fiscal_payload_immutability(previous)
+                if self.dgii_status != previous.dgii_status:
+                    self.dgii_status = previous.dgii_status
 
         try:
             self.encf = validate_encf(self.encf, self.ecf_type)
@@ -129,6 +240,8 @@ class ECFDocument(Document):
 
         if not self.signed_xml:
             self.xml_validation_status = "Pendiente"
+            if previous:
+                self._validate_fiscal_payload_immutability(previous)
             return
 
         file_name = frappe.db.get_value("File", {"file_url": self.signed_xml}, "name")
@@ -158,6 +271,31 @@ class ECFDocument(Document):
 
         _validate_credit_note_xml(self, xml_content)
         self.xml_validation_status = "Firmado y válido (XSD 1.0)"
+        if previous:
+            self._validate_fiscal_payload_immutability(previous)
+
+    def _validate_fiscal_payload_immutability(self, previous):
+        if not _ecf_fiscal_payload_is_committed(previous):
+            return
+
+        changed_fields = [
+            fieldname
+            for fieldname in ECF_FISCAL_PAYLOAD_FIELDS
+            if _normalize_fiscal_field_value(
+                fieldname, _document_field_value(self, fieldname)
+            )
+            != _normalize_fiscal_field_value(
+                fieldname, _document_field_value(previous, fieldname)
+            )
+        ]
+        if changed_fields:
+            frappe.throw(
+                _(
+                    "Los datos fiscales de un e-CF cuyo XML fue generado, firmado o enviado "
+                    "son inmutables: {0}."
+                ).format(", ".join(changed_fields)),
+                frappe.ValidationError,
+            )
 
     def on_trash(self):
         frappe.throw(
@@ -1954,6 +2092,8 @@ def _assert_deferred_submission_configuration(document, settings, xml_content):
     deferred_submission = str(document.deferred_submission or "").strip().lower() in {
         "1", "true", "yes", "on"
     }
+    if isinstance(xml_content, str):
+        xml_content = xml_content.encode("utf-8")
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
     try:
         root = etree.fromstring(xml_content, parser)

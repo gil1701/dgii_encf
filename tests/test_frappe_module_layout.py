@@ -336,8 +336,11 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(
             hook_values["doc_events"]["Sales Invoice"]["before_validate"],
             [
+                "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_type_defaults",
+                "dgii_encf.dgii_encf.doctype.ecf_document.credit_note_utils.normalize_credit_note_item_quantities",
                 "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.apply_sales_invoice_ecf_44_exemption",
                 "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.apply_sales_invoice_item_tax_defaults",
+                "dgii_encf.dgii_fiscal_reports.payment_entries.prepare_sales_invoice_payment_classifications",
             ],
         )
         self.assertIn("on_submit", hook_values["doc_events"]["Sales Invoice"])
@@ -524,8 +527,28 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ):
             self.assertIn(field, custom_field_names)
         self.assertNotIn("Payment Entry-dgii_payment_method", custom_field_names)
+        legacy_fiscal_custom_fields = {
+            "Purchase Invoice Item-dgii_withholding_indicator",
+            "Purchase Invoice Item-dgii_itbis_withheld",
+            "Purchase Invoice Item-dgii_isr_withheld",
+            "Purchase Invoice-dgii_606_payment_date",
+            "Purchase Invoice-dgii_606_payment_method",
+            "Purchase Invoice-dgii_ir17_retention_category",
+            "Purchase Invoice-dgii_ir17_taxable_amount",
+            "Payment Entry Reference-dgii_withholding_manual",
+        }
+        self.assertTrue(legacy_fiscal_custom_fields.isdisjoint(custom_field_names))
+        self.assertIn("Payment Entry Reference-dgii_ir17_retention_category", custom_field_names)
+        self.assertIn("Payment Entry Reference-dgii_ir17_taxable_amount", custom_field_names)
+        self.assertIn("Payment Entry Reference-dgii_itbis_withheld_amount", custom_field_names)
+        self.assertIn("Mode of Payment-dgii_encf_payment_method", custom_field_names)
+        self.assertIn("Sales Invoice Payment-dgii_encf_payment_method", custom_field_names)
+        migration = app_package / "patches/remove_legacy_fiscal_custom_fields.py"
+        self.assertTrue(migration.is_file())
+        self.assertIn("remove_legacy_fiscal_custom_fields", (app_package / "patches.txt").read_text())
         payment_entry_logic = (module_path / "payment_entries.py").read_text(encoding="utf-8")
-        self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)
+        self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "dgii_encf_payment_method"', payment_entry_logic)
+        self.assertIn('LEGACY_MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)
         patches = (app_package / "patches.txt").read_text(encoding="utf-8")
         self.assertIn("remove_legacy_payment_entry_dgii_method_field", patches)
         patch_module = app_package / "patches/remove_legacy_payment_entry_dgii_method_field.py"
@@ -759,6 +782,73 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('"return_against": None', debit_note_utils)
         self.assertIn('"sales_invoice": source.return_against', generation)
 
+    def test_sales_invoice_credit_note_defaults_to_ecf_type_34(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+        sales_script = (app_package / "public/js/sales_invoice.js").read_text(encoding="utf-8")
+        generation = (
+            app_package / "dgii_encf/doctype/ecf_sequence/generation.py"
+        ).read_text(encoding="utf-8")
+        translations = (app_package / "translations/es.csv").read_text(encoding="utf-8")
+
+        self.assertIn("apply_sales_invoice_ecf_type_defaults", hooks)
+        self.assertIn("normalize_credit_note_item_quantities", hooks)
+        self.assertIn('invoice.set("dgii_ecf_type", ecf_type)', generation)
+        self.assertIn('frm.set_value("dgii_ecf_type", "34")', sales_script)
+        self.assertIn("set_default_credit_note_ecf_type(frm)", sales_script)
+        self.assertNotIn("credit_note.make_credit_note_from_sales_invoice", sales_script)
+        self.assertNotIn('"Return / Credit Note","Devolución / Nota de Crédito (E34)"', translations)
+        self.assertIn("set_ecf_credit_note_action_label(frm)", sales_script)
+        self.assertIn('const e34_label = `${base_label} (E34)`', sales_script)
+        self.assertIn("frm.doc.dgii_encf && !cint(frm.doc.is_return)", sales_script)
+        self.assertIn("ensure_draft_note_tables_editable(frm)", sales_script)
+
+    def test_credit_and_debit_note_drafts_keep_items_and_taxes_editable(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        sales_script = (app_package / "public/js/sales_invoice.js").read_text(encoding="utf-8")
+
+        self.assertIn("ensure_draft_note_tables_editable(frm)", sales_script)
+        self.assertIn('!cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)', sales_script)
+        self.assertIn('frm.doc.docstatus !== 0', sales_script)
+        self.assertIn('["items", "taxes"]', sales_script)
+        self.assertIn('frm.set_df_property(fieldname, "read_only", 0)', sales_script)
+
+    def test_sales_invoice_native_return_and_date_fields_precede_dgii_fields(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        custom_fields = json.loads(
+            (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+        fields_by_name = {field["name"]: field for field in custom_fields}
+
+        self.assertEqual(
+            fields_by_name["Sales Invoice-dgii_ecf_type"]["insert_after"],
+            "return_against",
+        )
+        self.assertNotIn("Sales Invoice-is_return", fields_by_name)
+        self.assertNotIn("Sales Invoice-posting_date", fields_by_name)
+
+    def test_credit_note_keeps_native_update_outstanding_control_visible(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        sales_script = (app_package / "public/js/sales_invoice.js").read_text(encoding="utf-8")
+        custom_fields = json.loads(
+            (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+
+        self.assertIn("ensure_native_return_outstanding_control_visible(frm)", sales_script)
+        self.assertIn(
+            "const show = Boolean(cint(frm.doc.is_return) && frm.doc.return_against);",
+            sales_script,
+        )
+        self.assertIn(
+            'frm.set_df_property("update_outstanding_for_self", "hidden", !show)', sales_script
+        )
+        self.assertIn('frm.refresh_field("update_outstanding_for_self")', sales_script)
+        self.assertNotIn('frm.set_value("update_outstanding_for_self"', sales_script)
+        self.assertNotIn(
+            "Sales Invoice-update_outstanding_for_self",
+            {field["name"] for field in custom_fields},
+        )
+
     def test_received_ecf_can_be_linked_to_a_supplier_purchase_invoice(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         module_package = app_package / "dgii_encf"
@@ -777,32 +867,43 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         custom_fields = json.loads((app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8"))
         custom_fields_by_name = {field["name"]: field for field in custom_fields}
         self.assertIn("Purchase Invoice-dgii_received_document", custom_fields_by_name)
-        for fieldname in ("dgii_received_ecf_total", "dgii_received_ecf_itbis"):
-            with self.subTest(fieldname=fieldname):
-                field = custom_fields_by_name[f"Purchase Invoice-{fieldname}"]
-                self.assertEqual(field["fieldtype"], "Currency")
-                self.assertEqual(field["options"], "currency")
-                self.assertEqual(field["read_only"], 1)
-        self.assertEqual(custom_fields_by_name["Purchase Invoice-dgii_received_ecf_total"]["insert_after"], "dgii_received_document")
-        self.assertEqual(custom_fields_by_name["Purchase Invoice-dgii_received_ecf_itbis"]["insert_after"], "dgii_received_ecf_total")
-        self.assertIn(
-            "Purchase Invoice-dgii_supplier_created_from_ecf",
-            custom_fields_by_name,
-        )
+        for fieldname in (
+            "dgii_received_ecf_total",
+            "dgii_received_ecf_itbis",
+            "dgii_supplier_created_from_ecf",
+        ):
+            self.assertNotIn(f"Purchase Invoice-{fieldname}", custom_fields_by_name)
+        self.assertEqual(custom_fields_by_name["Purchase Invoice-dgii_606_data_section"]["insert_after"], "dgii_received_document")
         hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
         self.assertIn("link_received_purchase_invoice", hooks)
+        self.assertIn(
+            '"on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.create_ecf_cancellation_followup"',
+            hooks,
+        )
+        sales_invoice_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(encoding="utf-8")
+        self.assertIn("[1, 2].includes(frm.doc.docstatus)", sales_invoice_script)
 
         received_script = (app_package / "public" / "js" / "ecf_received_document.js").read_text(encoding="utf-8")
         self.assertIn("prepare_purchase_invoice_from_received_ecf", received_script)
         purchase_script = (app_package / "public" / "js" / "purchase_invoice.js").read_text(encoding="utf-8")
-        self.assertIn("dgii_supplier_created_from_ecf", purchase_script)
+        self.assertIn('get_value("ECF Received Document", receivedDocument, "supplier_created_from_ecf")', purchase_script)
+        self.assertNotIn("dgii_supplier_created_from_ecf", purchase_script)
 
         purchase_controller = (
             module_package / "doctype" / "ecf_document" / "purchase_invoice.py"
         ).read_text(encoding="utf-8")
         self.assertIn("validate_received_ecf_totals", purchase_controller)
-        self.assertIn('"dgii_received_ecf_total": received.total', purchase_controller)
-        self.assertIn('"dgii_received_ecf_itbis": _received_ecf_itbis(received)', purchase_controller)
+        self.assertIn('"bill_no": received.encf', purchase_controller)
+        self.assertIn('"bill_date": _purchase_bill_date(received.issue_date)', purchase_controller)
+        self.assertIn("def _get_linked_received_ecf_totals(invoice):", purchase_controller)
+        self.assertIn('"ECF Received Document",\n        received_name,\n        ["total", "total_itbis"]', purchase_controller)
+        self.assertNotIn('"dgii_received_ecf_total":', purchase_controller)
+        self.assertNotIn('"dgii_received_ecf_itbis":', purchase_controller)
+
+        patches = (app_package / "patches.txt").read_text(encoding="utf-8")
+        self.assertIn("remove_legacy_purchase_invoice_received_ecf_fields", patches)
+        migration = (app_package / "patches" / "remove_legacy_purchase_invoice_received_ecf_fields.py").read_text(encoding="utf-8")
+        self.assertIn("def execute()", migration)
 
     def test_purchase_invoice_queries_received_ecf_and_offers_print_after_acceptance(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -1096,6 +1197,53 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             with self.subTest(ecf_type=ecf_type):
                 self.assertIn(f'"{ecf_type}"', list_script)
 
+    def test_ecf_document_payload_becomes_immutable_after_generation(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf" / "doctype" / "ecf_document"
+        controller = (module_package / "ecf_document.py").read_text(encoding="utf-8")
+        form_script = (app_package / "public" / "js" / "ecf_document.js").read_text(
+            encoding="utf-8"
+        )
+        doctype = json.loads((module_package / "ecf_document.json").read_text(encoding="utf-8"))
+        fields = {field["fieldname"]: field for field in doctype["fields"]}
+        controller_tree = ast.parse(controller)
+        server_payload_fields = next(
+            ast.literal_eval(node.value)
+            for node in controller_tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name)
+                and target.id == "ECF_FISCAL_PAYLOAD_FIELDS"
+                for target in node.targets
+            )
+        )
+        client_payload_fields = {
+            line.strip().rstrip(",").strip('"')
+            for line in form_script.split("const IMMUTABLE_ECF_PAYLOAD_FIELDS = [", 1)[1]
+            .split("];", 1)[0]
+            .splitlines()
+            if line.strip()
+        }
+
+        self.assertIn("self._validate_fiscal_payload_immutability(previous)", controller)
+        self.assertIn('"generated_xml"', controller)
+        self.assertIn('"anecf_signed_xml"', controller)
+        self.assertIn("function lock_ecf_payload_fields(frm)", form_script)
+        self.assertIn('frm.set_df_property(fieldname, "read_only", 1)', form_script)
+        self.assertEqual(set(server_payload_fields), client_payload_fields)
+        self.assertEqual(fields["signed_xml"]["read_only"], 1)
+        for fieldname in (
+            "company",
+            "sales_invoice",
+            "ecf_type",
+            "encf",
+            "issue_date",
+            "grand_total",
+            "generated_xml",
+        ):
+            with self.subTest(fieldname=fieldname):
+                self.assertIn(f'"{fieldname}"', form_script)
+
     def test_low_value_consumer_invoice_uses_rfce_and_can_query_without_track_id(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         controller = (
@@ -1346,7 +1494,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("on_delivery_start=mark_recipient_request_started", delivery)
         self.assertIn("recipient_acknowledgement_file", ecf_fields)
         self.assertEqual(ecf_fields["recipient_directory_entry"]["options"], "DGII Electronic Issuer")
-        self.assertIn("is_ri_alternative_allowed", printing)
+        self.assertNotIn("recipient_directory_status", printing)
+        self.assertNotIn("recipient_directory_status", invoice_controller)
         self.assertIn("accepted_printable", invoice_controller)
         self.assertIn("is_contingency_ri_allowed", invoice_controller)
         self.assertIn("is_deferred_submission_ri_allowed", invoice_controller)

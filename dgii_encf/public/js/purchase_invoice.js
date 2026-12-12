@@ -12,15 +12,13 @@ frappe.ui.form.on("Purchase Invoice", {
 
 function refresh_purchase_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
+	const invoiceName = frm.doc.name;
 	refresh_purchase_invoice_received_ecf_print_button(frm);
 	const has_ecf_record = Boolean(frm.doc.dgii_received_document || frm.doc.dgii_generated_encf || frm.doc.dgii_encf);
 	const fields = [
 		"dgii_ecf_type",
 		"dgii_encf",
 		"dgii_received_document",
-		"dgii_received_ecf_total",
-		"dgii_received_ecf_itbis",
-		"dgii_supplier_created_from_ecf",
 		"dgii_generate_ecf_type",
 		"dgii_generated_encf",
 	];
@@ -36,16 +34,24 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 		fields.forEach((fieldname) => {
 			frm.set_df_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
 		});
-		if (frm.doc.dgii_supplier_created_from_ecf) {
-			frm.set_intro(
-				__("Este proveedor fue creado desde los datos del e-CF recibido. Verifica el RNC/cédula, la razón social y los datos comerciales antes de contabilizar la factura."),
-				"yellow"
-			);
-		}
 		if (frm.doc.dgii_received_document) {
 			frm.add_custom_button(__("Abrir e-CF recibido"), () => {
 				frappe.set_route("Form", "ECF Received Document", frm.doc.dgii_received_document);
 			}, __("e-CF"));
+			const receivedDocument = frm.doc.dgii_received_document;
+			frappe.db
+				.get_value("ECF Received Document", receivedDocument, "supplier_created_from_ecf")
+				.then((response) => {
+					if (
+						frm.doc.name !== invoiceName ||
+						frm.doc.dgii_received_document !== receivedDocument ||
+						!response.message?.supplier_created_from_ecf
+					) return;
+					frm.set_intro(
+						__("El proveedor fue creado desde los datos del e-CF recibido. Verifica el RNC/cédula, la razón social y los datos comerciales antes de contabilizar la factura."),
+						"yellow"
+					);
+				});
 		}
 		if (frm.doc.docstatus === 1 && frm.doc.dgii_generated_encf) {
 			frm.add_custom_button(__("Abrir e-CF"), () => {

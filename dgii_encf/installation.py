@@ -1,5 +1,6 @@
 import ast
 import json
+import re
 from pathlib import Path
 
 import frappe
@@ -36,6 +37,10 @@ REQUIRED_DOCTYPES = {
     "DGII Fiscal Report IR17",
     "DGII Fiscal Report IR17 Invoice",
     "DGII Fiscal Report IR17 Payment",
+}
+REQUIRED_PAYMENT_CUSTOM_FIELDS = {
+    "Mode of Payment-dgii_encf_payment_method",
+    "Sales Invoice Payment-dgii_encf_payment_method",
 }
 
 
@@ -110,6 +115,242 @@ def remove_legacy_payment_entry_dgii_method_field():
     field_name = "Payment Entry-dgii_payment_method"
     if frappe.db.exists("Custom Field", field_name):
         frappe.delete_doc("Custom Field", field_name, ignore_permissions=True)
+
+
+LEGACY_FISCAL_CUSTOM_FIELDS = (
+    ("Purchase Invoice Item", "dgii_withholding_indicator", "!=", "", "amount"),
+    ("Purchase Invoice Item", "dgii_itbis_withheld", "!=", 0, "amount"),
+    ("Purchase Invoice Item", "dgii_isr_withheld", "!=", 0, "amount"),
+    ("Purchase Invoice", "dgii_606_payment_date", "is", "set", "dgii_606_goods_amount"),
+    ("Purchase Invoice", "dgii_606_payment_method", "!=", "", "dgii_606_goods_amount"),
+    (
+        "Purchase Invoice",
+        "dgii_ir17_retention_category",
+        "!=",
+        "",
+        "dgii_606_isr_retention_type",
+    ),
+    (
+        "Purchase Invoice",
+        "dgii_ir17_taxable_amount",
+        "!=",
+        0,
+        "dgii_606_isr_retention_type",
+    ),
+    (
+        "Payment Entry Reference",
+        "dgii_withholding_manual",
+        "!=",
+        0,
+        "dgii_ir17_withheld_amount",
+    ),
+)
+
+
+def remove_legacy_fiscal_custom_fields():
+    """Delete unused fiscal fields only when empty; preserve populated history read-only."""
+    removed = []
+    retained = []
+
+    for doctype, fieldname, operator, value, safe_anchor in LEGACY_FISCAL_CUSTOM_FIELDS:
+        custom_field = f"{doctype}-{fieldname}"
+        if not frappe.db.exists("Custom Field", custom_field):
+            continue
+
+        if frappe.db.has_column(doctype, fieldname):
+            nonempty_count = int(
+                frappe.db.count(doctype, {fieldname: [operator, value]}) or 0
+            )
+        else:
+            nonempty_count = 0
+
+        if nonempty_count:
+            frappe.db.set_value(
+                "Custom Field",
+                custom_field,
+                {
+                    "hidden": 1,
+                    "read_only": 1,
+                    "allow_on_submit": 0,
+                    "no_copy": 1,
+                    "insert_after": safe_anchor,
+                },
+                update_modified=False,
+            )
+            retained.append({"name": custom_field, "nonempty_count": nonempty_count})
+        else:
+            frappe.delete_doc("Custom Field", custom_field, ignore_permissions=True)
+            removed.append(custom_field)
+
+    if retained:
+        frappe.logger("dgii_encf").warning(
+            "Se conservaron campos fiscales legados con datos históricos, ocultos y de solo lectura: %s",
+            ", ".join(f"{field['name']} ({field['nonempty_count']})" for field in retained),
+        )
+
+    return {"removed": removed, "retained": retained}
+
+
+def normalize_retained_legacy_fiscal_field_anchors():
+    """Keep any data-bearing legacy fields hidden and anchored to valid fields."""
+    normalized = []
+
+    for doctype, fieldname, _operator, _value, safe_anchor in LEGACY_FISCAL_CUSTOM_FIELDS:
+        custom_field = f"{doctype}-{fieldname}"
+        if not frappe.db.exists("Custom Field", custom_field):
+            continue
+
+        frappe.db.set_value(
+            "Custom Field",
+            custom_field,
+            {
+                "hidden": 1,
+                "read_only": 1,
+                "allow_on_submit": 0,
+                "no_copy": 1,
+                "insert_after": safe_anchor,
+            },
+            update_modified=False,
+        )
+        normalized.append(custom_field)
+
+    return normalized
+
+
+def remove_legacy_purchase_invoice_received_ecf_fields():
+    """Remove duplicated e-CF snapshots only after legacy invoices retain a valid link."""
+    fieldnames = (
+        "dgii_received_ecf_total",
+        "dgii_received_ecf_itbis",
+        "dgii_supplier_created_from_ecf",
+    )
+    fields = [
+        fieldname
+        for fieldname in fieldnames
+        if frappe.db.exists("Custom Field", f"Purchase Invoice-{fieldname}")
+        and frappe.db.has_column("Purchase Invoice", fieldname)
+    ]
+    if not fields:
+        return {"removed": [], "retained": []}
+
+    link_field = "dgii_received_document"
+    if not frappe.db.has_column("Purchase Invoice", link_field):
+        _retain_legacy_purchase_invoice_ecf_fields(fields)
+        return {"removed": [], "retained": fields}
+
+    if frappe.db.exists("Custom Field", "Purchase Invoice-dgii_606_data_section"):
+        frappe.db.set_value(
+            "Custom Field",
+            "Purchase Invoice-dgii_606_data_section",
+            "insert_after",
+            link_field,
+            update_modified=False,
+        )
+
+    invoice_fields = ["name", "company", "supplier", "bill_no", link_field]
+    if frappe.db.has_column("Purchase Invoice", "dgii_encf"):
+        invoice_fields.append("dgii_encf")
+    selected_fields = ", ".join(f"`{fieldname}`" for fieldname in invoice_fields)
+    legacy_conditions = " OR ".join(
+        f"IFNULL(`{fieldname}`, 0) != 0" for fieldname in fields
+    )
+    legacy_values = ", ".join(
+        f"IFNULL(`{fieldname}`, 0) AS `{fieldname}`" for fieldname in fields
+    )
+    invoices = frappe.db.sql(
+        f"SELECT {selected_fields}, {legacy_values} "
+        f"FROM `tabPurchase Invoice` WHERE {legacy_conditions}",
+        as_dict=True,
+    )
+
+    unresolved = []
+    for invoice in invoices:
+        supplier_rnc = re.sub(
+            r"\D", "", str(frappe.db.get_value("Supplier", invoice.supplier, "tax_id") or "")
+        )
+        encf = str(invoice.get("dgii_encf") or invoice.get("bill_no") or "").strip()
+        received_name = invoice.get(link_field)
+        if received_name:
+            received = frappe.db.get_value(
+                "ECF Received Document",
+                received_name,
+                ["name", "company", "rnc_emisor", "encf", "purchase_invoice"],
+                as_dict=True,
+            )
+        elif supplier_rnc and encf:
+            received = frappe.db.get_value(
+                "ECF Received Document",
+                {
+                    "source_key": f"ECF-{supplier_rnc}-{encf}",
+                    "company": invoice.company,
+                },
+                ["name", "company", "rnc_emisor", "encf", "purchase_invoice"],
+                as_dict=True,
+            )
+        else:
+            received = None
+
+        if received and _legacy_received_ecf_matches_invoice(received, invoice, supplier_rnc, encf):
+            if not received.get("purchase_invoice"):
+                frappe.db.set_value(
+                    "ECF Received Document",
+                    received.name,
+                    "purchase_invoice",
+                    invoice.name,
+                    update_modified=False,
+                )
+            if not invoice.get(link_field):
+                frappe.db.set_value(
+                    "Purchase Invoice",
+                    invoice.name,
+                    link_field,
+                    received.name,
+                    update_modified=False,
+                )
+
+        if not received or not _legacy_received_ecf_matches_invoice(
+            received, invoice, supplier_rnc, encf
+        ):
+            unresolved.append(invoice.name)
+
+    if unresolved:
+        _retain_legacy_purchase_invoice_ecf_fields(fields)
+        frappe.logger("dgii_encf").warning(
+            "Se conservaron los campos históricos de e-CF en Purchase Invoice; "
+            "no fue posible vincular de forma inequívoca los documentos: %s",
+            ", ".join(unresolved),
+        )
+        return {"removed": [], "retained": fields, "unresolved": unresolved}
+
+    for fieldname in fields:
+        frappe.delete_doc(
+            "Custom Field", f"Purchase Invoice-{fieldname}", ignore_permissions=True
+        )
+    return {"removed": fields, "retained": []}
+
+
+def _legacy_received_ecf_matches_invoice(received, invoice, supplier_rnc, encf):
+    return bool(
+        received
+        and received.get("name")
+        and received.get("company") == invoice.company
+        and re.sub(r"\D", "", str(received.get("rnc_emisor") or "")) == supplier_rnc
+        and str(received.get("encf") or "").strip() == encf
+        and (
+            not received.get("purchase_invoice")
+            or str(received.get("purchase_invoice")).strip() == str(invoice.name).strip()
+        )
+    )
+
+
+def _retain_legacy_purchase_invoice_ecf_fields(fieldnames):
+    for fieldname in fieldnames:
+        frappe.db.set_value(
+            "Custom Field",
+            f"Purchase Invoice-{fieldname}",
+            {"hidden": 1, "read_only": 1},
+            update_modified=False,
+        )
 
 
 def _find_company_itbis_accounts(company):
@@ -198,22 +439,25 @@ def verify_app_installation():
     if not name_filter:
         frappe.throw("No se pudo determinar qué Custom Fields instala dgii_encf desde hooks.py.")
     custom_field_names = set(name_filter[2])
+    required_custom_field_names = custom_field_names | REQUIRED_PAYMENT_CUSTOM_FIELDS
 
     custom_fields_path = app_path / "fixtures" / "custom_field.json"
     with custom_fields_path.open(encoding="utf-8") as custom_fields_file:
         custom_fields = json.load(custom_fields_file)
     available_custom_field_names = {field.get("name") for field in custom_fields if field.get("name")}
-    missing_custom_field_definitions = sorted(custom_field_names - available_custom_field_names)
+    missing_custom_field_definitions = sorted(required_custom_field_names - available_custom_field_names)
 
     missing_doctypes = sorted(
         name for name in REQUIRED_DOCTYPES | doctype_names if not frappe.db.exists("DocType", name)
     )
     missing_custom_fields = sorted(
-        name for name in custom_field_names if not frappe.db.exists("Custom Field", name)
+        name for name in required_custom_field_names if not frappe.db.exists("Custom Field", name)
     )
     missing_print_formats = sorted(
         name for name in PRINT_FORMATS if not frappe.db.exists("Print Format", name)
     )
+    missing_python_modules = _missing_app_hook_modules(app_path, hooks_tree)
+    missing_patch_modules = _missing_patch_modules(app_path)
     missing = []
     if missing_definitions:
         missing.append("Definiciones DocType no distribuidas: " + ", ".join(missing_definitions))
@@ -227,6 +471,10 @@ def verify_app_installation():
         missing.append("Custom Fields: " + ", ".join(missing_custom_fields))
     if missing_print_formats:
         missing.append("Print Formats: " + ", ".join(missing_print_formats))
+    if missing_python_modules:
+        missing.append("Módulos Python de hooks no distribuidos: " + ", ".join(missing_python_modules))
+    if missing_patch_modules:
+        missing.append("Módulos de patches no distribuidos: " + ", ".join(missing_patch_modules))
     if missing:
         frappe.throw(
             "La instalación de dgii_encf quedó incompleta. Elementos faltantes: "
@@ -240,3 +488,50 @@ def verify_app_installation():
         "custom_fields": len(custom_field_names),
         "print_formats": len(PRINT_FORMATS),
     }
+
+
+def _missing_app_hook_modules(app_path, hooks_tree):
+    hook_names = {"doc_events", "scheduler_events", "jinja", "after_install", "after_migrate", "after_sync"}
+    hook_values = {
+        target.id: ast.literal_eval(node.value)
+        for node in hooks_tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Constant))
+        for target in node.targets
+        if isinstance(target, ast.Name) and target.id in hook_names
+    }
+    module_names = set()
+    stack = [hook_values.get(name) for name in hook_names]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            stack.extend(value.values())
+        elif isinstance(value, (list, tuple)):
+            stack.extend(value)
+        elif isinstance(value, str) and value.startswith("dgii_encf.") and "." in value:
+            module_names.add(value.rsplit(".", 1)[0])
+
+    missing = []
+    for module_name in sorted(module_names):
+        relative_name = module_name.removeprefix("dgii_encf.")
+        module_path = app_path.joinpath(*relative_name.split("."))
+        if not module_path.with_suffix(".py").is_file() and not (module_path / "__init__.py").is_file():
+            missing.append(module_name)
+    return missing
+
+
+def _missing_patch_modules(app_path):
+    patches_path = app_path / "patches.txt"
+    if not patches_path.is_file():
+        return ["patches.txt"]
+
+    missing = []
+    for line in patches_path.read_text(encoding="utf-8").splitlines():
+        module_name = line.split("#", 1)[0].strip()
+        if not module_name.startswith("dgii_encf.patches."):
+            continue
+        relative_name = module_name.removeprefix("dgii_encf.")
+        module_path = app_path.joinpath(*relative_name.split("."))
+        if not module_path.with_suffix(".py").is_file() and not (module_path / "__init__.py").is_file():
+            missing.append(module_name)
+    return missing

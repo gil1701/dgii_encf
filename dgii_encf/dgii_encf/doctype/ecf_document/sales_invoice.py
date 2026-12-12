@@ -2,7 +2,6 @@ import frappe
 from frappe import _
 
 from dgii_encf.dgii_encf.doctype.ecf_document.recipient_delivery import RETRYABLE_DELIVERY_STATUSES
-from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_anecf_state_blocking,
     is_contingency_ri_allowed,
@@ -30,7 +29,6 @@ def get_sales_invoice_ecf_state(name):
             "signed_xml",
             "deferred_submission",
             "track_id",
-            "recipient_directory_status",
             "buyer_delivery_status",
             "contingency_replacement",
         ],
@@ -44,7 +42,6 @@ def get_sales_invoice_ecf_state(name):
         not is_cancelled
         and not is_contingency_replacement(document.contingency_replacement)
         and document.dgii_status in {"Aceptado", "Aceptado condicional"}
-        and is_ri_alternative_allowed(document.recipient_directory_status)
     )
     contingency_printable = is_contingency_ri_allowed(
         document.dgii_status,

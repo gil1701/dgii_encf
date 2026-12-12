@@ -68,10 +68,6 @@ def normalize_rnc(value):
     return re.sub(r"[^0-9]", "", str(value or ""))
 
 
-def is_ri_alternative_allowed(directory_status):
-    return directory_status in {"No registrado", "Encontrado", "Sin RNC para consultar"}
-
-
 def build_recipient_service_url(service_base_url, service_path):
     """Append a documented receiver route to an HTTPS base URL from the DGII directory."""
     parsed = _parse_secure_url(service_base_url)

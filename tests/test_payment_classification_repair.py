@@ -28,7 +28,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
             parent="POS-SINV-001",
             mode_of_payment="Cash",
             amount="50.00",
-            dgii_payment_method="",
+            dgii_encf_payment_method="",
         )
         self.comment_docs = []
 
@@ -45,7 +45,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
             if doctype == "Sales Invoice Payment":
                 return [self.payment]
             if doctype == "Mode of Payment":
-                return [AttrDict(name="Cash", posnext_dgii_payment_method="Efectivo")]
+                return [AttrDict(name="Cash", dgii_encf_payment_method="Efectivo")]
             self.fail(f"Unexpected query for {doctype}")
 
         def get_value(doctype, name, fieldname, **kwargs):
@@ -63,7 +63,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
                     parent=self.payment.parent,
                     mode_of_payment=self.payment.mode_of_payment,
                     amount=self.payment.amount,
-                    dgii_payment_method=self.payment.dgii_payment_method,
+                    dgii_encf_payment_method=self.payment.dgii_encf_payment_method,
                 )
             if doctype == "Mode of Payment":
                 return "Efectivo"
@@ -115,7 +115,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
         self.fake_frappe.db.set_value.assert_called_once_with(
             "Sales Invoice Payment",
             "PAY-ROW-001",
-            "dgii_payment_method",
+            "dgii_encf_payment_method",
             "Efectivo",
             update_modified=False,
         )
@@ -133,7 +133,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
             parent="POS-SINV-001",
             mode_of_payment="Cash",
             amount="25.00",
-            dgii_payment_method="",
+            dgii_encf_payment_method="",
         )
         original_get_all = self.fake_frappe.get_all.side_effect
 
@@ -153,7 +153,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
         self.fake_frappe.db.set_value.assert_called_once_with(
             "Sales Invoice Payment",
             "PAY-ROW-001",
-            "dgii_payment_method",
+            "dgii_encf_payment_method",
             "Efectivo",
             update_modified=False,
         )
@@ -172,7 +172,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
                 parent=self.payment.parent,
                 mode_of_payment=self.payment.mode_of_payment,
                 amount=self.payment.amount,
-                dgii_payment_method="Tarjeta de crédito",
+                dgii_encf_payment_method="Tarjeta de crédito",
             ),
         ]
 
@@ -195,6 +195,15 @@ class PaymentClassificationRepairTests(unittest.TestCase):
         self.fake_frappe.db.set_value.assert_not_called()
         self.assertEqual(self.comment_docs, [])
 
+    def test_existing_legacy_snapshot_is_not_overwritten_or_repaired_again(self):
+        self.payment["dgii_payment_method"] = "Tarjeta de crédito"
+
+        result = repair_module.repair_pos_payment_classifications("DFR-TEST", apply_changes=0)
+
+        self.assertEqual(result["candidate_count"], 0)
+        self.assertEqual(result["already_classified"], 1)
+        self.fake_frappe.db.set_value.assert_not_called()
+
     def test_apply_does_not_use_a_mode_mapping_that_changed_after_preview_query(self):
         self.fake_frappe.db.get_value.side_effect = [
             AttrDict(
@@ -209,10 +218,21 @@ class PaymentClassificationRepairTests(unittest.TestCase):
                 parent=self.payment.parent,
                 mode_of_payment=self.payment.mode_of_payment,
                 amount=self.payment.amount,
-                dgii_payment_method="",
+                dgii_encf_payment_method="",
             ),
-            "Tarjeta de crédito",
         ]
+        original_get_all = self.fake_frappe.get_all.side_effect
+        mode_mapping_queries = 0
+
+        def get_all(doctype, **kwargs):
+            nonlocal mode_mapping_queries
+            if doctype == "Mode of Payment":
+                mode_mapping_queries += 1
+                method = "Efectivo" if mode_mapping_queries == 1 else "Tarjeta de crédito"
+                return [AttrDict(name="Cash", dgii_encf_payment_method=method)]
+            return original_get_all(doctype, **kwargs)
+
+        self.fake_frappe.get_all.side_effect = get_all
 
         result = repair_module.repair_pos_payment_classifications(
             "DFR-TEST", apply_changes=1, candidate_rows=["PAY-ROW-001"]
@@ -238,7 +258,7 @@ class PaymentClassificationRepairTests(unittest.TestCase):
     def test_rejects_users_without_manager_role(self):
         self.fake_frappe.get_roles.return_value = ["Accounts User"]
 
-        with self.assertRaisesRegex(PermissionError, "Accounts Manager"):
+        with self.assertRaisesRegex(PermissionError, "Gerente de cuentas"):
             repair_module.repair_pos_payment_classifications("DFR-TEST")
 
         self.fake_frappe.get_all.assert_not_called()

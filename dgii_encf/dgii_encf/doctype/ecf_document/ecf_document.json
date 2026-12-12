@@ -356,7 +356,8 @@
   {
    "fieldname": "signed_xml",
    "fieldtype": "Attach",
-   "label": "XML e-CF firmado"
+   "label": "XML e-CF firmado",
+   "read_only": 1
   },
   {
    "fieldname": "submission_xml",

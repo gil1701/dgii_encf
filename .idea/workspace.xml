@@ -12,21 +12,51 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: protect committed e-CF payloads and normalize credit notes&#10;&#10;Prevent changes to fiscal data after an e-CF payload is generated, signed, or submitted, and make committed payload fields read-only. Default sales returns to e-CF type 34 and report credit-note amounts and payments as positive values, with corrected ITBIS withholding allocation.&#10;&#10;Remove obsolete fiscal custom fields through migrations, read supplier-origin information from the received e-CF, and update integration documentation and regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note_utils.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/sales_invoice_cancellation.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/patches/normalize_retained_legacy_fiscal_field_anchors.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/patches/remove_legacy_fiscal_custom_fields.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dgii_encf/patches/remove_legacy_purchase_invoice_received_ecf_fields.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_sales_credit_note.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_sales_invoice_cancellation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/erpnext-posnext-accounting/SKILL.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ANALISIS_INTEGRACION_ERPNEXT.md" beforeDir="false" afterPath="$PROJECT_DIR$/ANALISIS_INTEGRACION_ERPNEXT.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_directory.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_directory.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/sales_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/sales_invoice.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/source_deletion.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/source_deletion.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_received_document/ecf_received_document.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606/dgii_fiscal_report_606.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_607/dgii_fiscal_report_607.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_606.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_606.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_607.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_fiscal_report_607.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_separation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_separation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/patches.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/patches.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_document.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_discount_xml.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_discount_xml.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_toggle_isolation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_toggle_isolation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_withholding.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_recipient_directory.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_recipient_directory.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_sales_debit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_debit_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -148,8 +178,8 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-PY-263.7307.351" />
-        <option value="bundled-python-sdk-342d7f33e45b-e0583fc556d1-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.7307.351" />
+        <option value="bundled-js-predefined-d6986cc7102b-9f26556bf277-JavaScript-PY-263.8311.194" />
+        <option value="bundled-python-sdk-bd0420dd69d0-f23a76ab2c22-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.8311.194" />
       </set>
     </attachedChunks>
   </component>
@@ -170,6 +200,12 @@
       <workItem from="1796426307519" duration="31842000" />
       <workItem from="1796651075100" duration="56987000" />
       <workItem from="1796859030821" duration="15515000" />
+      <workItem from="1796924625503" duration="1427000" />
+      <workItem from="1796979979469" duration="594000" />
+      <workItem from="1796981819360" duration="387000" />
+      <workItem from="1796983683120" duration="17167000" />
+      <workItem from="1797073020726" duration="6032000" />
+      <workItem from="1797084467478" duration="659000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -347,7 +383,23 @@
       <option name="project" value="LOCAL" />
       <updated>1796867978535</updated>
     </task>
-    <option name="localTasksCounter" value="23" />
+    <task id="LOCAL-00023" summary="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1796924643132</created>
+      <option name="number" value="00023" />
+      <option name="presentableId" value="LOCAL-00023" />
+      <option name="project" value="LOCAL" />
+      <updated>1796924643132</updated>
+    </task>
+    <task id="LOCAL-00024" summary="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1796924660288</created>
+      <option name="number" value="00024" />
+      <option name="presentableId" value="LOCAL-00024" />
+      <option name="project" value="LOCAL" />
+      <updated>1796924660288</updated>
+    </task>
+    <option name="localTasksCounter" value="25" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -372,7 +424,10 @@
     <MESSAGE value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="feat: add 606 and 607 review PDFs&#10;&#10;Generate private review PDFs with report details, consumer summaries, and audit" />
+    <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

@@ -438,24 +438,16 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     """Render a self-contained printable representation with escaped XML content."""
     issuer = data["issuer"]
     buyer = data["buyer"]
-    show_unit = any(item.get("unit") for item in data["items"])
     currency = data.get("currency") or "DOP"
     currency_label = _currency_label(currency)
-    column_count = 8 if show_unit else 7
-    if show_unit:
-        description_width, quantity_width, unit_width = 26, 8, 8
-        price_width, tax_width, discount_width, surcharge_width, value_width = 13, 12, 10, 10, 13
-    else:
-        description_width, quantity_width, unit_width = 34, 8, 0
-        price_width, tax_width, discount_width, surcharge_width, value_width = 13, 13, 10, 10, 12
-    unit_header = f'<th style="width:{unit_width}%">Unidad</th>' if show_unit else ""
+    column_count = 7
+    quantity_width, description_width = 14, 16
+    price_width, tax_width, discount_width, surcharge_width, value_width = 14, 14, 14, 14, 14
     item_rows = []
     for item in data["items"]:
         detail = _text_value(item.get("name") or item.get("description"))
         if item.get("is_exempt"):
             detail = f'<span class="exempt">E</span> {detail}'
-        if item.get("description") and item.get("description") != item.get("name"):
-            detail += f'<div class="muted">{_text_value(item["description"])}</div>'
         for pair in item.get("additional_rows", []):
             detail += (
                 f'<div class="muted">{_text_value(pair.get("label"))}: '
@@ -475,12 +467,10 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
         tax_html = "-" if item.get("is_exempt") else _money(item.get("tax_amount"))
         if withholding:
             tax_html += f'<div class="muted">{" · ".join(withholding)}</div>'
-        unit_cell = f'<td>{_text_value(item.get("unit"))}</td>' if show_unit else ""
         item_rows.append(
-            "<tr>"
+            '<tr class="item-row">'
             f'<td class="number">{_number(item.get("quantity"), 2)}</td>'
             f'<td>{detail}</td>'
-            f"{unit_cell}"
             f'<td class="money">{_money(item.get("unit_price"))}</td>'
             f'<td class="money">{tax_html}</td>'
             f'<td class="money">{_money(item.get("discount")) or "-"}</td>'
@@ -490,6 +480,10 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
         )
 
     totals_html = _render_totals(data["totals"], currency)
+    totals_row = (
+        f'<tr class="totals-row"><td class="totals-spacer" colspan="3"></td>'
+        f'<td class="totals-cell" colspan="4">{totals_html}</td></tr>'
+    )
     refs_html = _render_pairs("Referencia del comprobante", data["reference_rows"])
     additional_html = _render_pairs("Información adicional", data["additional_rows"])
     expiry_html = _field("Vencimiento de secuencia", data.get("sequence_expiry"))
@@ -559,10 +553,10 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .ri-items {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 .ri-items thead {{ display: table-header-group; }}
 .ri-items tfoot {{ display: table-footer-group; }}
-.ri-items th, .ri-items td {{ border: 1px solid #999; padding: 5px 4px; vertical-align: top; overflow-wrap: anywhere; }}
-.ri-items th {{ background: #e8e8e8; text-align: center; }}
+.ri-items th, .ri-items td {{ border: 1px solid #999; padding: 3px; vertical-align: top; overflow-wrap: anywhere; font-size: 8pt; }}
+.ri-items th {{ background: #e8e8e8; text-align: center; font-size: 7pt; font-weight: normal; color: #555; }}
 .ri-items thead .head-cell {{ border: 0; padding: 0 0 12px; background: #fff; }}
-.ri-items thead .columns th {{ font-size: 8pt; }}
+.ri-items thead .columns th {{ font-size: 7pt; }}
 .issuer {{ width: 54%; display: inline-block; vertical-align: top; }}
 .doc-title {{ width: 45%; display: inline-block; vertical-align: top; text-align: right; }}
 .doc-title h1 {{ font-size: 15pt; margin: 0 0 8px; color: #173a64; }}
@@ -574,10 +568,11 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .money {{ text-align: right; white-space: nowrap; }}
 .muted {{ color: #555; font-size: 8pt; margin-top: 2px; }}
 .exempt {{ font-weight: bold; }}
-.summary-layout {{ width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed; page-break-inside: avoid; }}
-.summary-layout td {{ border: 0; padding: 0; vertical-align: top; }}
+.ri-items .totals-row {{ page-break-inside: avoid; }}
+.ri-items .totals-row > td {{ border: 0; padding: 2mm 0 0; vertical-align: top; }}
+.ri-items .totals-spacer {{ width: 42.857%; }}
+.ri-items .totals-cell {{ width: 57.143%; padding-left: 2px !important; }}
 .ri-items tfoot td {{ border: 0; padding: 6mm 0 0; vertical-align: bottom; }}
-.summary-layout .totals-cell {{ width: 100%; }}
 .totals {{ width: 100%; margin: 0; border-collapse: collapse; }}
 .totals td {{ border: 1px solid #999; padding: 4px 6px; }}
 .totals td:last-child {{ text-align: right; white-space: nowrap; }}
@@ -616,7 +611,6 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
       <tr class="columns">
         <th style="width:{quantity_width}%">Cantidad</th>
         <th style="width:{description_width}%">Descripción</th>
-        {unit_header}
         <th style="width:{price_width}%">Precio {escape(currency_label)}</th>
         <th style="width:{tax_width}%">ITBIS {escape(currency_label)}</th>
         <th style="width:{discount_width}%">Descuento {escape(currency_label)}</th>
@@ -624,13 +618,12 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
         <th style="width:{value_width}%">Valor {escape(currency_label)}</th>
       </tr>
     </thead>
-    <tbody>{''.join(item_rows)}</tbody>
+    <tbody>{''.join(item_rows)}{totals_row}</tbody>
     <tfoot><tr><td class="verification" colspan="{column_count}"><div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
       <div class="qr-caption"><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>
       <div class="qr-caption"><strong>Fecha de Firma Digital:</strong> {_text_value(data.get("signature_datetime"))}</div>
     </div></td></tr></tfoot>
   </table>
-  <table class="summary-layout"><tbody><tr><td class="totals-cell">{totals_html}</td></tr></tbody></table>
 </main>"""
 
 
@@ -787,11 +780,6 @@ def ecf_print_html(name):
             raise ValueError(
                 "La RI requiere aceptación DGII, una contingencia de conexión confirmada o una modalidad de envío diferido autorizada."
             )
-        if document.sales_invoice and is_accepted and not data["deferred_submission"]:
-            from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import is_ri_alternative_allowed
-
-            if not is_ri_alternative_allowed(document.recipient_directory_status):
-                raise ValueError("La representación impresa no se ofrece porque falta confirmar el directorio DGII.")
         qr_url = build_dgii_qr_url(
             ecf_type=data["ecf_type"],
             environment=environment,

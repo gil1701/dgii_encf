@@ -7,6 +7,10 @@ from unittest.mock import Mock, patch
 from dgii_encf import installation
 
 
+class Record(dict):
+    __getattr__ = dict.__getitem__
+
+
 class InstallationVerificationTests(unittest.TestCase):
     def setUp(self):
         self.app_path = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -37,6 +41,8 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "ECF Contingency Receipt"),
             ("DocType", "ECF Deferred Submission"),
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
+            ("Custom Field", "Mode of Payment-dgii_encf_payment_method"),
+            ("Custom Field", "Sales Invoice Payment-dgii_encf_payment_method"),
             ("Custom Field", "Tax Withholding Category-dgii_withholding_type"),
             ("Custom Field", "Tax Withholding Category-dgii_ir17_retention_category"),
             ("Print Format", "DGII e-CF RI"),
@@ -67,6 +73,8 @@ class InstallationVerificationTests(unittest.TestCase):
             "ECF Contingency Receipt",
             "ECF Deferred Submission",
             "Sales Invoice-dgii_ecf_type",
+            "Mode of Payment-dgii_encf_payment_method",
+            "Sales Invoice Payment-dgii_encf_payment_method",
             "Tax Withholding Category-dgii_withholding_type",
             "Tax Withholding Category-dgii_ir17_retention_category",
             "DGII e-CF RI",
@@ -92,6 +100,23 @@ class InstallationVerificationTests(unittest.TestCase):
             }.isdisjoint(fieldnames)
         )
 
+    def test_dgii_payment_classification_is_installed_without_external_apps(self):
+        fields = json.loads(
+            (self.app_path / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+        fields_by_name = {field["name"]: field for field in fields}
+
+        mode_mapping = fields_by_name["Mode of Payment-dgii_encf_payment_method"]
+        payment_snapshot = fields_by_name["Sales Invoice Payment-dgii_encf_payment_method"]
+
+        self.assertEqual(mode_mapping["dt"], "Mode of Payment")
+        self.assertEqual(mode_mapping["fieldtype"], "Select")
+        self.assertIn("\nEfectivo", mode_mapping["options"])
+        self.assertEqual(payment_snapshot["dt"], "Sales Invoice Payment")
+        self.assertEqual(payment_snapshot["fieldtype"], "Select")
+        self.assertEqual(payment_snapshot["read_only"], 1)
+        self.assertEqual(payment_snapshot["hidden"], 1)
+
     def test_removes_legacy_payment_entry_method_field_during_migration(self):
         fake_frappe = SimpleNamespace(
             db=SimpleNamespace(exists=Mock(return_value=True)),
@@ -114,6 +139,284 @@ class InstallationVerificationTests(unittest.TestCase):
         with patch.object(installation, "frappe", fake_frappe):
             installation.remove_legacy_payment_entry_dgii_method_field()
 
+        fake_frappe.delete_doc.assert_not_called()
+
+    def test_removes_empty_legacy_fiscal_fields_and_preserves_populated_history(self):
+        legacy_values = {
+            ("Purchase Invoice Item", "dgii_withholding_indicator"): 0,
+            ("Purchase Invoice Item", "dgii_itbis_withheld"): 1,
+            ("Purchase Invoice Item", "dgii_isr_withheld"): 0,
+            ("Purchase Invoice", "dgii_606_payment_date"): 0,
+            ("Purchase Invoice", "dgii_606_payment_method"): 0,
+            ("Purchase Invoice", "dgii_ir17_retention_category"): 1,
+            ("Purchase Invoice", "dgii_ir17_taxable_amount"): 7,
+            ("Payment Entry Reference", "dgii_withholding_manual"): 0,
+        }
+
+        def count_values(doctype, filters):
+            fieldname = next(iter(filters))
+            return legacy_values[(doctype, fieldname)]
+
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+            count=Mock(side_effect=count_values),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_fiscal_custom_fields()
+
+        self.assertEqual(
+            result["removed"],
+            [
+                "Purchase Invoice Item-dgii_withholding_indicator",
+                "Purchase Invoice Item-dgii_isr_withheld",
+                "Purchase Invoice-dgii_606_payment_date",
+                "Purchase Invoice-dgii_606_payment_method",
+                "Payment Entry Reference-dgii_withholding_manual",
+            ],
+        )
+        self.assertEqual(
+            result["retained"],
+            [
+                {"name": "Purchase Invoice Item-dgii_itbis_withheld", "nonempty_count": 1},
+                {"name": "Purchase Invoice-dgii_ir17_retention_category", "nonempty_count": 1},
+                {"name": "Purchase Invoice-dgii_ir17_taxable_amount", "nonempty_count": 7},
+            ],
+        )
+        self.assertEqual(fake_frappe.delete_doc.call_count, 5)
+        self.assertEqual(database.set_value.call_count, 3)
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Purchase Invoice Item-dgii_itbis_withheld",
+            {
+                "hidden": 1,
+                "read_only": 1,
+                "allow_on_submit": 0,
+                "no_copy": 1,
+                "insert_after": "amount",
+            },
+            update_modified=False,
+        )
+
+    def test_legacy_fiscal_field_removal_is_idempotent(self):
+        fake_frappe = SimpleNamespace(
+            db=SimpleNamespace(
+                exists=Mock(return_value=False), has_column=Mock(), count=Mock()
+            ),
+            delete_doc=Mock(),
+            logger=Mock(),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_fiscal_custom_fields()
+
+        self.assertEqual(result, {"removed": [], "retained": []})
+        fake_frappe.db.count.assert_not_called()
+        fake_frappe.delete_doc.assert_not_called()
+
+    def test_normalizes_retained_legacy_fields_to_safe_anchors(self):
+        existing_fields = {
+            "Purchase Invoice Item-dgii_itbis_withheld",
+            "Purchase Invoice-dgii_ir17_retention_category",
+            "Purchase Invoice-dgii_ir17_taxable_amount",
+        }
+        database = SimpleNamespace(
+            exists=Mock(
+                side_effect=lambda doctype, name: name in existing_fields
+            ),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(db=database)
+
+        with patch.object(installation, "frappe", fake_frappe):
+            normalized = installation.normalize_retained_legacy_fiscal_field_anchors()
+
+        self.assertEqual(normalized, sorted(existing_fields))
+        self.assertEqual(database.set_value.call_count, 3)
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Purchase Invoice-dgii_ir17_taxable_amount",
+            {
+                "hidden": 1,
+                "read_only": 1,
+                "allow_on_submit": 0,
+                "no_copy": 1,
+                "insert_after": "dgii_606_isr_retention_type",
+            },
+            update_modified=False,
+        )
+
+    def test_removes_legacy_purchase_invoice_snapshots_after_safe_ecf_link(self):
+        invoice = Record(
+            name="PINV-001",
+            company="Company A",
+            supplier="Supplier A",
+            bill_no="E310000000001",
+            dgii_encf="E310000000001",
+            dgii_received_document="",
+            dgii_received_ecf_total="118.00",
+            dgii_received_ecf_itbis="18.00",
+            dgii_supplier_created_from_ecf=1,
+        )
+        received = Record(
+            name="ECF-001",
+            company="Company A",
+            rnc_emisor="00112226261",
+            encf="E310000000001",
+        )
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+            sql=Mock(return_value=[invoice]),
+            get_value=Mock(
+                side_effect=lambda doctype, name, *args, **kwargs: (
+                    "00112226261" if doctype == "Supplier" else received
+                )
+            ),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_purchase_invoice_received_ecf_fields()
+
+        self.assertEqual(
+            result["removed"],
+            [
+                "dgii_received_ecf_total",
+                "dgii_received_ecf_itbis",
+                "dgii_supplier_created_from_ecf",
+            ],
+        )
+        database.set_value.assert_any_call(
+            "Purchase Invoice",
+            "PINV-001",
+            "dgii_received_document",
+            "ECF-001",
+            update_modified=False,
+        )
+        database.set_value.assert_any_call(
+            "ECF Received Document",
+            "ECF-001",
+            "purchase_invoice",
+            "PINV-001",
+            update_modified=False,
+        )
+        self.assertEqual(fake_frappe.delete_doc.call_count, 3)
+
+    def test_preserves_legacy_fields_when_purchase_invoice_ecf_cannot_be_matched(self):
+        invoice = Record(
+            name="PINV-AMBIGUOUS",
+            company="Company A",
+            supplier="Supplier A",
+            bill_no="E310000000001",
+            dgii_encf="E310000000001",
+            dgii_received_document="",
+            dgii_received_ecf_total="118.00",
+            dgii_received_ecf_itbis="18.00",
+            dgii_supplier_created_from_ecf=0,
+        )
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+            sql=Mock(return_value=[invoice]),
+            get_value=Mock(side_effect=["00112226261", None]),
+            set_value=Mock(),
+        )
+        warning = Mock()
+        fake_frappe = SimpleNamespace(
+            db=database,
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=warning)),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_purchase_invoice_received_ecf_fields()
+
+        self.assertEqual(result["removed"], [])
+        self.assertEqual(len(result["retained"]), 3)
+        self.assertEqual(result["unresolved"], ["PINV-AMBIGUOUS"])
+        fake_frappe.delete_doc.assert_not_called()
+        self.assertEqual(database.set_value.call_count, 4)
+        warning.assert_called_once()
+
+    def test_preserves_legacy_fields_when_received_ecf_belongs_to_another_invoice(self):
+        invoice = Record(
+            name="PINV-AMBIGUOUS",
+            company="Company A",
+            supplier="Supplier A",
+            bill_no="E310000000001",
+            dgii_encf="E310000000001",
+            dgii_received_document="",
+            dgii_received_ecf_total="118.00",
+            dgii_received_ecf_itbis="18.00",
+            dgii_supplier_created_from_ecf=0,
+        )
+        received = Record(
+            name="ECF-001",
+            company="Company A",
+            rnc_emisor="00112226261",
+            encf="E310000000001",
+            purchase_invoice="PINV-OTHER",
+        )
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+            sql=Mock(return_value=[invoice]),
+            get_value=Mock(
+                side_effect=lambda doctype, name, *args, **kwargs: (
+                    "00112226261" if doctype == "Supplier" else received
+                )
+            ),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_purchase_invoice_received_ecf_fields()
+
+        self.assertEqual(result["removed"], [])
+        self.assertEqual(result["unresolved"], ["PINV-AMBIGUOUS"])
+        self.assertEqual(database.set_value.call_count, 4)
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Purchase Invoice-dgii_606_data_section",
+            "insert_after",
+            "dgii_received_document",
+            update_modified=False,
+        )
+        fake_frappe.delete_doc.assert_not_called()
+
+    def test_preserves_legacy_fields_when_purchase_invoice_link_is_unavailable(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(side_effect=lambda doctype, fieldname: fieldname != "dgii_received_document"),
+            sql=Mock(),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(db=database, delete_doc=Mock())
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.remove_legacy_purchase_invoice_received_ecf_fields()
+
+        self.assertEqual(result["removed"], [])
+        self.assertEqual(len(result["retained"]), 3)
+        database.sql.assert_not_called()
         fake_frappe.delete_doc.assert_not_called()
 
 

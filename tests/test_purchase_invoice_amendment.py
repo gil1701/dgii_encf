@@ -67,6 +67,51 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
             ["not in", ["PINV-AMENDED", "PINV-ORIGINAL"]],
         )
 
+    def test_purchase_invoice_validation_reads_totals_from_linked_received_ecf(self):
+        invoice = self._invoice(grand_total="118.00", dgii_received_document="ECF-RECEIVED-001")
+        received = Document(total="118.00", total_itbis="18.00", document_xml=None)
+        database = SimpleNamespace(
+            get_value=Mock(
+                side_effect=lambda doctype, *args, **kwargs: (
+                    received if doctype == "ECF Received Document" else None
+                )
+            )
+        )
+        fake_frappe = _frappe_stub(database)
+        total_validation = Mock()
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "validate_purchase_invoice_ecf"),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.object(purchase_invoice, "calculate_purchase_invoice_itbis", return_value="18.00"),
+            patch.object(purchase_invoice, "validate_received_ecf_totals", total_validation),
+        ):
+            purchase_invoice.validate_purchase_invoice_ecf_before_submit(invoice)
+
+        database.get_value.assert_any_call(
+            "ECF Received Document",
+            "ECF-RECEIVED-001",
+            ["total", "total_itbis"],
+            as_dict=True,
+        )
+        database.get_value.assert_any_call("Supplier", "Supplier A", "dgii_not_registered")
+        total_validation.assert_called_once_with("118.00", "18.00", "118.00", "18.00")
+
+    def test_purchase_invoice_validation_rejects_missing_linked_received_ecf(self):
+        invoice = self._invoice(dgii_received_document="ECF-MISSING")
+        fake_frappe = _frappe_stub(SimpleNamespace(get_value=Mock(return_value=None)))
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "validate_purchase_invoice_ecf"),
+            patch.object(purchase_invoice, "_", lambda message: message),
+        ):
+            with self.assertRaisesRegex(ValueError, "No se encontró el e-CF recibido"):
+                purchase_invoice.validate_purchase_invoice_ecf_before_submit(invoice)
+
     def test_amended_invoice_excludes_matching_cancelled_ancestor_chain(self):
         ancestor_chain = {
             "ACC-PINV-2026-00001-1": Document(

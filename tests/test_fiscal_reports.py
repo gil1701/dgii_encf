@@ -741,6 +741,29 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["bank_amount"], "68.00")
         self.assertEqual(rows[0]["credit_amount"], "0.00")
 
+    def test_607_credit_note_amounts_are_positive_while_source_invoice_is_negative(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "-118.00",
+            ncf="E340000000001",
+            ecf_type="34",
+            invoice_fields={
+                "is_return": 1,
+                "dgii_607_modified_ncf": "E310000000001",
+                "base_rounded_total": "-118.00",
+                "rounded_total": "-118.00",
+                "outstanding_amount": "-118.00",
+            },
+        )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["gross_total"], "118.00")
+        self.assertEqual(rows[0]["amount"], "100.00")
+        self.assertEqual(rows[0]["itbis_amount"], "18.00")
+        self.assertEqual(rows[0]["credit_amount"], "118.00")
+
+        txt_line = build_607_txt("101010101", "202501", rows, include_ecf_for_audit=True).splitlines()[1]
+        self.assertNotIn("-", txt_line)
+
     def test_606_load_maps_payment_entries_and_payment_date(self):
         invoice_ref = frappe._dict(name="PI-TEST-0001", bill_date="2025-01-15", posting_date="2025-01-15")
         invoice = frappe._dict(
@@ -1326,8 +1349,6 @@ class FiscalReportTextTests(unittest.TestCase):
             "dgii_606_amounts_auto",
             "dgii_606_services_amount",
             "dgii_606_goods_amount",
-            "dgii_606_payment_date",
-            "dgii_606_payment_method",
             "dgii_606_itbis_proportionality",
             "dgii_606_itbis_cost",
             "dgii_606_isr_retention_type",
@@ -1336,8 +1357,35 @@ class FiscalReportTextTests(unittest.TestCase):
         ):
             self.assertIn(fieldname, fields)
         self.assertTrue(fields["dgii_607_cash_amount"]["hidden"])
-        self.assertTrue(fields["dgii_606_payment_method"]["hidden"])
         self.assertNotIn("dgii_payment_method", fields)
+        legacy_field_names = {
+            "Purchase Invoice Item-dgii_withholding_indicator",
+            "Purchase Invoice Item-dgii_itbis_withheld",
+            "Purchase Invoice Item-dgii_isr_withheld",
+            "Purchase Invoice-dgii_606_payment_date",
+            "Purchase Invoice-dgii_606_payment_method",
+            "Purchase Invoice-dgii_ir17_retention_category",
+            "Purchase Invoice-dgii_ir17_taxable_amount",
+            "Payment Entry Reference-dgii_withholding_manual",
+        }
+        self.assertTrue(legacy_field_names.isdisjoint({field["name"] for field in custom_fields}))
+        legacy_item_fields = {
+            "dgii_withholding_indicator",
+            "dgii_itbis_withheld",
+            "dgii_isr_withheld",
+        }
+        purchase_item_fields = [
+            field for field in custom_fields if field["dt"] == "Purchase Invoice Item"
+        ]
+        reference_quantity = next(
+            field for field in purchase_item_fields if field["fieldname"] == "dgii_reference_quantity"
+        )
+        self.assertEqual(reference_quantity["insert_after"], "amount")
+        self.assertTrue(
+            legacy_item_fields.isdisjoint(
+                {field.get("insert_after") for field in purchase_item_fields}
+            )
+        )
 
         line_path = (
             Path(__file__).parents[1]
@@ -1414,6 +1462,8 @@ class FiscalReportTextTests(unittest.TestCase):
             dgii_ecf_type=ecf_type,
             dgii_607_ncf=ncf if not ecf_type else "",
             dgii_607_income_type=income_type,
+            is_return=0,
+            is_debit_note=0,
             base_grand_total=str(gross_total),
             base_net_total=str(net_total),
             base_outstanding_amount=gross_total

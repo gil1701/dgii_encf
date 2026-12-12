@@ -1,5 +1,6 @@
 frappe.ui.form.on("ECF Document", {
 	refresh(frm) {
+		lock_ecf_payload_fields(frm);
 		frm._dgii_electronic_invoicing_enabled = null;
 		if (frm.is_new() || !(frm.doc.sales_invoice || frm.doc.purchase_invoice || frm.doc.minor_expense)) {
 			return;
@@ -115,6 +116,8 @@ function add_ecf_transmission_actions(frm) {
 }
 
 function configure_modification_code_options(frm) {
+	if (has_committed_ecf_payload(frm.doc)) return;
+
 	const choices = {
 		"33": ["3 - Corrige los montos del NCF modificado"],
 		"34": [
@@ -138,6 +141,83 @@ function configure_modification_code_options(frm) {
 	} else if (!current_code && frm.doc.ecf_type === "33") {
 		frm.set_value("modification_code", choices[0]);
 	}
+}
+
+const IMMUTABLE_ECF_PAYLOAD_FIELDS = [
+	"company",
+	"sales_invoice",
+	"purchase_invoice",
+	"minor_expense",
+	"ecf_type",
+	"encf",
+	"ecf_sequence",
+	"sequence_expiry_date",
+	"issue_date",
+	"buyer_rnc",
+	"buyer_name",
+	"buyer_foreign_id",
+	"buyer_country",
+	"modified_ecf_document",
+	"modified_ecf_encf",
+	"modified_ecf_issue_date",
+	"modified_ecf_total",
+	"modification_code",
+	"modification_reason",
+	"export_destination_country",
+	"export_shipment_date",
+	"export_shipment_number",
+	"export_container_number",
+	"export_port_of_loading",
+	"export_delivery_terms",
+	"export_fob_total",
+	"export_insurance",
+	"export_freight",
+	"export_other_charges",
+	"export_customs_regime",
+	"export_port_of_exit",
+	"export_port_of_discharge",
+	"currency",
+	"grand_total",
+	"generated_xml",
+	"signed_xml",
+	"submission_xml",
+	"security_code",
+	"dgii_environment",
+	"contingency_replacement",
+	"contingency_record",
+	"contingency_receipt_number",
+	"deferred_submission",
+	"deferred_submission_deadline_hours",
+	"deferred_submission_deadline_at",
+	"anecf_signed_xml",
+	"anecf_payload_hash",
+];
+
+function has_committed_ecf_payload(doc) {
+	return Boolean(
+		doc.generated_xml ||
+			doc.signed_xml ||
+			doc.submission_xml ||
+			doc.track_id ||
+			doc.submission_last_attempt_at ||
+			doc.submission_idempotency_key ||
+			doc.submission_payload_hash ||
+			doc.anecf_signed_xml ||
+			doc.anecf_last_attempt_at ||
+			doc.anecf_payload_hash ||
+			(doc.dgii_status && doc.dgii_status !== "No enviado") ||
+			(doc.anecf_status && doc.anecf_status !== "No solicitada")
+	);
+}
+
+function lock_ecf_payload_fields(frm) {
+	if (!has_committed_ecf_payload(frm.doc)) return;
+
+	IMMUTABLE_ECF_PAYLOAD_FIELDS.forEach((fieldname) => {
+		if (frm.fields_dict[fieldname]) {
+			frm.set_df_property(fieldname, "read_only", 1);
+		}
+	});
 }
 
 function run_action(frm, method) {

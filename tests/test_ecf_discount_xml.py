@@ -42,6 +42,43 @@ def credit_note_data(item):
 
 
 class ECFDiscountXMLTests(unittest.TestCase):
+    def test_credit_note_xml_keeps_positive_fiscal_amounts_from_negative_erpnext_values(self):
+        invoice = credit_note_data(
+            {
+                "item_name": "Artículo devuelto",
+                "qty": "-1",
+                "rate": "100.00",
+                "amount": "-100.00",
+                "net_amount": "-100.00",
+                "discount_amount": "0.00",
+                "distributed_discount_amount": "0.00",
+                "dgii_tax_indicator": "1",
+                "is_stock_item": 1,
+            }
+        )
+        invoice.update(
+            {
+                "grand_total": "-118.00",
+                "total_taxes_and_charges": "-18.00",
+                "taxes": [
+                    {
+                        "account_head": "ITBIS - Prueba",
+                        "description": "ITBIS",
+                        "tax_amount": "-18.00",
+                        "included_in_print_rate": 0,
+                    }
+                ],
+                "outstanding_amount": "-118.00",
+            }
+        )
+
+        root = etree.fromstring(build_ecf_xml(invoice, {"income_type": "01"}))
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "118.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "18.00")
+        self.assertEqual(root.findtext("./DetallesItems/Item/CantidadItem"), "1.00")
+        self.assertEqual(root.findtext("./DetallesItems/Item/MontoItem"), "100.00")
+
     def test_credit_note_distributes_unit_and_invoice_discounts_in_item_table(self):
         invoice = credit_note_data(
             {

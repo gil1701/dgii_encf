@@ -483,11 +483,8 @@ def _unlink_draft_purchase_invoices(document):
             frappe.db.set_value(
                 "Purchase Invoice",
                 invoice_name,
-                {
-                    "dgii_received_document": None,
-                    "dgii_received_ecf_total": None,
-                    "dgii_received_ecf_itbis": None,
-                },
+                "dgii_received_document",
+                None,
             )
 
 

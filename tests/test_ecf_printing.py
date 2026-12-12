@@ -1,6 +1,8 @@
 import base64
 import unittest
-from types import SimpleNamespace
+from datetime import date
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock, patch
 
 from lxml import etree
 
@@ -9,6 +11,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.printing import (
     _received_print_environment,
     _render_totals,
     build_dgii_qr_url,
+    ecf_print_html,
     extract_ecf_print_data,
     render_ecf_print_html,
     validate_dgii_environment_snapshot,
@@ -63,6 +66,74 @@ SAMPLE_ECF = b'''<?xml version="1.0" encoding="UTF-8"?>
 
 
 class ECFPrintingTests(unittest.TestCase):
+    def test_accepted_sales_invoice_ri_does_not_require_recipient_directory_lookup(self):
+        document = SimpleNamespace(
+            anecf_status="No solicitada",
+            buyer_foreign_id=0,
+            buyer_rnc="131313131",
+            company="Company-1",
+            contingency_replacement=0,
+            currency="DOP",
+            deferred_submission=0,
+            deferred_submission_deadline_hours=24,
+            dgii_environment="TesteCF",
+            dgii_status="Aceptado",
+            ecf_type="31",
+            encf="E310000000001",
+            issue_date="2026-11-28",
+            recipient_directory_status="No consultado",
+            sales_invoice="SINV-1",
+            signed_xml="/private/files/signed.xml",
+            check_permission=Mock(),
+        )
+        signed_file = SimpleNamespace(is_private=True, get_content=Mock(return_value=SAMPLE_ECF))
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(side_effect=[document, signed_file])
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+        frappe.db = SimpleNamespace(get_value=Mock(side_effect=["FILE-1", "101010101"]))
+        frappe_utils = ModuleType("frappe.utils")
+        frappe_utils.getdate = lambda value: date(2026, 11, 28)
+
+        schema_validation = ModuleType("dgii_encf.dgii_encf.doctype.ecf_document.schema_validation")
+        schema_validation.validate_ecf_xml = Mock()
+        signing = ModuleType("dgii_encf.dgii_encf.doctype.ecf_document.signing")
+        signing.verify_xml_signature = Mock()
+        ecf_document_controller = ModuleType("dgii_encf.dgii_encf.doctype.ecf_document.ecf_document")
+        ecf_document_controller._expected_ecf_total = Mock(return_value="118.00")
+
+        data = {
+            "ecf_type": "31",
+            "deferred_submission": False,
+            "issuer": {"tax_id": "101010101"},
+            "buyer": {"tax_id": "131313131"},
+            "encf": "E310000000001",
+            "issue_date": "28-11-2026",
+            "totals": {"MontoTotal": "118.00"},
+            "signature_datetime": "28-11-2026 23:30:45",
+            "security_code": "AbCdEf",
+        }
+        replacements = {
+            "frappe": frappe,
+            "frappe.utils": frappe_utils,
+            "dgii_encf.dgii_encf.doctype.ecf_document.schema_validation": schema_validation,
+            "dgii_encf.dgii_encf.doctype.ecf_document.signing": signing,
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document": ecf_document_controller,
+        }
+        with patch.dict("sys.modules", replacements), patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.extract_ecf_print_data", return_value=data
+        ), patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.build_dgii_qr_url", return_value="https://dgii.test/qr"
+        ), patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing._make_qr_svg_data_uri", return_value="qr"
+        ), patch(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.render_ecf_print_html", return_value="RI"
+        ):
+            self.assertEqual(ecf_print_html("ECF-1"), "RI")
+
     def test_standard_ecf_qr_uses_official_timbre_parameters_and_test_environment(self):
         url = build_dgii_qr_url(
             ecf_type="31",
@@ -210,12 +281,13 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn("Factura de Crédito Fiscal Electrónica", html)
         self.assertIn("Subtotal gravado", html)
         self.assertIn("Total ITBIS", html)
-        self.assertIn("Trabajo de prueba", html)
+        self.assertIn("Servicio", html)
+        self.assertNotIn("Trabajo de prueba", html)
         self.assertIn('<img class="qr" src="data:image/svg+xml;base64,PHN2Zy8+"', html)
         self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
         self.assertIn('<td class="money">50.00</td>', html)
         self.assertIn('<td class="money">100.00</td>', html)
-        self.assertIn("<td>Unidad</td>", html)
+        self.assertNotIn(">Unidad</td>", html)
         self.assertNotIn("position: fixed", html)
         self.assertIn("counter(page)", html)
 
@@ -275,10 +347,10 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(len(item_footer), 1)
         self.assertTrue(item_footer[0].xpath(".//img[@class='qr']"))
         self.assertIn(".ri-items tfoot { display: table-footer-group; }", html)
-        summary_rows = root.xpath("//table[@class='summary-layout']/tbody/tr")
-        self.assertEqual(len(summary_rows), 1)
-        self.assertTrue(summary_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
-        self.assertFalse(summary_rows[0].xpath(".//img[@class='qr']"))
+        totals_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='totals-row']")
+        self.assertEqual(len(totals_rows), 1)
+        self.assertTrue(totals_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
+        self.assertFalse(totals_rows[0].xpath(".//img[@class='qr']"))
         self.assertNotIn("position: fixed", html)
         self.assertIn(
             ".qr-block { display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }",
@@ -289,6 +361,34 @@ class ECFPrintingTests(unittest.TestCase):
             html,
         )
         self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
+
+    def test_ri_uses_item_name_and_places_compact_totals_before_repeating_qr(self):
+        xml = SAMPLE_ECF.replace(
+            b"<NombreItem>Servicio</NombreItem>",
+            b"<NombreItem>Servicio profesional</NombreItem>",
+        )
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+        root = etree.HTML(html)
+
+        item_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='item-row']")
+        column_headers = root.xpath("//table[@class='ri-items']//tr[@class='columns']/th")
+        totals_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='totals-row']")
+        verification_footer = root.xpath("//table[@class='ri-items']/tfoot/tr/td[@class='verification']")
+
+        self.assertEqual(len(item_rows), 1)
+        self.assertEqual(len(item_rows[0].xpath("./td")), 7)
+        self.assertEqual(len(column_headers), 7)
+        self.assertEqual(len(totals_rows), 1)
+        self.assertEqual(len(verification_footer), 1)
+        self.assertIn("Servicio profesional", " ".join(item_rows[0].itertext()))
+        self.assertNotIn("Trabajo de prueba", " ".join(item_rows[0].itertext()))
+        self.assertTrue(totals_rows[0].xpath(".//td[@class='totals-cell']//table[@class='totals']"))
+        self.assertIn(".ri-items .totals-cell { width: 57.143%; padding-left: 2px !important; }", html)
+        self.assertIn(".ri-items .totals-row > td { border: 0; padding: 2mm 0 0; vertical-align: top; }", html)
+        self.assertIn(".totals td { border: 1px solid #999; padding: 4px 6px; }", html)
+        self.assertLess(html.index('class="item-row"'), html.index('class="totals-row"'))
+        self.assertLess(html.index('class="totals-row"'), html.index('class="verification"'))
 
     def test_print_omits_test_notice_in_production_environment(self):
         data = extract_ecf_print_data(SAMPLE_ECF)

@@ -111,8 +111,6 @@ def _associate_received_ecf(invoice):
             "name",
         )
     if not received_name:
-        invoice.dgii_received_ecf_total = None
-        invoice.dgii_received_ecf_itbis = None
         return None
 
     frappe.db.sql(
@@ -180,9 +178,6 @@ def _associate_received_ecf(invoice):
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
     invoice.dgii_received_document = received.name
-    received_itbis = _received_ecf_itbis(received)
-    invoice.dgii_received_ecf_total = received.total
-    invoice.dgii_received_ecf_itbis = received_itbis
     return verified_amended_from
 
 
@@ -343,10 +338,6 @@ def prepare_purchase_invoice_from_received_ecf(name):
         "dgii_ecf_type": received.ecf_type,
         "dgii_encf": received.encf,
         "dgii_received_document": received.name,
-        "dgii_received_ecf_total": received.total,
-        "dgii_received_ecf_itbis": _received_ecf_itbis(received),
-        "dgii_supplier_created_from_ecf": int(supplier_created),
-        "supplier_created": supplier_created,
     }
 
 
@@ -387,19 +378,39 @@ def _purchase_bill_date(issue_date):
         return None
 
 
+def _get_linked_received_ecf_totals(invoice):
+    received_name = invoice.get("dgii_received_document")
+    if not received_name:
+        return None
+
+    received = frappe.db.get_value(
+        "ECF Received Document",
+        received_name,
+        ["total", "total_itbis"],
+        as_dict=True,
+    )
+    if not received:
+        frappe.throw(
+            _("No se encontró el e-CF recibido vinculado a esta factura de compra."),
+            frappe.ValidationError,
+        )
+    return received
+
+
 def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
     validate_purchase_invoice_ecf(invoice, method)
-    if invoice.get("dgii_received_document"):
+    received_totals = _get_linked_received_ecf_totals(invoice)
+    if received_totals:
         try:
             validate_received_ecf_totals(
                 invoice.get("grand_total"),
                 calculate_purchase_invoice_itbis(
                     invoice.get("taxes"), invoice.get("total_taxes_and_charges")
                 ),
-                invoice.get("dgii_received_ecf_total"),
-                invoice.get("dgii_received_ecf_itbis"),
+                received_totals.get("total"),
+                _received_ecf_itbis(received_totals),
             )
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)

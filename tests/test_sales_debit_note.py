@@ -83,6 +83,7 @@ class DebitNoteDraftTests(unittest.TestCase):
                     "serial_no": "SERIAL-1",
                 }
             ],
+            "taxes": [{"charge_type": "On Net Total", "account_head": "ITBIS - Empresa", "rate": 18}],
             "payments": [{"mode_of_payment": "Cash", "amount": 5900}],
             "advances": [{"reference_name": "PAY-0001", "allocated_amount": 100}],
         }
@@ -112,6 +113,10 @@ class DebitNoteDraftTests(unittest.TestCase):
         self.assertIsNone(debit_note["items"][0]["delivery_note"])
         self.assertIsNone(debit_note["items"][0]["sales_invoice_item"])
         self.assertIsNone(debit_note["items"][0]["serial_no"])
+        self.assertEqual(
+            debit_note["taxes"],
+            [{"charge_type": "On Net Total", "account_head": "ITBIS - Empresa", "rate": 18}],
+        )
         self.assertEqual(debit_note["payments"], [])
         self.assertEqual(debit_note["advances"], [])
 

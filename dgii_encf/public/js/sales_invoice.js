@@ -1,14 +1,20 @@
 frappe.ui.form.on("Sales Invoice", {
 	onload(frm) {
+		set_default_credit_note_ecf_type(frm);
 		set_ecf_note_reference_query(frm);
+		ensure_native_return_outstanding_control_visible(frm);
 	},
 	setup(frm) {
 		set_ecf_note_reference_query(frm);
 	},
 	is_return(frm) {
+		set_default_credit_note_ecf_type(frm);
+		ensure_draft_note_tables_editable(frm);
+		ensure_native_return_outstanding_control_visible(frm);
 		if (frm._dgii_electronic_invoicing_enabled !== false) set_dgii_ecf_type_options(frm);
 	},
 	is_debit_note(frm) {
+		ensure_draft_note_tables_editable(frm);
 		if (frm._dgii_electronic_invoicing_enabled !== false) set_dgii_ecf_type_options(frm);
 	},
 	dgii_ecf_type(frm) {
@@ -20,15 +26,43 @@ frappe.ui.form.on("Sales Invoice", {
 		refresh_sales_invoice_ecf_controls(frm);
 	},
 	return_against(frm) {
+		ensure_native_return_outstanding_control_visible(frm);
 		if (frm._dgii_electronic_invoicing_enabled !== false) {
 			populate_modified_ecf_from_return_against(frm);
 		}
 	},
 	refresh(frm) {
+		set_default_credit_note_ecf_type(frm);
+		ensure_draft_note_tables_editable(frm);
+		ensure_native_return_outstanding_control_visible(frm);
 		set_ecf_note_reference_query(frm);
 		refresh_sales_invoice_ecf_controls(frm);
+		set_ecf_credit_note_action_label(frm);
+		setTimeout(() => set_ecf_credit_note_action_label(frm), 0);
+	},
+	onload_post_render(frm) {
+		ensure_draft_note_tables_editable(frm);
+		ensure_native_return_outstanding_control_visible(frm);
 	},
 });
+
+function set_ecf_credit_note_action_label(frm) {
+	if (!frm.page?.wrapper) return;
+
+	const base_label = __("Return / Credit Note");
+	const e34_label = `${base_label} (E34)`;
+	const has_electronic_source = Boolean(
+		frm.doc.dgii_encf && !cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)
+	);
+	const label = has_electronic_source ? e34_label : base_label;
+
+	frm.page.wrapper.find(".dropdown-menu a").each(function () {
+		const current_label = $(this).text().trim();
+		if (current_label === base_label || current_label === e34_label) {
+			$(this).text(label);
+		}
+	});
+}
 
 function refresh_sales_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
@@ -47,24 +81,22 @@ function refresh_sales_invoice_ecf_controls(frm) {
 			set_modification_code_options(frm);
 			populate_modified_ecf_from_return_against(frm);
 		}
-		if (frm.doc.docstatus === 1 && frm.doc.dgii_encf) {
+		if ([1, 2].includes(frm.doc.docstatus) && frm.doc.dgii_encf) {
 			frm.add_custom_button(__("Abrir e-CF"), () => open_related_ecf_document(frm, "sales_invoice"));
-			if (frm.doc.dgii_ecf_type) add_ecf_print_and_retry_actions(frm, enabled);
-			if (
-				enabled &&
-				!cint(frm.doc.is_return) &&
-				!cint(frm.doc.is_debit_note)
-			) {
-				frm.add_custom_button(
-					__("Nota de débito electrónica (e-CF 33)"),
-					() => {
-						frappe.model.open_mapped_doc({
-							method: "dgii_encf.dgii_encf.doctype.ecf_document.debit_note.make_debit_note_from_sales_invoice",
-							frm,
-						});
-					},
-					__("Create")
-				);
+			if (frm.doc.docstatus === 1) {
+				if (frm.doc.dgii_ecf_type) add_ecf_print_and_retry_actions(frm, enabled);
+				if (enabled && !cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)) {
+					frm.add_custom_button(
+						__("Nota de débito electrónica (e-CF 33)"),
+						() => {
+							frappe.model.open_mapped_doc({
+								method: "dgii_encf.dgii_encf.doctype.ecf_document.debit_note.make_debit_note_from_sales_invoice",
+								frm,
+							});
+						},
+						__("Create")
+					);
+				}
 			}
 		}
 		if (frm.doc.docstatus === 1 && cint(frm.doc.dgii_deferred_submission)) {
@@ -140,7 +172,8 @@ function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {
 
 function set_dgii_ecf_type_options(frm) {
 	let options = ["", "31", "32", "44", "45", "46"];
-	if (cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)) {
+	const is_credit_note = cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note);
+	if (is_credit_note) {
 		options = ["", "34"];
 	} else if (cint(frm.doc.is_debit_note) && !cint(frm.doc.is_return)) {
 		options = ["", "33"];
@@ -148,13 +181,48 @@ function set_dgii_ecf_type_options(frm) {
 
 	frm.set_df_property("dgii_ecf_type", "options", options.join("\n"));
 	window.dgii_encf?.set_ecf_type_labels?.(frm);
-	if (
+	if (frm.doc.docstatus === 0 && is_credit_note && String(frm.doc.dgii_ecf_type || "") !== "34") {
+		frm.set_value("dgii_ecf_type", "34");
+	} else if (
 		frm.doc.docstatus === 0 &&
 		frm.doc.dgii_ecf_type &&
 		!options.includes(String(frm.doc.dgii_ecf_type))
 	) {
 		frm.set_value("dgii_ecf_type", "");
 	}
+}
+
+function set_default_credit_note_ecf_type(frm) {
+	if (
+		frm.doc.docstatus === 0 &&
+		cint(frm.doc.is_return) &&
+		!cint(frm.doc.is_debit_note) &&
+		String(frm.doc.dgii_ecf_type || "") !== "34"
+	) {
+		frm.set_value("dgii_ecf_type", "34");
+	}
+}
+
+function ensure_draft_note_tables_editable(frm) {
+	if (
+		Number(frm.doc.docstatus || 0) !== 0 ||
+		(!cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note))
+	) {
+		return;
+	}
+
+	["items", "taxes"].forEach((fieldname) => {
+		frm.set_df_property(fieldname, "read_only", 0);
+		frm.refresh_field(fieldname);
+	});
+}
+
+function ensure_native_return_outstanding_control_visible(frm) {
+	if (!frm.fields_dict.update_outstanding_for_self) return;
+
+	const show = Boolean(cint(frm.doc.is_return) && frm.doc.return_against);
+	frm.set_df_property("update_outstanding_for_self", "hidden", !show);
+	if (show) frm.refresh_field("update_outstanding_for_self");
 }
 
 function set_modification_code_options(frm) {

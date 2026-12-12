@@ -8,11 +8,18 @@ import re
 import frappe
 from frappe import _
 
-from dgii_encf.dgii_fiscal_reports.payment_entries import VALID_PAYMENT_METHODS
+from dgii_encf.dgii_fiscal_reports.payment_entries import (
+    LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD,
+    MODE_OF_PAYMENT_DGII_FIELD,
+    SALES_INVOICE_PAYMENT_DGII_FIELD,
+    VALID_PAYMENT_METHODS,
+    get_dgii_payment_method_for_mode,
+    get_dgii_payment_methods_for_modes,
+)
 
 
-MODE_OF_PAYMENT_FIELD = "posnext_dgii_payment_method"
-INVOICE_PAYMENT_FIELD = "dgii_payment_method"
+MODE_OF_PAYMENT_FIELD = MODE_OF_PAYMENT_DGII_FIELD
+INVOICE_PAYMENT_FIELD = SALES_INVOICE_PAYMENT_DGII_FIELD
 REPAIR_ROLES = {"Accounts Manager", "System Manager"}
 PREVIEW_LIMIT = 100
 
@@ -33,12 +40,12 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
     sales_invoice_meta = frappe.get_meta("Sales Invoice")
     if not _invoice_payment_meta.has_field(INVOICE_PAYMENT_FIELD):
         frappe.throw(
-            _("Falta el campo de clasificación en los pagos de facturas de venta; instala o migra POSNext y dgii_encf."),
+            _("Falta el campo de clasificación en los pagos de facturas de venta; ejecuta la migración de dgii_encf."),
             frappe.ValidationError,
         )
     if not mode_of_payment_meta.has_field(MODE_OF_PAYMENT_FIELD):
         frappe.throw(
-            _("Falta la clasificación DGII en la forma de pago; instala o migra POSNext antes de corregir los datos."),
+            _("Falta la clasificación DGII en la forma de pago; ejecuta la migración de dgii_encf antes de corregir los datos."),
             frappe.ValidationError,
         )
     if not sales_invoice_meta.has_field("dgii_ecf_type") or not sales_invoice_meta.has_field("dgii_607_ncf"):
@@ -64,6 +71,9 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
     invoice_names = list(invoice_by_name)
     payment_rows = []
     for offset in range(0, len(invoice_names), 500):
+        payment_fields = ["name", "parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD]
+        if _invoice_payment_meta.has_field(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
+            payment_fields.append(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         payment_rows.extend(
             frappe.get_all(
                 "Sales Invoice Payment",
@@ -72,24 +82,13 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
                     "parenttype": "Sales Invoice",
                     "parentfield": "payments",
                 },
-                fields=["name", "parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD],
+                fields=payment_fields,
                 order_by="parent asc, idx asc",
             )
         )
 
     mode_names = sorted({row.get("mode_of_payment") for row in payment_rows if row.get("mode_of_payment")})
-    mode_mappings = {}
-    for offset in range(0, len(mode_names), 500):
-        mode_mappings.update(
-            {
-                mode.name: mode.get(MODE_OF_PAYMENT_FIELD)
-                for mode in frappe.get_all(
-                    "Mode of Payment",
-                    filters={"name": ["in", mode_names[offset : offset + 500]]},
-                    fields=["name", MODE_OF_PAYMENT_FIELD],
-                )
-            }
-        )
+    mode_mappings = get_dgii_payment_methods_for_modes(mode_names, frappe)
 
     result = _classify_rows(payment_rows, invoice_by_name, mode_mappings)
     apply_changes = _is_true(apply_changes)
@@ -140,7 +139,7 @@ def _classify_rows(payment_rows, invoice_by_name, mode_mappings):
         "candidates": [],
     }
     for row in payment_rows:
-        if row.get(INVOICE_PAYMENT_FIELD):
+        if row.get(INVOICE_PAYMENT_FIELD) or row.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
             result["already_classified"] += 1
             continue
         try:
@@ -195,17 +194,18 @@ def _apply_classifications(result, report, start_date, end_date):
         ):
             unchanged += 1
             continue
+        current_fields = ["parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD]
+        if frappe.get_meta("Sales Invoice Payment").has_field(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
+            current_fields.append(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         current = frappe.db.get_value(
-            "Sales Invoice Payment",
-            candidate["payment_row"],
-            ["parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD],
-            as_dict=True,
+            "Sales Invoice Payment", candidate["payment_row"], current_fields, as_dict=True
         )
         if (
             not current
             or current.get("parent") != candidate["invoice"]
             or current.get("mode_of_payment") != candidate["mode_of_payment"]
             or current.get(INVOICE_PAYMENT_FIELD)
+            or current.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         ):
             unchanged += 1
             continue
@@ -216,7 +216,7 @@ def _apply_classifications(result, report, start_date, end_date):
         except (InvalidOperation, ValueError):
             unchanged += 1
             continue
-        current_mapping = frappe.db.get_value("Mode of Payment", candidate["mode_of_payment"], MODE_OF_PAYMENT_FIELD)
+        current_mapping = get_dgii_payment_method_for_mode(candidate["mode_of_payment"], frappe)
         if current_mapping != candidate["method"]:
             unchanged += 1
             continue
@@ -248,7 +248,7 @@ def _apply_classifications(result, report, start_date, end_date):
                 "reference_name": invoice_name,
                 "content": _(
                     "Reparación de clasificación de pagos DGII: se completó únicamente el campo "
-                    "dgii_payment_method desde el mapeo explícito de cada Mode of Payment. "
+                    "dgii_encf_payment_method desde el mapeo explícito de cada Mode of Payment. "
                     "No se modificaron importes ni movimientos contables.<br>{0}"
                 ).format(_details),
             }

@@ -909,19 +909,39 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             if include_ecf_for_audit and ecf_document and str(ecf_document.encf or "").upper().startswith("E")
             else str(invoice.get("dgii_607_ncf") or "").strip().upper()
         )
+        is_credit_note = (
+            str(invoice.get("is_return") or "").strip().lower() in {"1", "true", "yes", "on"}
+            and str(invoice.get("is_debit_note") or "").strip().lower() not in {"1", "true", "yes", "on"}
+        )
         gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         taxes = _tax_totals(invoice)
+        if is_credit_note:
+            gross_total = abs(gross_total)
+            taxes = {field: abs(value) for field, value in taxes.items()}
         amount_without_itbis = gross_total - taxes["itbis"]
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * _decimal(
                 invoice.get("conversion_rate") or 1
             )
-        outstanding = get_invoice_outstanding_amount(invoice)
+        invoice_outstanding = get_invoice_outstanding_amount(invoice)
+        invoice_payments = payment_entries.get(invoice.name, [])
+        invoice_amount = _invoice_base_amount(invoice, "base_net_total", "net_total")
+        if is_credit_note:
+            rounded_total = abs(rounded_total)
+            invoice_outstanding = abs(invoice_outstanding)
+            invoice_amount = abs(invoice_amount)
+            invoice_payments = [
+                {
+                    **payment,
+                    "amount": abs(_decimal(payment.get("amount") or payment.get("allocated_amount"))),
+                }
+                for payment in invoice_payments
+            ]
         payment_summary = summarize_payment_entries(
-            payment_entries.get(invoice.name, []),
+            invoice_payments,
             gross_total,
-            outstanding_total=outstanding,
+            outstanding_total=invoice_outstanding,
             rounded_total=rounded_total,
         )
         ecf_type = str(
@@ -999,7 +1019,7 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             "issue_date": invoice.get("posting_date"),
             "payment_date": payment_summary["payment_date"],
             "retention_date": invoice.get("dgii_607_retention_date"),
-            "amount": _money_string(_invoice_base_amount(invoice, "base_net_total", "net_total")),
+            "amount": _money_string(invoice_amount),
             "itbis_amount": _money_string(taxes["itbis"]),
             "itbis_withheld": _money_string(taxes["itbis_withheld"]),
             "itbis_perceived": "0.00",
@@ -1084,23 +1104,22 @@ def _tax_totals(invoice):
 def _get_period_itbis_withheld_amount(payment_entries, invoice_itbis_withheld, gross_total):
     invoice_itbis_withheld = abs(_decimal(invoice_itbis_withheld))
     gross_total = abs(_decimal(gross_total))
-    if invoice_itbis_withheld <= 0 or gross_total <= 0:
-        return Decimal("0.00")
-
-    period_total = Decimal("0.00")
+    recorded_total = Decimal("0.00")
+    estimated_total = Decimal("0.00")
     for payment in payment_entries or []:
         recorded_amount = abs(_decimal(payment.get("itbis_withheld_amount")))
         if recorded_amount:
-            period_total += recorded_amount
+            recorded_total += recorded_amount
             continue
 
         allocated_amount = max(_decimal(payment.get("amount")), Decimal("0.00"))
-        if allocated_amount:
-            period_total += (invoice_itbis_withheld * allocated_amount / gross_total).quantize(
+        if invoice_itbis_withheld > 0 and gross_total > 0 and allocated_amount:
+            estimated_total += (invoice_itbis_withheld * allocated_amount / gross_total).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
 
-    return min(period_total, invoice_itbis_withheld)
+    remaining_invoice_withholding = max(invoice_itbis_withheld - recorded_total, Decimal("0.00"))
+    return recorded_total + min(estimated_total, remaining_invoice_withholding)
 
 
 def _tax_code(value):

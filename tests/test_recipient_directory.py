@@ -3,7 +3,6 @@ import unittest
 from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import (
     build_recipient_service_url,
     directory_lookup_url,
-    is_ri_alternative_allowed,
     normalize_directory_entry,
 )
 
@@ -66,14 +65,6 @@ class RecipientDirectoryTests(unittest.TestCase):
         self.assertEqual(entry["reception_url"], "https://receiver.example")
         self.assertEqual(entry["commercial_approval_url"], "")
         self.assertEqual(entry["authentication_url"], "")
-
-    def test_representation_printing_is_allowed_after_directory_check(self):
-        for status in ("No registrado", "Sin RNC para consultar", "Encontrado"):
-            with self.subTest(status=status):
-                self.assertTrue(is_ri_alternative_allowed(status))
-        for status in ("No consultado", "Error de consulta", "No evaluado", None, ""):
-            with self.subTest(status=status):
-                self.assertFalse(is_ri_alternative_allowed(status))
 
     def test_rejects_directory_record_for_another_rnc(self):
         with self.assertRaisesRegex(ValueError, "no coincide"):
