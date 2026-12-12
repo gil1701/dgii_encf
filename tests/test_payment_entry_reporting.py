@@ -11,10 +11,79 @@ class AttrDict(dict):
     __getattr__ = dict.get
 
 
+def _validation_error(message, *args):
+    raise ValueError(message)
+
+
 class PaymentEntryFiscalReportingTests(unittest.TestCase):
+    def test_reporting_rejects_reference_rates_incompatible_with_native_currencies(self):
+        for doctype, payment_type, currency_field in (
+            ("Purchase Invoice", "Pay", "paid_to_account_currency"),
+            ("Sales Invoice", "Receive", "paid_from_account_currency"),
+        ):
+            for invoice_currency, party_currency, invoice_rate, reference_rate in (
+                ("USD", "DOP", "60", "60"),
+                ("USD", "USD", "60", "1"),
+                ("USD", "USD", "60", "60.000001"),
+                ("DOP", "USD", "1", "1"),
+                ("USD", "EUR", "60", "60"),
+            ):
+                with self.subTest(doctype=doctype, invoice=invoice_currency, party=party_currency):
+                    reference = AttrDict(parent="PE-1", reference_name="INV-1", allocated_amount="59", exchange_rate=reference_rate)
+                    entry = AttrDict(name="PE-1", payment_type=payment_type, posting_date="2026-01-01", mode_of_payment="Bank", **{currency_field: party_currency})
+                    invoice = AttrDict(name="INV-1", currency=invoice_currency, party_account_currency=party_currency, conversion_rate=invoice_rate)
+                    responses = ([[]] if doctype == "Sales Invoice" else []) + [[reference], [entry], [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], [invoice]]
+                    stub = SimpleNamespace(get_all=Mock(side_effect=responses), db=SimpleNamespace(get_value=Mock(return_value="DOP")), get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)), ValidationError=Exception, throw=Mock(side_effect=_validation_error))
+                    with (patch.object(pe_module, "frappe", stub), patch.object(pe_module, "_", side_effect=lambda text: text)):
+                        with self.assertRaisesRegex(ValueError, "PE-1.*INV-1"):
+                            pe_module.get_invoice_payment_entries("C", doctype, {"INV-1": invoice_rate})
+
+    def test_purchase_period_validates_actual_currency_and_historical_rate(self):
+        for party_currency, allocation, rate, invoice_rate, valid in (
+            ("DOP", "3540", "1", "60", True),
+            ("USD", "59", "60", "60", True),
+            ("USD", "59", "1", "60", False),
+            ("USD", "59", "60", None, False),
+            (None, "59", "60", "60", False),
+        ):
+            with self.subTest(party_currency=party_currency, rate=rate, invoice_rate=invoice_rate):
+                payments = [AttrDict(name="PE-1", payment_type="Pay", paid_to_account_currency=party_currency,
+                                     posting_date="2026-01-01", mode_of_payment="Bank")]
+                references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount=allocation, exchange_rate=rate)]
+                invoices = [AttrDict(name="PI-1", currency="USD", party_account_currency=party_currency, conversion_rate=invoice_rate)]
+                stub = SimpleNamespace(
+                    get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, invoices]),
+                    db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                    get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+                    ValidationError=Exception, throw=Mock(side_effect=_validation_error),
+                )
+                with patch.object(pe_module, "_", side_effect=lambda text: text):
+                    if valid:
+                        result = pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-01-01", "2026-01-31", stub)
+                        self.assertEqual(pe_module.Decimal(result["PI-1"][0]["amount"]), pe_module.Decimal("3540"))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "PE-1.*PI-1"):
+                            pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-01-01", "2026-01-31", stub)
+
+    def test_outstanding_currency_validation_requires_matching_currency_or_same_account(self):
+        stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=_validation_error),
+                               db=SimpleNamespace(get_value=Mock(return_value="DOP")))
+        with patch.object(pe_module, "_", side_effect=lambda text: text):
+            pe_module.validate_purchase_outstanding_currency(AttrDict(paid_to="A"), AttrDict(credit_to="A"), "PI-1", stub)
+            pe_module.validate_purchase_outstanding_currency(AttrDict(paid_to="A"), AttrDict(credit_to="B"), "PI-1", stub)
+            for payment, invoice in (
+                (AttrDict(paid_to_account_currency="USD"), AttrDict(party_account_currency="DOP")),
+                (AttrDict(paid_to="A", paid_to_account_currency="USD"), AttrDict(credit_to="A", party_account_currency="DOP")),
+                (AttrDict(paid_to="A", paid_to_account_currency="USD"), AttrDict(credit_to="A")),
+                (AttrDict(), AttrDict(party_account_currency="DOP")),
+                (AttrDict(paid_to_account_currency="DOP"), AttrDict()),
+            ):
+                with self.assertRaisesRegex(ValueError, "moneda.*PI-1"):
+                    pe_module.validate_purchase_outstanding_currency(payment, invoice, "PI-1", stub)
+
     def test_invoice_allocations_are_filtered_by_posted_parent_and_direction(self):
         references = [
-            SimpleNamespace(parent="PE-001", reference_name="SINV-001", allocated_amount="40.00"),
+            SimpleNamespace(parent="PE-001", reference_name="SINV-001", allocated_amount="40.00", exchange_rate="2.5"),
         ]
         entries = [
             SimpleNamespace(
@@ -22,14 +91,16 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
                 payment_type="Receive",
                 posting_date="2025-01-20",
                 mode_of_payment="Bank transfer",
+                paid_from_account_currency="USD",
             )
         ]
         mode_of_payment = [
             AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
         ]
-        get_all = Mock(side_effect=[[], references, entries, mode_of_payment])
+        get_all = Mock(side_effect=[[], references, entries, mode_of_payment, [AttrDict(name="SINV-001", currency="USD", party_account_currency="USD", conversion_rate="2.5")]])
         frappe_stub = SimpleNamespace(
             get_all=get_all,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
             get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
         )
         with patch.object(pe_module, "frappe", frappe_stub):
@@ -97,7 +168,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             ),
         ]
         references = [
-            AttrDict(parent="PE-002", reference_name="POS-SINV-002", allocated_amount="10.00")
+            AttrDict(parent="PE-002", reference_name="POS-SINV-002", allocated_amount="10.00", exchange_rate="2")
         ]
         entries = [
             AttrDict(
@@ -105,14 +176,16 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
                 payment_type="Receive",
                 posting_date="2025-01-21",
                 mode_of_payment="Bank transfer",
+                paid_from_account_currency="USD",
             )
         ]
         mode_of_payment = [
             AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
         ]
-        get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries, mode_of_payment])
+        get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries, mode_of_payment, [AttrDict(name="POS-SINV-002", currency="USD", party_account_currency="USD", conversion_rate="2")]])
         frappe_stub = SimpleNamespace(
             get_all=get_all,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
             get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
         )
 
@@ -299,18 +372,19 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
 
     def test_purchase_payment_reporting_uses_mode_of_payment_dgii_mapping(self):
         payments = [
-            AttrDict(name="PE-PI-001", posting_date="2026-12-05", mode_of_payment="Bank transfer")
+            AttrDict(name="PE-PI-001", posting_date="2026-12-05", mode_of_payment="Bank transfer", paid_to_account_currency="DOP")
         ]
         mode_mapping = [
             AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
         ]
         references = [
-            AttrDict(parent="PE-PI-001", reference_name="PI-001", allocated_amount="100.00")
+            AttrDict(parent="PE-PI-001", reference_name="PI-001", allocated_amount="100.00", exchange_rate="1")
         ]
-        invoices = [AttrDict(name="PI-001", conversion_rate="1")]
+        invoices = [AttrDict(name="PI-001", currency="DOP", party_account_currency="DOP", conversion_rate="1")]
         get_all = Mock(side_effect=[payments, mode_mapping, references, invoices])
         frappe_stub = SimpleNamespace(
             get_all=get_all,
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
             get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
         )
 
@@ -320,6 +394,90 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
 
         self.assertEqual(result["PI-001"][0]["payment_method"], "Transferencia")
         self.assertEqual(get_all.call_args_list[1].args[0], "Mode of Payment")
+
+    def test_purchase_reporting_converts_allocation_at_reference_rate_not_invoice_rate(self):
+        payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank", paid_to_account_currency="DOP")]
+        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540",
+                               exchange_rate="1", dgii_ir17_taxable_amount="50",
+                               dgii_ir17_withheld_amount="7.50", dgii_itbis_withheld_amount="3")]
+        invoices = [AttrDict(name="PI-1", currency="USD", party_account_currency="DOP", conversion_rate="60")]
+        stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, invoices]),
+                               db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                               get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)))
+        result = pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-12-01", "2026-12-31", stub)["PI-1"][0]
+        self.assertEqual(pe_module.Decimal(result["amount"]), pe_module.Decimal("3540"))
+        self.assertEqual(pe_module.Decimal(result["taxable_amount"]), pe_module.Decimal("3000"))
+        self.assertEqual(pe_module.Decimal(result["isr_withheld_amount"]), pe_module.Decimal("450"))
+        self.assertEqual(pe_module.Decimal(result["itbis_withheld_amount"]), pe_module.Decimal("180"))
+        self.assertIn("exchange_rate", stub.get_all.call_args_list[2].kwargs["fields"])
+
+    def test_invoice_payment_reporting_uses_reference_exchange_rate_in_both_directions(self):
+        for doctype, payment_type in (("Purchase Invoice", "Pay"), ("Sales Invoice", "Receive")):
+            for allocation, reference_rate, expected in (("3540", "1", "3540"), ("59", "60", "3540")):
+                with self.subTest(doctype=doctype, rate=reference_rate):
+                    references = [AttrDict(parent="PE-1", reference_name="INV-1", allocated_amount=allocation, exchange_rate=reference_rate)]
+                    party_currency = "DOP" if reference_rate == "1" else "USD"
+                    entries = [AttrDict(name="PE-1", payment_type=payment_type, posting_date="2026-12-05", mode_of_payment="Bank", paid_from_account_currency=party_currency, paid_to_account_currency=party_currency)]
+                    invoices = [AttrDict(name="INV-1", currency="USD", party_account_currency=party_currency, conversion_rate="60")]
+                    responses = ([[]] if doctype == "Sales Invoice" else []) + [references, entries, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], invoices]
+                    stub = SimpleNamespace(get_all=Mock(side_effect=responses), db=SimpleNamespace(get_value=Mock(return_value="DOP")), get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)))
+                    with patch.object(pe_module, "frappe", stub):
+                        result = pe_module.get_invoice_payment_entries("C", doctype, {"INV-1": "60"})
+                    self.assertEqual(pe_module.Decimal(result["INV-1"][0]["amount"]), pe_module.Decimal(expected))
+
+    def test_missing_reference_exchange_rate_never_assumes_invoice_currency(self):
+        for doctype, payment_type in (("Purchase Invoice", "Pay"), ("Sales Invoice", "Receive")):
+            for rate in (None, "0", "-1"):
+                for invoice_rate in (None, "1", "60"):
+                    with self.subTest(doctype=doctype, rate=rate, invoice_rate=invoice_rate):
+                        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="59", exchange_rate=rate)]
+                        entries = [AttrDict(name="PE-1", payment_type=payment_type, posting_date="2026-12-05", mode_of_payment="Bank")]
+                        responses = ([[]] if doctype == "Sales Invoice" else []) + [references, entries, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], []]
+                        stub = SimpleNamespace(get_all=Mock(side_effect=responses),
+                                               db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                                               get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+                                               ValidationError=Exception, throw=Mock(side_effect=_validation_error))
+                        with (patch.object(pe_module, "frappe", stub), patch.object(pe_module, "_", side_effect=lambda text: text)):
+                            with self.assertRaisesRegex(ValueError, "PE-1.*PI-1.*tasa"):
+                                pe_module.get_invoice_payment_entries("C", doctype, {"PI-1": invoice_rate})
+
+    def test_zero_allocation_needs_no_exchange_rate(self):
+        reference = AttrDict(allocated_amount="0", exchange_rate=None)
+        self.assertEqual(pe_module._allocation_in_company_currency(reference), pe_module.Decimal("0"))
+
+    def test_purchase_period_requires_reference_rate_even_with_invoice_rate(self):
+        payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank")]
+        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540", exchange_rate=None)]
+        stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, [AttrDict(name="PI-1", conversion_rate="60")]]),
+                               db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                               get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)), ValidationError=Exception,
+                               throw=Mock(side_effect=_validation_error))
+        with patch.object(pe_module, "_", side_effect=lambda text: text):
+            with self.assertRaisesRegex(ValueError, "PE-1.*PI-1.*tasa"):
+                pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-12-01", "2026-12-31", stub)
+
+    def test_purchase_period_zero_withholding_does_not_need_invoice_rate(self):
+        payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank", paid_to_account_currency="DOP")]
+        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540", exchange_rate="1")]
+        stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, [AttrDict(name="PI-1", currency="USD", party_account_currency="DOP", conversion_rate=None)]]),
+                               db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                               get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)))
+        result = pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-12-01", "2026-12-31", stub)["PI-1"][0]
+        self.assertEqual(pe_module.Decimal(result["amount"]), pe_module.Decimal("3540"))
+        self.assertEqual(pe_module.Decimal(result["isr_withheld_amount"]), pe_module.Decimal("0"))
+
+    def test_missing_invoice_rate_does_not_silently_convert_reported_withholding(self):
+        payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank")]
+        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540", exchange_rate="1", dgii_ir17_withheld_amount="15")]
+        for rate in (None, "0", "-1"):
+            with self.subTest(rate=rate):
+                stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, [AttrDict(name="PI-1", conversion_rate=rate)]]),
+                                       db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+                                       get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)), ValidationError=Exception,
+                                       throw=Mock(side_effect=_validation_error))
+                with patch.object(pe_module, "_", side_effect=lambda text: text):
+                    with self.assertRaisesRegex(ValueError, "PI-1.*tasa"):
+                        pe_module.get_purchase_invoice_payment_entries_for_period("C", "2026-12-01", "2026-12-31", stub)
 
     def test_payment_entry_validation_uses_mode_of_payment_mapping(self):
         doc = AttrDict(
@@ -624,6 +782,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             company="TEST-COMPANY",
             payment_type="Pay",
             mode_of_payment="Cash",
+            paid_to_account_currency="DOP",
             references=[reference],
         )
         frappe_stub = SimpleNamespace(
@@ -636,7 +795,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         with (
             patch.object(pe_module, "frappe", frappe_stub),
             patch.object(pe_module, "_", side_effect=lambda message: message),
-            patch.object(pe_module, "lock_purchase_invoice_state", return_value={"outstanding_amount": "1000.00"}),
+            patch.object(pe_module, "lock_purchase_invoice_state", return_value={"outstanding_amount": "1000.00", "party_account_currency": "DOP"}),
             patch.object(pe_module, "get_dgii_payment_method_for_mode", return_value="Efectivo"),
             patch.object(
                 withholding_module,

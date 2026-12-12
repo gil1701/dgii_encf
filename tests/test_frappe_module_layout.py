@@ -896,7 +896,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('"bill_no": received.encf', purchase_controller)
         self.assertIn('"bill_date": _purchase_bill_date(received.issue_date)', purchase_controller)
         self.assertIn("def _get_linked_received_ecf_totals(invoice):", purchase_controller)
-        self.assertIn('"ECF Received Document",\n        received_name,\n        ["total", "total_itbis"]', purchase_controller)
+        self.assertIn('"ECF Received Document",\n        received_name,\n        ["total", "total_itbis", "currency"]', purchase_controller)
         self.assertNotIn('"dgii_received_ecf_total":', purchase_controller)
         self.assertNotIn('"dgii_received_ecf_itbis":', purchase_controller)
 

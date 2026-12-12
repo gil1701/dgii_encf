@@ -1,5 +1,6 @@
 import unittest
 
+from dgii_encf.dgii_fiscal_reports.ir17_printing import render_ir17_workpaper_html
 from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
     build_ir17_form_casillas,
     build_ir17_workpaper,
@@ -134,6 +135,103 @@ class IR17WorkpaperTests(unittest.TestCase):
 
         self.assertEqual(result["payment_rows"][0]["rate"], "2.00")
         self.assertEqual(result["ir17_other_retention_total"], "200.00")
+
+    def test_case_18_reconciles_both_construction_rates_with_ir6_and_liquidation(self):
+        payments = [
+            {
+                "payment_entry": "PAY-2",
+                "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                "payment_method": "Efectivo",
+                "payment_amount": "10000.00",
+                "taxable_amount": "10000.00",
+                "withheld_amount": "200.00",
+                "retention_rate": "0.02",
+                "construction_payment": 1,
+            },
+            {
+                "payment_entry": "PAY-3",
+                "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                "payment_method": "Transferencia",
+                "payment_amount": "20000.00",
+                "taxable_amount": "20000.00",
+                "withheld_amount": "600.00",
+                "retention_rate": "0.03",
+                "construction_payment": 1,
+            },
+            {
+                "payment_entry": "PAY-4",
+                "retention_category": "18 - Otras retenciones (Norma 07-2007)",
+                "payment_method": "Efectivo",
+                "payment_amount": "10000.00",
+                "taxable_amount": "10000.00",
+                "withheld_amount": "400.00",
+                "retention_rate": "0.04",
+                "construction_payment": 1,
+            },
+        ]
+        result = build_ir17_workpaper([], payments)
+        case_18 = result["ir17_casillas"][17]
+
+        self.assertEqual([row["rate"] for row in result["payment_rows"]], ["2.00", "3.00"])
+        self.assertEqual(result["rate_mismatch_payment_count"], 1)
+        self.assertEqual(result["ir17_retention_totals_by_category"]["18"], "800.00")
+        self.assertEqual(result["ir17_other_retention_total"], "800.00")
+        self.assertEqual(case_18["taxable_amount"], "30000.00")
+        self.assertEqual(case_18["withheld_amount"], "800.00")
+        saved_rows = [{key: value for key, value in row.items() if key != "retention_rate"}
+                      for row in result["payment_rows"]]
+        self.assertEqual(build_ir17_form_casillas(saved_rows)[17], case_18)
+        liquidation = calculate_ir17_liquidation(
+            case_18["withheld_amount"], "20.00", "30.00", "50.00", "0", "0", "0", "0"
+        )
+        self.assertEqual(liquidation["total_tax"], "850.00")
+        self.assertEqual(liquidation["total_to_pay"], "800.00")
+
+        rendered = render_ir17_workpaper_html({
+            "currency": "DOP",
+            "payment_rows": saved_rows,
+            "r9c_withholding_total": "20.00",
+            "ir9_tax": "30.00",
+            "authorized_credits": "50.00",
+        }, {"company_name": "Company Test"})
+        self.assertIn("RD$ 30,000.00", rendered)
+        self.assertIn("RD$ 800.00", rendered)
+        self.assertIn("RD$ 850.00", rendered)
+
+    def test_case_18_rejects_unsupported_and_inconsistent_rates(self):
+        def payment(withheld, **fields):
+            return {
+                "retention_category_code": "18",
+                "ir6_payment_form": "EFECTIVO",
+                "taxable_amount": "10000.00",
+                "withheld_amount": withheld,
+                **fields,
+            }
+
+        cases = build_ir17_form_casillas([
+            payment("200.00"),
+            payment("600.00", taxable_amount="20000.00", rate="3.00"),
+            payment("400.00", rate="4.00"),
+            payment("200.00", rate="4.00"),
+            payment("200.00", retention_rate="0.025"),
+            payment("250.00"),
+            payment("200.00", rate="NaN"),
+            payment("200.00", retention_rate="invalid"),
+            payment("200.00", retention_rate="0.02", rate="3.00"),
+            payment("300.00", rate="2.00"),
+            payment("200.03", rate="2.00"),
+            payment("199.98", rate="2.00"),
+            payment("200.00", rate="2.00", ir6_payment_form="OTRA FORMA"),
+        ])
+
+        self.assertEqual(cases[17]["taxable_amount"], "40000.00")
+        self.assertEqual(cases[17]["withheld_amount"], "999.98")
+
+        for rate, withheld in (("2.00", "200.00"), ("3.00", "300.00")):
+            with self.subTest(rate=rate):
+                case_18 = build_ir17_form_casillas([payment(withheld, rate=rate)])[17]
+                self.assertEqual(case_18["taxable_amount"], "10000.00")
+                self.assertEqual(case_18["withheld_amount"], withheld)
 
     def test_unclassified_invoice_and_payment_are_omitted_and_counted(self):
         result = build_ir17_workpaper(

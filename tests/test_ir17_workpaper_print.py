@@ -15,6 +15,77 @@ class PrintReport(dict):
 
 
 class IR17WorkpaperPrintTests(unittest.TestCase):
+    def test_case_18_mixed_rates_have_reconciled_breakdown(self):
+        def payment(taxable, withheld, **fields):
+            return PrintRow(
+                dict(
+                    retention_category_code="18",
+                    ir6_payment_form="EFECTIVO",
+                    taxable_amount=taxable,
+                    withheld_amount=withheld,
+                ),
+                **fields,
+            )
+
+        report = PrintReport(currency="DOP", invoice_rows=[PrintRow(
+            source_document="PUR-2", retention_category="18", taxable_amount="10000.00",
+            isr_withheld="200.00", retention_rate="0.02",
+        )], payment_rows=[
+            payment("10000.00", "200.00", rate="2.00"),
+            payment("20000.00", "600.00", retention_rate="0.03"),
+            payment("5000.00", "100.00"),
+            payment("10000.00", "400.00", rate="4.00"),
+            payment("10000.00", "200.00", rate="3.00"),
+            payment("10000.00", "200.00", rate="2.00", ir6_payment_form="OTRA FORMA"),
+            payment("10000.00", "200.00", rate="2.00", retention_rate="0.03"),
+            payment("10000.00", "200.00", rate="NaN"),
+        ])
+
+        rendered = render_ir17_workpaper_html(report, {"company_name": "Company Test"})
+
+        case_18 = rendered.split("class='case-number'>18</td>", 1)[1].split("</tr>", 1)[0]
+        self.assertIn("RD$ 35,000.00", case_18)
+        self.assertIn("Mixta*", case_18)
+        self.assertIn("RD$ 900.00", case_18)
+        detail = rendered.split("Casilla 18 — detalle de tasas:", 1)[1].split("</div>", 1)[0]
+        self.assertIn("2.00%: base RD$ 15,000.00; impuesto RD$ 300.00", detail)
+        self.assertIn("3.00%: base RD$ 20,000.00; impuesto RD$ 600.00", detail)
+        self.assertNotIn("4.00%", detail)
+        annex = rendered.split('<table class="annex">', 1)[1].split("</table>", 1)[0]
+        self.assertIn("<td class='number'>5,000.00</td><td class='number'>2.00%</td>", annex)
+        self.assertIn("<td class='number'>20,000.00</td><td class='number'>3.00%</td>", annex)
+        appendix = rendered.split('<table class="appendix">', 1)[1].split("</table>", 1)[0]
+        self.assertIn("<td class='number'>RD$ 10,000.00</td><td class='number'>2.00%</td>", appendix)
+
+    def test_case_18_single_absent_and_ambiguous_rates(self):
+        def render(payments):
+            return render_ir17_workpaper_html(
+                PrintReport(currency="DOP", invoice_rows=[], payment_rows=payments), {}
+            )
+
+        def payment(taxable, withheld, **fields):
+            return dict(retention_category="18", ir6_payment_form="EFECTIVO",
+                        taxable_amount=taxable, withheld_amount=withheld, **fields)
+
+        for rate, withheld in (("2.00", "200.00"), ("3.00", "300.00")):
+            with self.subTest(rate=rate):
+                rendered = render([payment("10000.00", withheld, rate=rate)])
+                case_18 = rendered.split("class='case-number'>18</td>", 1)[1].split("</tr>", 1)[0]
+                self.assertIn(f">{rate}%</td>", case_18)
+                self.assertNotIn("Mixta", case_18)
+
+        empty = render([])
+        case_18 = empty.split("class='case-number'>18</td>", 1)[1].split("</tr>", 1)[0]
+        self.assertIn(">—</td>", case_18)
+        self.assertNotIn("Casilla 18 — detalle de tasas:", empty)
+
+        ambiguous = render([payment("1.00", "0.03")])
+        case_18 = ambiguous.split("class='case-number'>18</td>", 1)[1].split("</tr>", 1)[0]
+        self.assertIn("Ver detalle*", case_18)
+        self.assertIn("No determinada: base RD$ 1.00; impuesto RD$ 0.03", ambiguous)
+        annex = ambiguous.split('<table class="annex">', 1)[1].split("</table>", 1)[0]
+        self.assertIn("<td class='number'>1.00</td><td class='number'>No determinada</td>", annex)
+
     def test_ir6_annex_uses_fixed_widths_and_wraps_long_values(self):
         report = PrintReport(
             company="Company Test",

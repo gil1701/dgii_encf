@@ -68,8 +68,8 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
         )
 
     def test_purchase_invoice_validation_reads_totals_from_linked_received_ecf(self):
-        invoice = self._invoice(grand_total="118.00", dgii_received_document="ECF-RECEIVED-001")
-        received = Document(total="118.00", total_itbis="18.00", document_xml=None)
+        invoice = self._invoice(currency="DOP", grand_total="118.00", dgii_received_document="ECF-RECEIVED-001")
+        received = Document(total="118.00", total_itbis="18.00", document_xml=None, currency="DOP")
         database = SimpleNamespace(
             get_value=Mock(
                 side_effect=lambda doctype, *args, **kwargs: (
@@ -93,7 +93,7 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
         database.get_value.assert_any_call(
             "ECF Received Document",
             "ECF-RECEIVED-001",
-            ["total", "total_itbis"],
+            ["total", "total_itbis", "currency"],
             as_dict=True,
         )
         database.get_value.assert_any_call("Supplier", "Supplier A", "dgii_not_registered")
@@ -111,6 +111,41 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "No se encontró el e-CF recibido"):
                 purchase_invoice.validate_purchase_invoice_ecf_before_submit(invoice)
+
+    def test_totals_warning_is_informative_and_explains_withholding(self):
+        fake_frappe = SimpleNamespace(msgprint=Mock())
+        invoice = self._invoice(currency="DOP", grand_total="90.00")
+        received = Document(currency="DOP", total="118.00")
+        with patch.object(purchase_invoice, "frappe", fake_frappe), patch.object(purchase_invoice, "_", lambda text: text):
+            purchase_invoice._warn_received_ecf_totals(invoice, received, "18.00", "18.00")
+        message = fake_frappe.msgprint.call_args.args[0]
+        self.assertIn("90.00", message)
+        self.assertIn("118.00", message)
+        self.assertIn("retencion", message.lower())
+
+    def test_totals_warning_does_not_compare_different_currencies(self):
+        fake_frappe = SimpleNamespace(msgprint=Mock())
+        invoice = self._invoice(currency="USD", grand_total="10.00")
+        received = Document(currency="DOP", total="600.00")
+        with patch.object(purchase_invoice, "frappe", fake_frappe), patch.object(purchase_invoice, "_", lambda text: text):
+            purchase_invoice._warn_received_ecf_totals(invoice, received, "1.80", "108.00")
+        message = fake_frappe.msgprint.call_args.args[0]
+        self.assertIn("moneda", message.lower())
+        self.assertNotIn("600.00", message)
+
+    def test_submit_with_different_totals_warns_without_blocking(self):
+        invoice = self._invoice(currency="DOP", grand_total="90", taxes=[], dgii_received_document="ECF-RECEIVED-001")
+        received = Document(total="118", total_itbis="18", currency="DOP", document_xml=None)
+        fake_frappe = _frappe_stub(SimpleNamespace(get_value=Mock(return_value=received)))
+        fake_frappe.msgprint = Mock()
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "validate_purchase_invoice_ecf"),
+            patch.object(purchase_invoice, "_", lambda text: text),
+        ):
+            purchase_invoice.validate_purchase_invoice_ecf_before_submit(invoice)
+        self.assertIn("90.00", fake_frappe.msgprint.call_args.args[0])
 
     def test_amended_invoice_excludes_matching_cancelled_ancestor_chain(self):
         ancestor_chain = {

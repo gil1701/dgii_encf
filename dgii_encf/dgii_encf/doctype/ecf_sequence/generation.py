@@ -738,12 +738,13 @@ def _source_total(source, source_doctype):
         )
 
         account_types = native_withholding_account_types_for_invoice(source, source_doctype)
-        tax_rows = annotate_native_withholding_types(source.get("taxes") or [], account_types)
+        tax_rows = annotate_native_withholding_types(source.get("taxes") or [], account_types, source_doctype)
         allocations = map_native_withholding_allocations(
             source.get("items") or [],
             tax_rows,
             source.get("item_wise_tax_details") or [],
             source.get("conversion_rate") or 1,
+            source_doctype=source_doctype,
         )
         if sales_invoice and ecf_type not in {"31", "33", "34"}:
             if allocations:
@@ -760,6 +761,7 @@ def _source_total(source, source_doctype):
             base_grand_total,
             tax_rows,
             source.get("conversion_rate") or 1,
+            source_doctype=source_doctype,
         )
         total = totals["grand_total"]
     return total

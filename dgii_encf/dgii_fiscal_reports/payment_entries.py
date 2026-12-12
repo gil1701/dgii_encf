@@ -203,7 +203,7 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
                     "reference_doctype": reference_doctype,
                     "reference_name": ["in", invoice_names[offset : offset + 500]],
                 },
-                fields=["parent", "reference_name", "allocated_amount"],
+                fields=["parent", "reference_name", "allocated_amount", "exchange_rate"],
             )
         )
     if not references:
@@ -223,18 +223,23 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
                     "payment_type": expected_type,
                     **({"posting_date": ["<=", payment_date_to]} if payment_date_to else {}),
                 },
-                fields=["name", "payment_type", "posting_date", "mode_of_payment"],
+                fields=["name", "payment_type", "posting_date", "mode_of_payment", "paid_from_account_currency", "paid_to_account_currency"],
             )
         )
     entries_by_name = {entry.name: entry for entry in entries}
     payment_methods = get_dgii_payment_methods_for_modes(
         [getattr(entry, "mode_of_payment", None) for entry in entries]
     )
+    relevant_invoices = {ref.reference_name for ref in references if ref.parent in entries_by_name}
+    if not relevant_invoices:
+        return grouped
+    currencies = _invoice_currency_contexts(frappe, company, reference_doctype, relevant_invoices)
+    company_currency = frappe.db.get_value("Company", company, "default_currency")
     for reference in references:
         entry = entries_by_name.get(reference.parent)
         if not entry:
             continue
-        amount = _as_decimal(reference.allocated_amount) * _as_decimal(invoice_rates.get(reference.reference_name) or 1)
+        amount = _allocation_in_company_currency(reference, entry, currencies.get(reference.reference_name), company_currency)
         grouped.setdefault(reference.reference_name, []).append(
             {
                 "payment_method": payment_methods.get(getattr(entry, "mode_of_payment", None), ""),
@@ -243,6 +248,73 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
             }
         )
     return grouped
+
+
+def _invoice_currency_contexts(frappe_api, company, doctype, invoice_names):
+    invoices = []
+    names = list(invoice_names)
+    for offset in range(0, len(names), 500):
+        invoices.extend(frappe_api.get_all(
+            doctype, filters={"name": ["in", names[offset : offset + 500]], "company": company},
+            fields=["name", "currency", "party_account_currency", "conversion_rate"],
+        ))
+    return {invoice.name: invoice for invoice in invoices}
+
+
+def _allocation_in_company_currency(reference, payment=None, invoice=None, company_currency=None, frappe_module=None):
+    amount = _as_decimal(reference.allocated_amount)
+    if not amount:
+        return amount
+    reference_rate = _as_decimal(getattr(reference, "exchange_rate", None))
+    if reference_rate <= 0:
+        frappe_api = frappe_module or frappe
+        frappe_api.throw(
+            _("El pago {0}, referencia {1}, necesita una tasa de cambio positiva para convertir la asignación.").format(
+                getattr(reference, "parent", "") or "", getattr(reference, "reference_name", "") or ""
+            ),
+            frappe_api.ValidationError,
+        )
+    frappe_api = frappe_module or frappe
+    party_currency = getattr(payment, "paid_from_account_currency", None) if getattr(payment, "payment_type", None) == "Receive" else getattr(payment, "paid_to_account_currency", None)
+    invoice_currency = invoice.get("currency") if invoice else None
+    invoice_party_currency = invoice.get("party_account_currency") if invoice else None
+    invoice_rate = _as_decimal(invoice.get("conversion_rate")) if invoice else Decimal("0")
+    expected_rate = None
+    if company_currency and party_currency and invoice_currency and party_currency == invoice_party_currency:
+        if party_currency == company_currency:
+            expected_rate = Decimal("1")
+        elif party_currency == invoice_currency and invoice_rate > 0:
+            expected_rate = invoice_rate
+    if expected_rate is None or reference_rate != expected_rate:
+        frappe_api.throw(
+            _("El pago {0}, referencia {1}, tiene monedas o tasa incompatibles con la valoración histórica de la factura; revisa las cuentas y tasas.").format(
+                getattr(reference, "parent", "") or "", getattr(reference, "reference_name", "") or ""
+            ),
+            frappe_api.ValidationError,
+        )
+    return amount * reference_rate
+
+
+def validate_purchase_outstanding_currency(payment, invoice, invoice_name, frappe_module=None):
+    frappe_api = frappe_module or frappe
+    payment_account = payment.get("paid_to")
+    invoice_account = invoice.get("credit_to")
+    payment_currency = payment.get("paid_to_account_currency")
+    invoice_currency = invoice.get("party_account_currency")
+    if payment_account and payment_account == invoice_account and (
+        (not payment_currency and not invoice_currency)
+        or (payment_currency and payment_currency == invoice_currency)
+    ):
+        return
+    if not payment_currency and payment_account:
+        payment_currency = frappe_api.db.get_value("Account", payment_account, "account_currency")
+    if not invoice_currency and invoice_account:
+        invoice_currency = frappe_api.db.get_value("Account", invoice_account, "account_currency")
+    if not payment_currency or not invoice_currency or payment_currency != invoice_currency:
+        frappe_api.throw(
+            _("No se puede comparar la moneda de la asignación con el saldo pendiente de la factura {0}; revisa las cuentas y sus monedas.").format(invoice_name),
+            frappe_api.ValidationError,
+        )
 
 
 def lock_purchase_invoice_state(invoice_name):
@@ -276,7 +348,7 @@ def lock_purchase_invoice_state(invoice_name):
     if hasattr(frappe.db, "sql"):
         rows = frappe.db.sql(
             """
-            SELECT name, company, docstatus, is_return, outstanding_amount
+            SELECT name, company, docstatus, is_return, outstanding_amount, credit_to, party_account_currency
             FROM `tabPurchase Invoice`
             WHERE name = %s
             FOR UPDATE
@@ -288,7 +360,7 @@ def lock_purchase_invoice_state(invoice_name):
     state = frappe.db.get_value(
         "Purchase Invoice",
         invoice_name,
-        ["name", "company", "docstatus", "is_return", "outstanding_amount"],
+        ["name", "company", "docstatus", "is_return", "outstanding_amount", "credit_to", "party_account_currency"],
         as_dict=True,
     )
     if state is not None and not hasattr(state, "get"):
@@ -307,7 +379,7 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
             "payment_type": "Pay",
             "posting_date": ["between", [start_date, end_date]],
         },
-        fields=["name", "posting_date", "mode_of_payment"],
+        fields=["name", "posting_date", "mode_of_payment", "payment_type", "paid_to_account_currency"],
     )
     payment_names = [payment.name for payment in payments]
     if not payment_names:
@@ -316,7 +388,7 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         [payment.get("mode_of_payment") for payment in payments], frappe_api
     )
 
-    reference_fields = ["parent", "reference_name", "allocated_amount"]
+    reference_fields = ["parent", "reference_name", "allocated_amount", "exchange_rate"]
     for fieldname in (
         "dgii_itbis_withheld_amount",
         "dgii_ir17_retention_category",
@@ -348,9 +420,11 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
     invoices = frappe_api.get_all(
         "Purchase Invoice",
         filters={"name": ["in", invoice_names], "company": company, "docstatus": 1, "is_return": 0},
-        fields=["name", "conversion_rate"],
+        fields=["name", "currency", "party_account_currency", "conversion_rate"],
     )
-    invoice_rates = {invoice.name: _as_decimal(invoice.get("conversion_rate") or 1) for invoice in invoices}
+    invoice_rates = {invoice.name: _as_decimal(invoice.get("conversion_rate")) for invoice in invoices}
+    invoices_by_name = {invoice.name: invoice for invoice in invoices}
+    company_currency = frappe_api.db.get_value("Company", company, "default_currency")
     payments_by_name = {payment.name: payment for payment in payments}
     grouped = {}
     for reference in references:
@@ -358,12 +432,21 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         invoice_rate = invoice_rates.get(reference.reference_name)
         if not payment or invoice_rate is None:
             continue
+        if invoice_rate <= 0:
+            if any(_as_decimal(reference.get(field)) for field in (
+                "dgii_itbis_withheld_amount", "dgii_ir17_taxable_amount", "dgii_ir17_withheld_amount"
+            )):
+                frappe_api.throw(
+                    _("La factura {0} necesita una tasa de conversión positiva para reportar sus retenciones.").format(reference.reference_name),
+                    frappe_api.ValidationError,
+                )
+            invoice_rate = Decimal("1")
         retention_rate = _as_decimal(reference.get("dgii_ir17_rate"))
         grouped.setdefault(reference.reference_name, []).append(
             {
                 "payment_entry": payment.name,
                 "payment_method": payment_methods.get(payment.get("mode_of_payment"), ""),
-                "amount": str(_as_decimal(reference.get("allocated_amount")) * invoice_rate),
+                "amount": str(_allocation_in_company_currency(reference, payment, invoices_by_name.get(reference.reference_name), company_currency, frappe_api)),
                 "posting_date": payment.posting_date,
                 "itbis_withheld_amount": str(
                     _as_decimal(reference.get("dgii_itbis_withheld_amount")) * invoice_rate
@@ -514,6 +597,8 @@ def validate_payment_entry_ir17_references(doc, method=None):
     for invoice_name in sorted(allocated_by_invoice):
         allocated = allocated_by_invoice[invoice_name]
         state = lock_purchase_invoice_state(invoice_name)
+        if state:
+            validate_purchase_outstanding_currency(doc, state, invoice_name)
         outstanding = _as_decimal(state.get("outstanding_amount") if state else 0)
         if allocated > outstanding:
             frappe.throw(

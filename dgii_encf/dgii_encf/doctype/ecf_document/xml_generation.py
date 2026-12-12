@@ -237,6 +237,7 @@ def build_ecf_xml(invoice, settings):
         native_withholding_total = native_withholding_deduction_totals(
             _value(generation_invoice, "taxes", []) or [],
             _value(generation_invoice, "conversion_rate", 1) or 1,
+            source_doctype=source_doctype,
         )["amount"]
     gross_outstanding = outstanding + native_withholding_total
     payment_type = "2" if gross_outstanding > Decimal("0.01") else "1"

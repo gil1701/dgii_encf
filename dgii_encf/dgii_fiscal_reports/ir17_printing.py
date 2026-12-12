@@ -1,10 +1,11 @@
 """HTML rendering for the IR-17 form and its IR-6 reconciliation annex."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from html import escape
 
 from .ir17_reporting import (
     RETENTION_RATES,
+    allowed_retention_rates,
     build_ir17_form_casillas,
     build_ir17_workpaper,
     calculate_ir17_liquidation,
@@ -56,6 +57,39 @@ def render_ir17_workpaper_html(report, company):
     def percentage(value):
         return f"{_decimal(value):.2f}%"
 
+    case_18_totals = {}
+    payment_case_18_rates = []
+    for row in payment_rows:
+        rates = _case_18_matching_rates(row) if _payment_category_code(row) == "18" else []
+        payment_case_18_rates.append(rates)
+        if rates:
+            rate = rates[0] if len(rates) == 1 else None
+            totals = case_18_totals.setdefault(rate, [Decimal("0.00"), Decimal("0.00")])
+            totals[0] += _decimal(row.get("taxable_amount"))
+            totals[1] += _decimal(row.get("withheld_amount"))
+
+    if not case_18_totals:
+        case_18_rate = "—"
+    elif Decimal("0.02") in case_18_totals and Decimal("0.03") in case_18_totals:
+        case_18_rate = "Mixta*"
+    elif None in case_18_totals:
+        case_18_rate = "Ver detalle*"
+    else:
+        case_18_rate = percentage(next(iter(case_18_totals)) * 100)
+    case_18_detail = ""
+    if case_18_totals:
+        parts = []
+        for rate in sorted(case_18_totals, key=lambda value: (value is None, value or 0)):
+            taxable, withheld = case_18_totals[rate]
+            label = percentage(rate * 100) if rate is not None else "No determinada"
+            parts.append(f"{label}: base {money(taxable)}; impuesto {money(withheld)}")
+        case_18_detail = (
+            '<div class="foot"><strong>Casilla 18 — detalle de tasas:</strong> '
+            + " | ".join(parts)
+            + ". Las tasas sin registro explícito se infieren de los importes cuando es posible; "
+            "confirme su vigencia en la OFV.</div>"
+        )
+
     period = str(_get(report, "fiscal_period") or "")
     display_period = f"{period[4:6]}/{period[:4]}" if len(period) == 6 else period
     company_name = _get(company, "company_name") or _get(report, "company")
@@ -77,7 +111,7 @@ def render_ir17_workpaper_html(report, company):
         f"<td class='case-number'>{text(row['code'])}</td>"
         f"<td>{text(row['label'])}</td>"
         f"<td class='number'>{money(row['taxable_amount'])}</td>"
-        f"<td class='number'>{percentage(row['rate'])}</td>"
+        f"<td class='number'>{case_18_rate if row['code'] == '18' else percentage(row['rate'])}</td>"
         f"<td class='number'>{money(row['withheld_amount'])}</td>"
         "</tr>"
         for row in casillas
@@ -99,10 +133,11 @@ def render_ir17_workpaper_html(report, company):
         f"<td>{text(row.get('source_document'))} / {text(row.get('payment_entry'))}</td>"
         f"<td class='number'>{annex_money(row.get('payment_amount'))}</td>"
         f"<td class='number'>{annex_money(row.get('taxable_amount'))}</td>"
-        f"<td class='number'>{percentage(_payment_rate(row))}</td>"
+        f"<td class='number'>{percentage(rate) if rate is not None else 'No determinada'}</td>"
         f"<td class='number'>{annex_money(row.get('withheld_amount'))}</td>"
         "</tr>"
-        for row in payment_rows
+        for row, rates in zip(payment_rows, payment_case_18_rates)
+        for rate in [_payment_rate(row, rates)]
     ) or '<tr><td colspan="14">No hay asignaciones de pago clasificadas para este período.</td></tr>'
     annex_column_widths = (5.5, 7.5, 10.5, 7.5, 7.5, 4, 7.5, 5, 5, 9, 9, 9, 4, 9)
     annex_columns = "".join(
@@ -180,6 +215,7 @@ def render_ir17_workpaper_html(report, company):
       .annex th {{ font-size: 4.8pt; line-height: 1.05; vertical-align: top; }}
       .annex th, .annex td {{ padding: 2px; word-wrap: break-word; overflow-wrap: anywhere; }}
       .annex td.number {{ white-space: nowrap; font-size: 5pt; }}
+      .annex td:nth-child(13) {{ white-space: normal; }}
       .appendix {{ font-size: 7pt; }}
       .foot {{ font-size: 6pt; color: #424e59; margin-top: 4px; }}
     </style>
@@ -212,6 +248,7 @@ def render_ir17_workpaper_html(report, company):
       </tr></thead><tbody>{case_rows}
       <tr class="section-title"><td class="case-number">25</td><td>TOTAL OTRAS RETENCIONES (casillas 1 a 24)</td><td></td><td></td><td class="number">{money(casilla_25)}</td></tr>
       </tbody></table>
+      {case_18_detail}
 
       <table class="liquidation"><tbody>
         <tr><td>26. Otras retenciones en convenios y acuerdos internacionales (viene de casilla 35 del Anexo R9C)</td><td class="number">{money(r9c_total)}</td></tr>
@@ -303,8 +340,10 @@ def _get(obj, key, default=None):
 
 
 def _payment_category_code(row):
-    return normalize_retention_category(
-        row.get("retention_category") or row.get("retention_category_label") or row.get("retention_category_code")
+    return (
+        normalize_retention_category(row.get("retention_category"))
+        or normalize_retention_category(row.get("retention_category_label"))
+        or normalize_retention_category(row.get("retention_category_code"))
     )
 
 
@@ -312,13 +351,46 @@ def _invoice_category_code(row):
     return _payment_category_code(row)
 
 
-def _payment_rate(row):
+def _case_18_matching_rates(row):
+    matches = []
+    for rate in sorted(allowed_retention_rates("18")):
+        try:
+            if any(
+                not (declared := Decimal(str(row[field])) / divisor).is_finite()
+                or abs(declared - rate) > Decimal("0.0001")
+                for field, divisor in (("retention_rate", 1), ("rate", 100))
+                if row.get(field) not in (None, "")
+            ):
+                continue
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        candidate = dict(row, retention_rate=rate, rate=rate * 100)
+        if _decimal(build_ir17_form_casillas([candidate])[17]["taxable_amount"]) > 0:
+            matches.append(rate)
+    return matches
+
+
+def _payment_rate(row, case_18_rates):
     if row.get("rate") not in (None, ""):
-        return _decimal(row.get("rate"))
+        try:
+            rate = Decimal(str(row.get("rate")))
+            return rate if rate.is_finite() else None
+        except (InvalidOperation, TypeError, ValueError):
+            return None
     code = _payment_category_code(row)
+    if code == "18":
+        if row.get("retention_rate") not in (None, ""):
+            try:
+                rate = Decimal(str(row.get("retention_rate"))) * 100
+                return rate if rate.is_finite() else None
+            except (InvalidOperation, TypeError, ValueError):
+                return None
+        return case_18_rates[0] * 100 if len(case_18_rates) == 1 else None
     return RETENTION_RATES.get(code, Decimal("0.00")) * 100
 
 
 def _invoice_rate(row):
+    if row.get("rate") not in (None, ""):
+        return _decimal(row.get("rate"))
     code = _invoice_category_code(row)
     return RETENTION_RATES.get(code, Decimal("0.00")) * 100

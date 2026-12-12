@@ -68,6 +68,7 @@ doc_events = {
         ],
         "validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.validate_sales_invoice_ecf",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
+        "before_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.prevent_unsafe_ecf_cancellation",
         "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.create_ecf_cancellation_followup",
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
     },

@@ -16,6 +16,10 @@ class Row(dict):
         self.setdefault(fieldname, []).append(Row(value))
 
 
+def _validation_error(message, *args):
+    raise ValueError(message)
+
+
 class PaymentWithholdingTests(unittest.TestCase):
     def setUp(self):
         payment_method_patch = patch.object(
@@ -203,6 +207,8 @@ class PaymentWithholdingTests(unittest.TestCase):
             company="TEST-COMPANY",
             docstatus=1,
             is_return=0,
+            currency="DOP",
+            company_currency="DOP",
             grand_total="1180.00",
             outstanding_amount="1180.00",
             conversion_rate="1",
@@ -234,11 +240,244 @@ class PaymentWithholdingTests(unittest.TestCase):
             company="TEST-COMPANY",
             payment_type="Pay",
             mode_of_payment="Cash",
+            paid_to_account_currency="DOP",
             target_exchange_rate="1",
             references=[reference],
             taxes=[],
         )
         return doc
+
+    def test_native_one_percent_rate_is_a_percentage(self):
+        invoice = self._invoice()
+        invoice["tax_withholding_entries"] = [Row(
+            tax_withholding_category="ISR category", taxable_amount="1000",
+            tax_rate="1", withholding_amount="10", status="Settled",
+        )]
+        category = Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="21 - Compra de ganado bovino")
+        with patch.object(withholding, "frappe", SimpleNamespace(get_cached_doc=Mock(return_value=category))):
+            result = withholding.native_withholding_totals(invoice)
+        self.assertEqual(result["ISR"]["rate"], withholding.Decimal("0.01"))
+
+    def test_native_rates_below_one_percent_and_at_one_hundred_percent(self):
+        category = Row(dgii_withholding_type="ITBIS")
+        stub = SimpleNamespace(get_cached_doc=Mock(return_value=category))
+        for tax_rate, withheld, expected in (("0.5", "5", "0.005"), ("100", "1000", "1")):
+            with self.subTest(tax_rate=tax_rate):
+                invoice = Row(tax_withholding_entries=[Row(
+                    tax_withholding_category="ITBIS", taxable_amount="1000",
+                    withholding_amount=withheld, tax_rate=tax_rate,
+                )])
+                with patch.object(withholding, "frappe", stub):
+                    result = withholding.native_withholding_totals(invoice)
+                self.assertEqual(result["ITBIS"]["rate"], withholding.Decimal(expected))
+
+    def test_one_percent_native_retention_is_prorated_on_payment(self):
+        reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="590")
+        invoice = self._invoice()
+        invoice["tax_withholding_entries"] = [Row(
+            tax_withholding_category="ISR category", taxable_amount="1000", tax_rate="1",
+            withholding_amount="10", status="Settled",
+        )]
+        category = Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="21 - Compra de ganado bovino")
+        stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                               get_cached_doc=Mock(return_value=category))
+        previous = {"taxable": withholding.Decimal(0), "ISR": withholding.Decimal(0), "ITBIS": withholding.Decimal(0)}
+        with (patch.object(withholding, "frappe", stub),
+              patch.object(withholding, "_validate_purchase_invoice_allocations"),
+              patch.object(withholding, "_posted_invoice_withholdings", return_value=previous)):
+            withholding.prepare_payment_entry_withholdings(self._payment(reference))
+        self.assertEqual(reference.dgii_ir17_rate, withholding.Decimal("1.00"))
+        self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("500.00"))
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("5.00"))
+
+    def test_account_currency_is_loaded_before_erpnext_populates_payment_fields(self):
+        invoice = Row(currency="USD", party_account_currency="USD", grand_total="118", conversion_rate="60")
+        payment = Row(company="C", paid_to="Payables")
+        stub = SimpleNamespace(db=SimpleNamespace(get_value=Mock(side_effect=["DOP", "DOP"])))
+        with patch.object(withholding, "frappe", stub):
+            total = withholding._invoice_total_in_party_currency(invoice, payment)
+        self.assertEqual(total, withholding.Decimal("7080"))
+        self.assertEqual(stub.db.get_value.call_args_list[0].args, ("Account", "Payables", "account_currency"))
+
+    def test_allocation_validation_rejects_different_outstanding_currency(self):
+        reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="59")
+        invoice = self._invoice()
+        invoice.update(currency="USD", party_account_currency="DOP", outstanding_amount="7080")
+        payment = self._payment(reference)
+        payment["paid_to_account_currency"] = "USD"
+        stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice), throw=Mock(side_effect=_validation_error))
+        state = {"company": "TEST-COMPANY", "docstatus": 1, "is_return": 0, "outstanding_amount": "7080"}
+        with (patch.object(withholding, "frappe", stub), patch.object(withholding, "_", side_effect=lambda text: text),
+              patch("dgii_encf.dgii_fiscal_reports.payment_entries._", side_effect=lambda text: text),
+              patch.object(withholding, "lock_purchase_invoice_state", return_value=state)):
+            with self.assertRaisesRegex(ValueError, "moneda.*PI-001"):
+                withholding._validate_purchase_invoice_allocations(payment, [reference])
+
+    def test_partial_and_final_allocations_use_validated_outstanding_currency(self):
+        for party_currency, allocation, outstanding, prior_amount, expected in (
+            ("DOP", "3540", "7080", "0", "7.50"),
+            ("DOP", "3540", "3540", "7.50", "7.50"),
+            ("USD", "59", "118", "0", "7.50"),
+            ("USD", "59", "59", "7.50", "7.50"),
+        ):
+            with self.subTest(party_currency=party_currency, outstanding=outstanding):
+                reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount=allocation)
+                payment = self._payment(reference)
+                payment["paid_to_account_currency"] = party_currency
+                invoice = self._invoice()
+                invoice.update(currency="USD", party_account_currency=party_currency, company_currency="DOP",
+                               conversion_rate="60", grand_total="118", base_grand_total="7080", outstanding_amount=outstanding)
+                invoice.tax_withholding_entries[0].update(taxable_amount="6000", withholding_amount="900")
+                invoice.tax_withholding_entries[1].update(taxable_amount="6000", withholding_amount="360")
+                categories = {"ISR category": Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="2 - Honorarios por servicios independientes"),
+                              "ITBIS category": Row(dgii_withholding_type="ITBIS")}
+                stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                                       get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]))
+                state = {"company": "TEST-COMPANY", "docstatus": 1, "is_return": 0, "outstanding_amount": outstanding}
+                previous = {"taxable": withholding.Decimal("50") if prior_amount != "0" else withholding.Decimal(0),
+                            "ISR": withholding.Decimal(prior_amount),
+                            "ITBIS": withholding.Decimal("3") if prior_amount != "0" else withholding.Decimal(0)}
+                with (patch.object(withholding, "frappe", stub),
+                      patch.object(withholding, "lock_purchase_invoice_state", return_value=state),
+                      patch.object(withholding, "_posted_invoice_withholdings", return_value=previous)):
+                    withholding.prepare_payment_entry_withholdings(payment)
+                self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal(expected))
+
+    def test_missing_or_unsupported_currencies_are_rejected(self):
+        invoice = Row(currency="USD", grand_total="118", conversion_rate="60", company_currency="DOP")
+        stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=_validation_error),
+                               db=SimpleNamespace(get_value=Mock(return_value=None)))
+        with (patch.object(withholding, "frappe", stub), patch.object(withholding, "_", side_effect=lambda text: text)):
+            for inv, payment in (
+                (invoice, Row()),
+                (Row(grand_total="118", conversion_rate="60", company_currency="DOP"), Row(paid_to_account_currency="DOP")),
+                (Row(currency="USD", grand_total="118", party_account_currency="USD"), Row(paid_to="Payables")),
+                (Row(grand_total="118"), Row()),
+            ):
+                with self.subTest(invoice=inv, payment=payment):
+                    with self.assertRaisesRegex(ValueError, "moneda"):
+                        withholding._invoice_total_in_party_currency(inv, payment)
+            with self.assertRaisesRegex(ValueError, "moneda"):
+                withholding._invoice_total_in_party_currency(invoice, Row(paid_to_account_currency="EUR"))
+            invoice["conversion_rate"] = 0
+            with self.assertRaisesRegex(ValueError, "moneda"):
+                withholding._invoice_total_in_party_currency(invoice, Row(paid_to_account_currency="DOP"))
+
+    def test_missing_invoice_rate_requires_known_identical_company_currency(self):
+        native = {
+            "ISR": {"taxable": withholding.Decimal("100"), "withheld": withholding.Decimal("15"), "rate": withholding.Decimal("0.15"), "category": "2"},
+            "ITBIS": {"taxable": withholding.Decimal("0"), "withheld": withholding.Decimal("0")},
+        }
+        stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=_validation_error),
+                               db=SimpleNamespace(get_value=Mock(return_value="DOP")))
+        with (patch.object(withholding, "frappe", stub), patch.object(withholding, "_", side_effect=lambda text: text),
+              patch.object(withholding, "native_withholding_totals", return_value=native)):
+            for currency, company_currency, rate in (("USD", "DOP", None), (None, "DOP", None), ("DOP", None, None), ("DOP", "DOP", "-1")):
+                with self.subTest(currency=currency, company_currency=company_currency, rate=rate):
+                    with self.assertRaisesRegex(ValueError, "tasa de conversión"):
+                        withholding._invoice_retention_configuration(Row(currency=currency, company_currency=company_currency, conversion_rate=rate))
+            result = withholding._invoice_retention_configuration(Row(currency="DOP", company_currency="DOP"))
+            self.assertEqual(result["ISR"], withholding.Decimal("15"))
+            result = withholding._invoice_retention_configuration(Row(currency="DOP", company="C"))
+            self.assertEqual(result["ISR"], withholding.Decimal("15"))
+            stub.db.get_value.assert_called_once_with("Company", "C", "default_currency")
+
+    def test_partial_payment_rejects_missing_party_currency_instead_of_prorating(self):
+        reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="3540")
+        invoice = self._invoice()
+        invoice.update(currency="USD", company_currency="DOP", conversion_rate="60", grand_total="118", outstanding_amount="7080")
+        invoice.tax_withholding_entries[0].update(taxable_amount="6000", withholding_amount="900")
+        invoice.tax_withholding_entries[1].update(taxable_amount="6000", withholding_amount="360")
+        payment = self._payment(reference)
+        payment["paid_to_account_currency"] = None
+        categories = {
+            "ISR category": Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="2 - Honorarios por servicios independientes"),
+            "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+        }
+        stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                               get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]),
+                               throw=Mock(side_effect=_validation_error))
+        previous = {kind: withholding.Decimal(0) for kind in ("taxable", "ISR", "ITBIS")}
+        with (patch.object(withholding, "frappe", stub), patch.object(withholding, "_", side_effect=lambda text: text),
+              patch.object(withholding, "_validate_purchase_invoice_allocations"),
+              patch.object(withholding, "_posted_invoice_withholdings", return_value=previous)):
+            with self.assertRaisesRegex(ValueError, "moneda.*PI-001"):
+                withholding.prepare_payment_entry_withholdings(payment)
+        self.assertNotIn("dgii_ir17_withheld_amount", reference)
+
+    def test_base_invoice_with_base_party_and_foreign_bank_uses_invoice_total(self):
+        invoice = Row(currency="DOP", party_account_currency="DOP", grand_total="7080", conversion_rate="1")
+        payment = Row(paid_to_account_currency="DOP", paid_from_account_currency="USD")
+        with patch.object(withholding, "frappe", SimpleNamespace()):
+            self.assertEqual(withholding._invoice_total_in_party_currency(invoice, payment), withholding.Decimal("7080"))
+
+    def test_invoice_without_native_withholding_does_not_require_currency_conversion(self):
+        reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="100")
+        invoice = self._invoice()
+        invoice.update(currency="USD", company_currency="DOP", tax_withholding_entries=[])
+        doc = self._payment(reference)
+        doc["paid_to_account_currency"] = "EUR"
+        stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                               throw=Mock(side_effect=ValueError("unexpected conversion")))
+        previous = {"taxable": withholding.Decimal(0), "ISR": withholding.Decimal(0), "ITBIS": withholding.Decimal(0)}
+        with (patch.object(withholding, "frappe", stub),
+              patch.object(withholding, "_validate_purchase_invoice_allocations"),
+              patch.object(withholding, "_posted_invoice_withholdings", return_value=previous)):
+            withholding.prepare_payment_entry_withholdings(doc)
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("0.00"))
+        stub.throw.assert_not_called()
+
+    def test_foreign_invoice_with_base_party_account_prorates_partial_and_final_payments(self):
+        for allocation, outstanding, previous, expected in (
+            ("3540", "7080", ("0", "0", "0"), ("50.00", "7.50", "3.00")),
+            ("3540", "3540", ("50", "7.50", "3"), ("50.00", "7.50", "3.00")),
+            ("4720", "4720", ("33.33", "5.00", "2.00"), ("66.67", "10.00", "4.00")),
+            ("7080", "7080", ("0", "0", "0"), ("100.00", "15.00", "6.00")),
+        ):
+            with self.subTest(allocation=allocation, outstanding=outstanding):
+                reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount=allocation)
+                doc = self._payment(reference)
+                doc["paid_to_account_currency"] = "DOP"
+                invoice = self._invoice()
+                invoice.update(currency="USD", party_account_currency="DOP", company_currency="DOP", conversion_rate="60",
+                               grand_total="118", base_grand_total="7080", outstanding_amount=outstanding)
+                invoice.tax_withholding_entries[0].update(taxable_amount="6000", withholding_amount="900")
+                invoice.tax_withholding_entries[1].update(taxable_amount="6000", withholding_amount="360")
+                categories = {
+                    "ISR category": Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="2 - Honorarios por servicios independientes"),
+                    "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+                }
+                frappe_stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                                               get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]))
+                prior = dict(zip(("taxable", "ISR", "ITBIS"), map(withholding.Decimal, previous)))
+                with (patch.object(withholding, "frappe", frappe_stub),
+                      patch.object(withholding, "_validate_purchase_invoice_allocations"),
+                      patch.object(withholding, "_posted_invoice_withholdings", return_value=prior)):
+                    withholding.prepare_payment_entry_withholdings(doc)
+                self.assertEqual((reference.dgii_ir17_taxable_amount, reference.dgii_ir17_withheld_amount,
+                                  reference.dgii_itbis_withheld_amount), tuple(map(withholding.Decimal, expected)))
+
+    def test_foreign_invoice_and_party_account_ignore_base_bank_account_for_proration(self):
+        reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="59")
+        doc = self._payment(reference)
+        doc.update(paid_from_account_currency="DOP", paid_to_account_currency="USD")
+        invoice = self._invoice()
+        invoice.update(currency="USD", party_account_currency="USD", company_currency="DOP", conversion_rate="60",
+                       grand_total="118", outstanding_amount="118")
+        invoice.tax_withholding_entries[0].update(taxable_amount="6000", withholding_amount="900")
+        invoice.tax_withholding_entries[1].update(taxable_amount="6000", withholding_amount="360")
+        categories = {
+            "ISR category": Row(dgii_withholding_type="ISR", dgii_ir17_retention_category="2 - Honorarios por servicios independientes"),
+            "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+        }
+        frappe_stub = SimpleNamespace(ValidationError=Exception, get_doc=Mock(return_value=invoice),
+                                       get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]))
+        with (patch.object(withholding, "frappe", frappe_stub),
+              patch.object(withholding, "_validate_purchase_invoice_allocations"),
+              patch.object(withholding, "_posted_invoice_withholdings", return_value={"taxable": withholding.Decimal(0), "ISR": withholding.Decimal(0), "ITBIS": withholding.Decimal(0)})):
+            withholding.prepare_payment_entry_withholdings(doc)
+        self.assertEqual(reference.dgii_ir17_taxable_amount, withholding.Decimal("50.00"))
+        self.assertEqual(reference.dgii_ir17_withheld_amount, withholding.Decimal("7.50"))
 
     def test_partial_payment_copies_native_retention_share_without_duplicate_tax_rows(self):
         reference = Row(

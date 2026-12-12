@@ -11,6 +11,7 @@ from dgii_encf.dgii_fiscal_reports.ir17_reporting import (
 from dgii_encf.dgii_fiscal_reports.payment_entries import (
     get_dgii_payment_method_for_mode,
     lock_purchase_invoice_state,
+    validate_purchase_outstanding_currency,
 )
 from dgii_encf.dgii_fiscal_reports.reporting import _as_decimal
 
@@ -54,7 +55,11 @@ def prepare_payment_entry_withholdings(doc, method=None):
             invoice_name, _posted_invoice_withholdings(invoice_name, doc.name, doc.company)
         )
         allocation = _as_decimal(reference.get("allocated_amount"))
-        grand_total = _as_decimal(invoice.get("grand_total"))
+        grand_total = (
+            _invoice_total_in_party_currency(invoice, doc)
+            if allocation > 0 and (configured["ISR"] > 0 or configured["ITBIS"] > 0)
+            else _as_decimal(invoice.get("grand_total"))
+        )
         if allocation <= 0 or grand_total <= 0:
             _set_reference_value(reference, "dgii_ir17_taxable_amount", 0)
             _set_reference_value(reference, "dgii_ir17_withheld_amount", 0)
@@ -267,6 +272,7 @@ def _validate_purchase_invoice_allocations(doc, references):
             or state.get("is_return", invoice.is_return)
         ):
             frappe.throw(_("La factura de compra {0} no está contabilizada o no es válida para este pago.").format(invoice_name))
+        validate_purchase_outstanding_currency(doc, invoice, invoice_name, frappe)
         if allocated > _as_decimal(state.get("outstanding_amount")):
             frappe.throw(
                 _("La suma asignada excede el saldo pendiente de la factura de compra {0}.").format(invoice_name),
@@ -277,10 +283,17 @@ def _validate_purchase_invoice_allocations(doc, references):
 
 def _invoice_retention_configuration(invoice):
     native = native_withholding_totals(invoice)
-    conversion_rate = _as_decimal(invoice.get("conversion_rate") or 1)
+    conversion_rate = _as_decimal(invoice.get("conversion_rate"))
+    if conversion_rate == 0:
+        has_amounts = any(native[kind]["withheld"] or native[kind]["taxable"] for kind in ("ISR", "ITBIS"))
+        company_currency = invoice.get("company_currency") if has_amounts else None
+        if has_amounts and not company_currency and invoice.get("company"):
+            company_currency = frappe.db.get_value("Company", invoice.get("company"), "default_currency")
+        if not has_amounts or (invoice.get("currency") and invoice.get("currency") == company_currency):
+            conversion_rate = Decimal("1")
     if conversion_rate <= 0:
         frappe.throw(
-            _("La tasa de conversión de la factura debe ser positiva para consultar los registros de retención."),
+            _("La tasa de conversión de la factura {0} debe ser positiva para consultar los registros de retención.").format(invoice.get("name") or ""),
             frappe.ValidationError,
         )
 
@@ -292,6 +305,33 @@ def _invoice_retention_configuration(invoice):
         "rate": native_isr["rate"],
         "category": native_isr["category"],
     }
+
+
+def _invoice_total_in_party_currency(invoice, payment):
+    total = _as_decimal(invoice.get("grand_total"))
+    invoice_currency = invoice.get("currency")
+    party_currency = payment.get("paid_to_account_currency")
+    if not party_currency and payment.get("paid_to"):
+        party_currency = frappe.db.get_value("Account", payment.get("paid_to"), "account_currency")
+    if not invoice_currency or not party_currency:
+        frappe.throw(
+            _("No se puede determinar la moneda de la factura {0} o de la cuenta del proveedor para prorratear la retención.").format(invoice.get("name") or ""),
+            frappe.ValidationError,
+        )
+    if invoice_currency == party_currency:
+        return total
+
+    company_currency = invoice.get("company_currency") or frappe.db.get_value(
+        "Company", payment.get("company"), "default_currency"
+    )
+    rate = _as_decimal(invoice.get("conversion_rate"))
+    if not company_currency or party_currency != company_currency or rate <= 0:
+        frappe.throw(
+            _("No se puede determinar la conversión entre la moneda de la factura y la cuenta del proveedor."),
+            frappe.ValidationError,
+        )
+    base_total = _as_decimal(invoice.get("base_grand_total"))
+    return base_total if base_total > 0 else total * rate
 
 
 def native_withholding_totals(doc):
@@ -315,9 +355,7 @@ def native_withholding_totals(doc):
         withheld = _money(entry.get("withholding_amount"))
         if withheld <= 0:
             continue
-        rate = _as_decimal(entry.get("tax_rate"))
-        if rate > 1:
-            rate /= 100
+        rate = _as_decimal(entry.get("tax_rate")) / 100
         if taxable <= 0 or rate <= 0:
             frappe.throw(
                 _("El registro de retención de impuestos de {0} no tiene una base ni una tasa válidas.").format(category_name),
@@ -370,7 +408,7 @@ def native_withholding_totals(doc):
         )
 
         account_types = native_withholding_account_types_for_invoice(doc, source_doctype)
-        tax_rows = annotate_native_withholding_types(tax_rows, account_types)
+        tax_rows = annotate_native_withholding_types(tax_rows, account_types, source_doctype)
 
     if tax_rows and result["ITBIS"]["withheld"] <= 0:
         from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
@@ -383,7 +421,10 @@ def native_withholding_totals(doc):
             if str(tax.get("dgii_withholding_type") or "").strip().upper() == "ITBIS"
         ]
         if itbis_rows:
-            itbis_totals = native_withholding_deduction_totals_by_type(itbis_rows)["itbis"]
+            itbis_totals = native_withholding_deduction_totals_by_type(
+                itbis_rows,
+                source_doctype=source_doctype if source_doctype in {"Purchase Invoice", "Sales Invoice"} else None,
+            )["itbis"]
             result["ITBIS"]["taxable"] = _money(itbis_totals["base_amount"])
             result["ITBIS"]["withheld"] = _money(itbis_totals["base_amount"])
     return result

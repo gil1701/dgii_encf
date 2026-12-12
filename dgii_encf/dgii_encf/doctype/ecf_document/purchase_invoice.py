@@ -14,6 +14,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice_totals import (
     calculate_purchase_invoice_itbis,
+    received_ecf_totals_differences,
     validate_received_ecf_totals,
 )
 from dgii_encf.dgii_encf.inbound_services import (
@@ -386,7 +387,7 @@ def _get_linked_received_ecf_totals(invoice):
     received = frappe.db.get_value(
         "ECF Received Document",
         received_name,
-        ["total", "total_itbis"],
+        ["total", "total_itbis", "currency"],
         as_dict=True,
     )
     if not received:
@@ -397,6 +398,29 @@ def _get_linked_received_ecf_totals(invoice):
     return received
 
 
+def _warn_received_ecf_totals(invoice, received, invoice_itbis, ecf_itbis):
+    invoice_currency = str(invoice.get("currency") or "").upper()
+    received_currency = str(received.get("currency") or "").upper()
+    if invoice_currency != "DOP" or received_currency != "DOP":
+        frappe.msgprint(
+            _("Revise manualmente los importes de la factura y del e-CF recibido: no es posible compararlos automáticamente en la misma moneda. Este aviso no impide contabilizar.")
+        )
+        return
+
+    differences = received_ecf_totals_differences(
+        invoice.get("grand_total"), invoice_itbis, received.get("total"), ecf_itbis
+    )
+    if differences:
+        details = "<br>".join(
+            _("{0}: factura {1}; e-CF {2} DOP").format(label, invoice_amount, ecf_amount)
+            for label, invoice_amount, ecf_amount in differences
+        )
+        frappe.msgprint(
+            _("Los importes difieren. Revise las retenciones y otros ajustes; la diferencia no impide contabilizar.")
+            + "<br>" + details
+        )
+
+
 def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
@@ -404,16 +428,19 @@ def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
     received_totals = _get_linked_received_ecf_totals(invoice)
     if received_totals:
         try:
+            invoice_itbis = calculate_purchase_invoice_itbis(
+                invoice.get("taxes"), invoice.get("total_taxes_and_charges")
+            )
+            ecf_itbis = _received_ecf_itbis(received_totals)
             validate_received_ecf_totals(
                 invoice.get("grand_total"),
-                calculate_purchase_invoice_itbis(
-                    invoice.get("taxes"), invoice.get("total_taxes_and_charges")
-                ),
+                invoice_itbis,
                 received_totals.get("total"),
-                _received_ecf_itbis(received_totals),
+                ecf_itbis,
             )
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
+        _warn_received_ecf_totals(invoice, received_totals, invoice_itbis, ecf_itbis)
     supplier_not_registered = frappe.db.get_value("Supplier", invoice.supplier, "dgii_not_registered")
     try:
         validate_supplier_encf_requirement(

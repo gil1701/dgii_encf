@@ -1559,18 +1559,20 @@ def _issuer_mapping(company_name, settings):
     return company, issuer_address
 
 
-def _tax_row_withholding_type(row, withholding_account_types):
+def _tax_row_withholding_type(row, withholding_account_types, source_doctype=None):
     from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
         native_withholding_type_for_tax_row,
     )
 
-    return native_withholding_type_for_tax_row(row, withholding_account_types)
+    return native_withholding_type_for_tax_row(row, withholding_account_types, source_doctype)
 
 
-def _tax_rows_mapping(invoice, withholding_account_types=None):
+def _tax_rows_mapping(invoice, withholding_account_types=None, source_doctype=None):
     return [
         {
             "source_row_name": row.name,
+            "doctype": row.get("doctype"),
+            "parenttype": row.get("parenttype"),
             "account_head": row.get("account_head"),
             "description": row.get("description"),
             "rate": row.get("rate"),
@@ -1583,7 +1585,7 @@ def _tax_rows_mapping(invoice, withholding_account_types=None):
             "add_deduct_tax": row.get("add_deduct_tax"),
             "included_in_print_rate": row.get("included_in_print_rate"),
             "is_tax_withholding_account": row.get("is_tax_withholding_account"),
-            "dgii_withholding_type": _tax_row_withholding_type(row, withholding_account_types),
+            "dgii_withholding_type": _tax_row_withholding_type(row, withholding_account_types, source_doctype),
         }
         for row in (invoice.get("taxes") or [])
     ]
@@ -1626,7 +1628,7 @@ def _sales_invoice_mapping(invoice, document, settings):
     withholding_account_types = native_withholding_account_types_for_invoice(
         invoice, "Sales Invoice"
     )
-    tax_rows = _tax_rows_mapping(invoice, withholding_account_types)
+    tax_rows = _tax_rows_mapping(invoice, withholding_account_types, "Sales Invoice")
     item_wise_tax_details = _item_wise_tax_details_mapping(invoice)
     conversion_rate = invoice.get("conversion_rate") or 1
     withholding_allocations = map_native_withholding_allocations(
@@ -1634,6 +1636,7 @@ def _sales_invoice_mapping(invoice, document, settings):
         tax_rows,
         item_wise_tax_details,
         conversion_rate,
+        source_doctype="Sales Invoice",
     )
     if str(document.ecf_type) in {"31", "33", "34"}:
         gross_total = abs(invoice.grand_total) if str(document.ecf_type) == "34" else invoice.grand_total
@@ -1647,6 +1650,7 @@ def _sales_invoice_mapping(invoice, document, settings):
             base_gross_total,
             tax_rows,
             conversion_rate,
+            source_doctype="Sales Invoice",
         )
     else:
         if withholding_allocations:
@@ -1845,7 +1849,7 @@ def _purchase_invoice_mapping(invoice, document, settings):
     withholding_account_types = native_withholding_account_types_for_invoice(
         invoice, "Purchase Invoice"
     )
-    tax_rows = _tax_rows_mapping(invoice, withholding_account_types)
+    tax_rows = _tax_rows_mapping(invoice, withholding_account_types, "Purchase Invoice")
     item_wise_tax_details = _item_wise_tax_details_mapping(invoice)
     from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
         map_native_withholding_allocations,
@@ -1865,6 +1869,7 @@ def _purchase_invoice_mapping(invoice, document, settings):
         tax_rows,
         item_wise_tax_details,
         conversion_rate,
+        source_doctype="Purchase Invoice",
     )
     items = []
     for row in invoice.items:

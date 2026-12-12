@@ -303,8 +303,25 @@ def build_ir17_form_casillas(payment_rows):
         if payment_form not in IR6_PAYMENT_FORMS or taxable <= 0 or withheld <= 0:
             continue
 
-        expected_withheld = (taxable * RETENTION_RATES[category]).quantize(CENT, rounding=ROUND_HALF_UP)
-        if abs(expected_withheld - withheld) > Decimal("0.02"):
+        allowed_rates = allowed_retention_rates(category)
+        if category == "18":
+            for field, divisor in (("retention_rate", 1), ("rate", 100)):
+                value = source.get(field)
+                if value in (None, ""):
+                    continue
+                try:
+                    rate = Decimal(str(value)) / divisor
+                    if not rate.is_finite():
+                        raise InvalidOperation
+                    allowed_rates = {
+                        allowed for allowed in allowed_rates if abs(rate - allowed) <= Decimal("0.0001")
+                    }
+                except (InvalidOperation, TypeError, ValueError):
+                    allowed_rates = set()
+        if not any(
+            abs((taxable * rate).quantize(CENT, rounding=ROUND_HALF_UP) - withheld) <= Decimal("0.02")
+            for rate in allowed_rates
+        ):
             continue
 
         totals[category]["taxable_amount"] += taxable

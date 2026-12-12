@@ -7,19 +7,27 @@ CENT = Decimal("0.01")
 def calculate_purchase_invoice_itbis(taxes, total_taxes_and_charges=0):
     itbis_rows = []
     tax_descriptions = []
+    has_deduction = False
     for tax in taxes or []:
         description = " ".join(
             str(tax.get(field) or "") for field in ("account_head", "description")
         ).casefold()
         tax_descriptions.append(description)
-        if "itbis" not in description or any(
-            marker in description for marker in ("reten", "withhold")
+        is_deduction = (
+            str(tax.get("add_deduct_tax") or "").casefold() == "deduct"
+            or bool(str(tax.get("dgii_withholding_type") or "").strip())
+        )
+        has_deduction = has_deduction or is_deduction
+        if (
+            "itbis" not in description
+            or is_deduction
+            or any(marker in description for marker in ("reten", "withhold"))
         ):
             continue
         itbis_rows.append(tax)
 
     if not itbis_rows:
-        if any(
+        if has_deduction or any(
             marker in description
             for description in tax_descriptions
             for marker in ("isr", "isc", "selectivo", "reten", "withhold", "recargo")
@@ -37,6 +45,24 @@ def calculate_purchase_invoice_itbis(taxes, total_taxes_and_charges=0):
 def validate_received_ecf_totals(_invoice_total, invoice_itbis, _ecf_total, ecf_itbis):
     _amount(invoice_itbis, "El ITBIS de la factura de compra")
     _amount(ecf_itbis, "El ITBIS total del e-CF recibido")
+
+
+def received_ecf_totals_differences(invoice_total, invoice_itbis, ecf_total, ecf_itbis):
+    differences = []
+    for label, invoice_value, ecf_value in (
+        ("total", invoice_total, ecf_total),
+        ("ITBIS", invoice_itbis, ecf_itbis),
+    ):
+        if invoice_value in (None, "") or ecf_value in (None, ""):
+            continue
+        try:
+            invoice_amount = _amount(invoice_value, label)
+            ecf_amount = _amount(ecf_value, label)
+        except ValueError:
+            continue
+        if invoice_amount != ecf_amount:
+            differences.append((label, f"{invoice_amount:.2f}", f"{ecf_amount:.2f}"))
+    return differences
 
 
 def _amount(value, label):

@@ -89,7 +89,7 @@ def resolve_dgii_tax_indicator(
     return _normalize_indicator(default_indicator) or "1"
 
 
-def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversion_rate=1):
+def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversion_rate=1, source_doctype=None):
     """Map ERPNext withholding tax rows to e-CF line amounts when allocation is known."""
     item_names = {
         str(_get(item, "name") or _get(item, "source_row_name") or "")
@@ -128,11 +128,7 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversi
                 f"La retención de la cuenta {account or description or '(sin cuenta)'} "
                 "no se puede mapear a ITBIS o ISR para el e-CF."
             )
-        if not _is_total_deduction(tax):
-            raise ValueError(
-                f"La retención de {account or description} debe ser una fila ERPNext de categoría "
-                "Total configurada como Deduct."
-            )
+        _validate_withholding_deduction(tax, account or description, source_doctype)
         if not item_names:
             raise ValueError("La factura tiene una retención, pero no contiene artículos para asignarla.")
 
@@ -233,16 +229,16 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversi
     return allocations_by_item
 
 
-def native_withholding_deduction_totals(tax_rows, conversion_rate=1):
+def native_withholding_deduction_totals(tax_rows, conversion_rate=1, source_doctype=None):
     """Return ERPNext withholding deductions already subtracted from invoice totals."""
-    by_type = native_withholding_deduction_totals_by_type(tax_rows, conversion_rate)
+    by_type = native_withholding_deduction_totals_by_type(tax_rows, conversion_rate, source_doctype)
     return {
         "amount": sum((totals["amount"] for totals in by_type.values()), Decimal("0.00")),
         "base_amount": sum((totals["base_amount"] for totals in by_type.values()), Decimal("0.00")),
     }
 
 
-def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1):
+def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1, source_doctype=None):
     """Return ERPNext tax-row withholding deductions separated by DGII tax type."""
     totals = {
         withholding_type: {"amount": Decimal("0.00"), "base_amount": Decimal("0.00")}
@@ -267,11 +263,7 @@ def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1):
                 f"La retención de la cuenta {account or description or '(sin cuenta)'} "
                 "no se puede mapear a ITBIS o ISR para el e-CF."
             )
-        if not _is_total_deduction(tax):
-            raise ValueError(
-                f"La retención de {account or description} debe ser una fila ERPNext de categoría "
-                "Total configurada como Deduct."
-            )
+        _validate_withholding_deduction(tax, account or description, source_doctype)
 
         raw_base_amount = _get(tax, "base_tax_amount_after_discount_amount")
         if raw_base_amount in (None, ""):
@@ -297,10 +289,12 @@ def _is_native_withholding_row(tax):
 
 def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
     """Compatibility wrapper for the invoice gross-total calculation."""
-    return ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate)
+    return ecf_gross_totals(
+        grand_total, base_grand_total, tax_rows, conversion_rate, source_doctype="Purchase Invoice"
+    )
 
 
-def ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
+def ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1, source_doctype=None):
     """Restore deductible ERPNext withholdings to the e-CF gross total, without changing ERPNext."""
     try:
         rate = Decimal(str(conversion_rate or 1))
@@ -316,7 +310,7 @@ def ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1)
             base_total = Decimal(str(base_grand_total))
         except (InvalidOperation, TypeError, ValueError):
             raise ValueError("El total base de la factura no es numérico.")
-    deductions = native_withholding_deduction_totals(tax_rows, rate)
+    deductions = native_withholding_deduction_totals(tax_rows, rate, source_doctype)
     return {
         "grand_total": (transaction_total + deductions["amount"]).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -400,18 +394,18 @@ def native_withholding_account_types_for_invoice(invoice, source_doctype):
     return native_withholding_account_types_from_categories(categories)
 
 
-def annotate_native_withholding_types(tax_rows, account_types):
+def annotate_native_withholding_types(tax_rows, account_types, source_doctype=None):
     """Use the category mapping as the source of truth, falling back to row metadata."""
     annotated = []
     for tax in tax_rows or []:
         as_dict = getattr(tax, "as_dict", None)
         row = dict(tax) if isinstance(tax, dict) else as_dict() if callable(as_dict) else {}
-        row["dgii_withholding_type"] = native_withholding_type_for_tax_row(row, account_types)
+        row["dgii_withholding_type"] = native_withholding_type_for_tax_row(row, account_types, source_doctype)
         annotated.append(row)
     return annotated
 
 
-def native_withholding_type_for_tax_row(tax, account_types):
+def native_withholding_type_for_tax_row(tax, account_types, source_doctype=None):
     account = str(_get(tax, "account_head") or "").strip()
     mapped_type = _normalize_withholding_type((account_types or {}).get(account))
     explicit_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
@@ -419,7 +413,7 @@ def native_withholding_type_for_tax_row(tax, account_types):
         return (mapped_type or explicit_type).upper()
 
     label = f"{account} {_get(tax, 'description') or ''}"
-    if _is_total_deduction(tax) and _is_itbis_account(label) and _is_withholding_account(label):
+    if _is_total_deduction(tax, source_doctype) and _is_itbis_account(label) and _is_withholding_account(label):
         return "ITBIS"
     return ""
 
@@ -595,10 +589,48 @@ def _withholding_type(category_type=None):
     return _normalize_withholding_type(category_type)
 
 
-def _is_total_deduction(tax):
-    return (
-        _get(tax, "category") == "Total"
-        and str(_get(tax, "add_deduct_tax", "") or "").strip() == "Deduct"
+def _is_total_deduction(tax, source_doctype=None):
+    category = _get(tax, "category")
+    add_deduct = str(_get(tax, "add_deduct_tax", "") or "").strip()
+    if source_doctype != "Sales Invoice":
+        return category == "Total" and add_deduct == "Deduct"
+    if (category or add_deduct) and not (category == "Total" and add_deduct == "Deduct"):
+        return False
+    # Las filas de ventas no tienen category ni add_deduct_tax; el signo afecta el total.
+    amount = _get(tax, "tax_amount_after_discount_amount")
+    if amount in (None, ""):
+        amount = _get(tax, "tax_amount", 0)
+    base_amount = _get(tax, "base_tax_amount_after_discount_amount")
+    if base_amount in (None, ""):
+        base_amount = _get(tax, "base_tax_amount")
+    return _signed_money(amount) < 0 and (
+        base_amount in (None, "") or _signed_money(base_amount) < 0
+    )
+
+
+def _validate_withholding_deduction(tax, label, source_doctype=None):
+    if source_doctype not in (None, "Sales Invoice", "Purchase Invoice"):
+        raise ValueError("El origen de la factura para la retención no es válido.")
+    row_origins = set()
+    if _get(tax, "doctype") == "Purchase Taxes and Charges":
+        row_origins.add("Purchase Invoice")
+    elif _get(tax, "doctype") == "Sales Taxes and Charges":
+        row_origins.add("Sales Invoice")
+    if _get(tax, "parenttype") in {"Sales Invoice", "Purchase Invoice"}:
+        row_origins.add(_get(tax, "parenttype"))
+    if len(row_origins) > 1 or (source_doctype and row_origins and source_doctype not in row_origins):
+        raise ValueError(f"El origen de la retención de {label} contradice la factura.")
+    if _is_total_deduction(tax, source_doctype):
+        return
+    category = _get(tax, "category")
+    add_deduct = _get(tax, "add_deduct_tax")
+    if source_doctype == "Sales Invoice" and not category and not add_deduct:
+        raise ValueError(
+            f"La retención de {label} no es una deducción negativa de ventas con importes consistentes."
+        )
+    raise ValueError(
+        f"La retención de {label} debe ser una fila ERPNext de categoría "
+        "Total configurada como Deduct."
     )
 
 
@@ -665,11 +697,18 @@ def _is_not_applicable_rate(value):
         return False
 
 
-def _absolute_money(value):
+def _signed_money(value):
     try:
-        return abs(Decimal(str(value or 0))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        amount = Decimal(str(value or 0))
+        if not amount.is_finite():
+            raise ValueError
+        return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except (InvalidOperation, TypeError, ValueError):
         raise ValueError("El importe de la retención no es numérico.")
+
+
+def _absolute_money(value):
+    return abs(_signed_money(value))
 
 
 def _amount_in_base_currency(amount, conversion_rate):
