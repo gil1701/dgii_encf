@@ -12,6 +12,93 @@ from dgii_encf.dgii_encf.doctype.ecf_document import ecf_document as ecf_documen
 
 
 class ECFValidationWorkflowTests(unittest.TestCase):
+    def test_submission_claim_rechecks_source_status_under_lock(self):
+        statements = []
+        set_value = Mock()
+        db = SimpleNamespace(
+            sql=Mock(side_effect=lambda query, *args, **kwargs: (
+                statements.append(query)
+                or ([SimpleNamespace(name="SINV-1", docstatus=0)] if "tabSales Invoice" in query else [])
+            )),
+            get_value=Mock(return_value=SimpleNamespace(dgii_status="No enviado", anecf_status="No solicitada")),
+            set_value=set_value,
+            rollback=Mock(),
+            commit=Mock(),
+        )
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        fake_frappe = SimpleNamespace(db=db, throw=throw, ValidationError=ValueError)
+        document = SimpleNamespace(
+            name="ECF-1",
+            company="Company A",
+            sales_invoice="SINV-1",
+            purchase_invoice=None,
+            minor_expense=None,
+            ecf_type="31",
+            dgii_status="No enviado",
+            track_id=None,
+            anecf_status="No solicitada",
+        )
+
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "lock_electronic_invoicing_enabled", return_value=True
+        ), patch.object(ecf_document_controller, "_", lambda message: message):
+            with self.assertRaisesRegex(ValueError, "fuente debe estar enviado"):
+                ecf_document_controller._claim_ecf_submission(document)
+
+        self.assertIn("tabSales Invoice", statements[0])
+        self.assertIn("FOR UPDATE", statements[0])
+        self.assertEqual(len(statements), 1)
+        db.rollback.assert_called_once_with()
+        set_value.assert_not_called()
+        db.commit.assert_not_called()
+
+    def test_submission_claim_locks_source_before_ecf_and_marks_in_flight(self):
+        statements = []
+        db = SimpleNamespace(
+            sql=Mock(side_effect=lambda query, *args, **kwargs: (
+                statements.append(query)
+                or ([SimpleNamespace(name="SINV-1", docstatus=1)] if "tabSales Invoice" in query else [])
+            )),
+            get_value=Mock(return_value=SimpleNamespace(dgii_status="No enviado", anecf_status="No solicitada")),
+            set_value=Mock(),
+            rollback=Mock(),
+            commit=Mock(),
+        )
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        fake_frappe = SimpleNamespace(db=db, throw=throw, ValidationError=ValueError)
+        document = SimpleNamespace(
+            name="ECF-1",
+            company="Company A",
+            sales_invoice="SINV-1",
+            purchase_invoice=None,
+            minor_expense=None,
+            ecf_type="31",
+            dgii_status="No enviado",
+            track_id=None,
+            anecf_status="No solicitada",
+        )
+
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "lock_electronic_invoicing_enabled", return_value=True
+        ), patch.object(ecf_document_controller, "_", lambda message: message):
+            ecf_document_controller._claim_ecf_submission(document)
+
+        self.assertIn("tabSales Invoice", statements[0])
+        self.assertIn("FOR UPDATE", statements[0])
+        self.assertIn("tabECF Document", statements[1])
+        self.assertIn("FOR UPDATE", statements[1])
+        db.set_value.assert_called_once_with(
+            "ECF Document", "ECF-1", "dgii_status", "Envío en curso", update_modified=False
+        )
+        db.commit.assert_called_once_with()
+        self.assertEqual(document.dgii_status, "Envío en curso")
+
     def test_deferred_xml_requires_matching_document_flag_and_current_authorization(self):
         document = SimpleNamespace(deferred_submission=1, ecf_type="31")
         settings = SimpleNamespace(

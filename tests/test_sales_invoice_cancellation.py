@@ -32,11 +32,19 @@ class SalesInvoiceCancellationTests(unittest.TestCase):
             return None
 
         todo = SimpleNamespace(name="TODO-001", insert=Mock())
+
+        def sql(query, *args, **kwargs):
+            if "tabSales Invoice" in query:
+                return [Record(name="SINV-001", docstatus=1, company="Company A")]
+            if "tabECF Document" in query:
+                return [ecf_document] if ecf_document else []
+            return []
+
         database = SimpleNamespace(
             get_value=Mock(side_effect=get_value),
             exists=Mock(return_value=True),
             get_all=Mock(return_value=[]),
-            sql=Mock(return_value=[ecf_document] if ecf_document else []),
+            sql=Mock(side_effect=sql),
         )
 
         def throw(message, exception):
@@ -235,6 +243,21 @@ class SalesInvoiceCancellationTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     sales_invoice_cancellation.prevent_unsafe_ecf_cancellation(self._invoice())
 
+    def test_cancellation_locks_invoice_before_ecf_and_rejects_submission_in_progress(self):
+        fake, _ = self._frappe_stub(self._ecf_document(dgii_status="Envío en curso"))
+
+        with patch.object(sales_invoice_cancellation, "frappe", fake), patch.object(
+            sales_invoice_cancellation, "_", lambda message: message
+        ):
+            with self.assertRaisesRegex(ValidationError, "estado fiscal o de entrega es incierto"):
+                sales_invoice_cancellation.prevent_unsafe_ecf_cancellation(self._invoice())
+
+        statements = [call.args[0] for call in fake.db.sql.call_args_list]
+        self.assertIn("tabSales Invoice", statements[0])
+        self.assertIn("FOR UPDATE", statements[0])
+        self.assertIn("tabECF Document", statements[1])
+        self.assertIn("FOR UPDATE", statements[1])
+
     def test_unsent_ecf_and_invoice_without_ecf_keep_local_cancellation_path(self):
         for delivery in ("No evaluado", "Pendiente"):
             fake, _ = self._frappe_stub(
@@ -270,10 +293,15 @@ class SalesInvoiceCancellationTests(unittest.TestCase):
 
     def test_multiple_ecfs_are_all_checked_before_cancellation(self):
         fake, _ = self._frappe_stub(None)
-        fake.db.sql.return_value = [
+        ecf_documents = [
             self._ecf_document(dgii_status="Rechazado"),
             self._ecf_document(name="ECF-002", dgii_status="Aceptado"),
         ]
+        fake.db.sql.side_effect = lambda query, *args, **kwargs: (
+            [Record(name="SINV-001", docstatus=1, company="Company A")]
+            if "tabSales Invoice" in query
+            else ecf_documents
+        )
         with patch.object(sales_invoice_cancellation, "frappe", fake), patch.object(
             sales_invoice_cancellation, "_", lambda message: message
         ):

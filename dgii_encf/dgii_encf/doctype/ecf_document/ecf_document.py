@@ -1261,8 +1261,34 @@ def _claim_ecf_submission(document):
             _("La facturación electrónica se pausó antes de transmitir el e-CF. No se envió a DGII."),
             frappe.ValidationError,
         )
+
+    source_doctype, source_name = _source_reference(document)
+    source_tables = {
+        "Sales Invoice": "tabSales Invoice",
+        "Purchase Invoice": "tabPurchase Invoice",
+        "ECF Minor Expense": "tabECF Minor Expense",
+    }
+    source_table = source_tables.get(source_doctype)
+    if not source_table:
+        frappe.throw(_("El documento e-CF no tiene una fuente válida para transmitir."), frappe.ValidationError)
+
+    source = frappe.db.sql(
+        f"SELECT name, docstatus FROM `{source_table}` WHERE name = %s FOR UPDATE",
+        (source_name,),
+        as_dict=True,
+    )
+    if not source or int(source[0].docstatus or 0) != 1:
+        frappe.db.rollback()
+        frappe.throw(
+            _("El documento fuente debe estar enviado para transmitir su e-CF."),
+            frappe.ValidationError,
+        )
+
     frappe.db.sql("SELECT name FROM `tabECF Document` WHERE name = %s FOR UPDATE", (document.name,))
     current = frappe.db.get_value("ECF Document", document.name, ["dgii_status", "anecf_status"], as_dict=True)
+    if not current:
+        frappe.db.rollback()
+        frappe.throw(_("El e-CF ya no existe y no se puede transmitir."), frappe.ValidationError)
     current_status = current.dgii_status
     if current.anecf_status not in {None, "", "No solicitada", "Error local", "Error de autenticación"}:
         frappe.db.rollback()

@@ -5,6 +5,19 @@ from frappe import _
 
 
 def prevent_unsafe_ecf_cancellation(invoice, method=None):
+    source = frappe.db.sql(
+        """SELECT name, company, docstatus
+           FROM `tabSales Invoice` WHERE name = %s FOR UPDATE""",
+        (invoice.name,),
+        as_dict=True,
+    )
+    if not source or source[0].company != invoice.company or int(source[0].docstatus or 0) != 1:
+        frappe.db.rollback()
+        frappe.throw(
+            _("No se pudo confirmar que la factura fuente siga enviada; no se puede continuar con la cancelación."),
+            frappe.ValidationError,
+        )
+
     documents = frappe.db.sql(
         """SELECT name, company, dgii_status, anecf_status, track_id,
                   buyer_delivery_status, grand_total, currency
