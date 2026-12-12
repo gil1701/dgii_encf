@@ -144,6 +144,14 @@ LEGACY_FISCAL_CUSTOM_FIELDS = (
         0,
         "dgii_ir17_withheld_amount",
     ),
+    ("Sales Invoice", "dgii_607_payment_section", "is", "set", "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_cash_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_bank_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_card_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_credit_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_gift_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_barter_amount", "!=", 0, "dgii_607_retention_date"),
+    ("Sales Invoice", "dgii_607_other_payment_amount", "!=", 0, "dgii_607_retention_date"),
 )
 
 
@@ -151,6 +159,16 @@ def remove_legacy_fiscal_custom_fields():
     """Delete unused fiscal fields only when empty; preserve populated history read-only."""
     removed = []
     retained = []
+
+    report_overrides_field = "Sales Invoice-dgii_607_report_overrides"
+    if frappe.db.exists("Custom Field", report_overrides_field):
+        frappe.db.set_value(
+            "Custom Field",
+            report_overrides_field,
+            "insert_after",
+            "dgii_607_retention_date",
+            update_modified=False,
+        )
 
     for doctype, fieldname, operator, value, safe_anchor in LEGACY_FISCAL_CUSTOM_FIELDS:
         custom_field = f"{doctype}-{fieldname}"

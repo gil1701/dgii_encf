@@ -129,10 +129,88 @@ class MinorExpenseAccountingTests(unittest.TestCase):
         with patch.dict("sys.modules", {"frappe": frappe_module}):
             result = post_minor_expense_journal_entry(expense)
 
-        self.assertTrue(journal_entry.inserted)
+        self.assertFalse(journal_entry.inserted)
+        self.assertFalse(journal_entry.flags.ignore_permissions)
         self.assertTrue(journal_entry.submitted)
         self.assertEqual(expense.journal_entry, journal_entry.name)
         self.assertEqual(result, journal_entry.name)
+
+    def test_submit_permission_denial_does_not_submit_or_link_journal_entry(self):
+        class FakeExpense:
+            name = "ECFM-2026-00001"
+            company = "Mi Empresa"
+            posting_date = "2026-12-02"
+            dgii_encf = "E430000000001"
+            payment_account = "Caja - ME"
+            items = [
+                SimpleNamespace(
+                    expense_account="Transporte - ME",
+                    cost_center="Administración - ME",
+                    amount=10,
+                )
+            ]
+            journal_entry = None
+
+            def get(self, fieldname):
+                return getattr(self, fieldname, None)
+
+            def db_set(self, fieldname, value, update_modified=False):
+                setattr(self, fieldname, value)
+
+        class FakeJournalEntry:
+            name = "ACC-JV-2026-00001"
+            docstatus = 0
+            flags = SimpleNamespace(ignore_permissions=False)
+            submitted = False
+
+            def insert(self, ignore_permissions=False):
+                if ignore_permissions:
+                    raise AssertionError("Journal Entry insert permissions were bypassed")
+                raise PermissionError("Not permitted to create Journal Entry")
+
+            def submit(self):
+                self.submitted = True
+
+        expense = FakeExpense()
+        journal_entry = FakeJournalEntry()
+        frappe_module = ModuleType("frappe")
+        frappe_module.db = SimpleNamespace(
+            sql=lambda *args: None,
+            exists=lambda doctype, name: False,
+        )
+        frappe_module.get_doc = lambda payload: journal_entry
+        frappe_module._ = lambda message: message
+        frappe_module.ValidationError = RuntimeError
+
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            with self.assertRaisesRegex(PermissionError, "Not permitted"):
+                post_minor_expense_journal_entry(expense)
+
+        self.assertFalse(journal_entry.submitted)
+        self.assertIsNone(expense.journal_entry)
+
+    def test_cancel_permission_denial_is_not_bypassed(self):
+        journal_entry = SimpleNamespace(
+            docstatus=1,
+            flags=SimpleNamespace(ignore_permissions=False),
+        )
+
+        def cancel():
+            if journal_entry.flags.ignore_permissions:
+                raise AssertionError("Journal Entry cancel permissions were bypassed")
+            raise PermissionError("Not permitted to cancel Journal Entry")
+
+        journal_entry.cancel = cancel
+        frappe_module = ModuleType("frappe")
+        frappe_module.db = SimpleNamespace(exists=lambda doctype, name: True)
+        frappe_module.get_doc = lambda doctype, name: journal_entry
+        expense = SimpleNamespace(get=lambda fieldname: "ACC-JV-2026-00001")
+
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            with self.assertRaisesRegex(PermissionError, "Not permitted"):
+                cancel_minor_expense_journal_entry(expense)
+
+        self.assertFalse(journal_entry.flags.ignore_permissions)
 
     def test_cancel_callback_cancels_the_linked_journal_entry(self):
         journal_entry = SimpleNamespace(
@@ -150,7 +228,7 @@ class MinorExpenseAccountingTests(unittest.TestCase):
             cancel_minor_expense_journal_entry(expense)
 
         self.assertTrue(journal_entry.cancelled)
-        self.assertTrue(journal_entry.flags.ignore_permissions)
+        self.assertFalse(journal_entry.flags.ignore_permissions)
 
 
 if __name__ == "__main__":

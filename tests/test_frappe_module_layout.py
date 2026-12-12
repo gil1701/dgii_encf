@@ -514,6 +514,17 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "dgii_encf.dgii_fiscal_reports.purchase_invoice.apply_purchase_invoice_606_amount_defaults",
         )
         custom_field_names = next(fixture["filters"][0][2] for fixture in hooks["fixtures"] if fixture["dt"] == "Custom Field")
+        legacy_607_payment_fields = {
+            "Sales Invoice-dgii_607_payment_section",
+            "Sales Invoice-dgii_607_cash_amount",
+            "Sales Invoice-dgii_607_bank_amount",
+            "Sales Invoice-dgii_607_card_amount",
+            "Sales Invoice-dgii_607_credit_amount",
+            "Sales Invoice-dgii_607_gift_amount",
+            "Sales Invoice-dgii_607_barter_amount",
+            "Sales Invoice-dgii_607_other_payment_amount",
+        }
+        self.assertTrue(legacy_607_payment_fields.isdisjoint(custom_field_names))
         for field in (
             "Sales Invoice-dgii_607_ncf",
             "Sales Invoice-dgii_607_modified_ncf",
@@ -546,6 +557,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         migration = app_package / "patches/remove_legacy_fiscal_custom_fields.py"
         self.assertTrue(migration.is_file())
         self.assertIn("remove_legacy_fiscal_custom_fields", (app_package / "patches.txt").read_text())
+        payment_distribution_patch = app_package / "patches/remove_legacy_607_payment_distribution_fields.py"
+        self.assertTrue(payment_distribution_patch.is_file())
+        self.assertIn(
+            "remove_legacy_607_payment_distribution_fields",
+            (app_package / "patches.txt").read_text(),
+        )
         payment_entry_logic = (module_path / "payment_entries.py").read_text(encoding="utf-8")
         self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "dgii_encf_payment_method"', payment_entry_logic)
         self.assertIn('LEGACY_MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)

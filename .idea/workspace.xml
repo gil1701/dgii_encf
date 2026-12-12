@@ -12,8 +12,20 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: create e-CF credit notes from sales invoices&#10;&#10;Generate editable e-CF 34 return drafts from eligible submitted invoices, normalize return quantities, and report credit-note amounts as positive values. Lock committed e-CF payload fields against edits, update DGII payment-method mappings, and remove redundant legacy fiscal fields while preserving retained data.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ANALISIS_INTEGRACION_ERPNEXT.md" beforeDir="false" afterPath="$PROJECT_DIR$/ANALISIS_INTEGRACION_ERPNEXT.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense/accounting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_minor_expense/accounting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/patches.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/patches.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_minor_expense_accounting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_minor_expense_accounting.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -162,7 +174,7 @@
       <workItem from="1796981819360" duration="387000" />
       <workItem from="1796983683120" duration="17167000" />
       <workItem from="1797073020726" duration="6032000" />
-      <workItem from="1797084467478" duration="1841000" />
+      <workItem from="1797084467478" duration="5126000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -364,14 +376,37 @@
       <option name="project" value="LOCAL" />
       <updated>1797085396519</updated>
     </task>
-    <option name="localTasksCounter" value="26" />
+    <task id="LOCAL-00026" summary="fix: improve withholding and invoice currency handling&#10;&#10;Apply source-aware native withholding in e-CF generation and support multiple IR-17 case 18 rates with explicit rate details. Convert payment allocations using validated exchange rates and account currencies, and calculate purchase retentions in party currency. Exclude withholding deductions from received e-CF ITBIS comparisons and warn on total differences; block unsafe sales invoice cancellations. Update documentation, tests, and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797088413605</created>
+      <option name="number" value="00026" />
+      <option name="presentableId" value="LOCAL-00026" />
+      <option name="project" value="LOCAL" />
+      <updated>1797088413605</updated>
+    </task>
+    <task id="LOCAL-00027" summary="test: cover withholding origin validation&#10;&#10;Add regression coverage for source-aware withholding totals, allocations, e-CF mappings, and fiscal-report deductions, including ambiguous and conflicting origin metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797088439797</created>
+      <option name="number" value="00027" />
+      <option name="presentableId" value="LOCAL-00027" />
+      <option name="project" value="LOCAL" />
+      <updated>1797088439797</updated>
+    </task>
+    <task id="LOCAL-00028" summary="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797088911008</created>
+      <option name="number" value="00028" />
+      <option name="presentableId" value="LOCAL-00028" />
+      <option name="project" value="LOCAL" />
+      <updated>1797088911008</updated>
+    </task>
+    <option name="localTasksCounter" value="29" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="DGII facturacion electronica" />
     <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora" />
     <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora v2" />
     <MESSAGE value="Agregada interruptor de activar y desactivar facturacion electronica" />
@@ -394,7 +429,10 @@
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: protect committed e-CF payloads and normalize credit notes&#10;&#10;Prevent changes to fiscal data after an e-CF payload is generated, signed, or submitted, and make committed payload fields read-only. Default sales returns to e-CF type 34 and report credit-note amounts and payments as positive values, with corrected ITBIS withholding allocation.&#10;&#10;Remove obsolete fiscal custom fields through migrations, read supplier-origin information from the received e-CF, and update integration documentation and regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: create e-CF credit notes from sales invoices&#10;&#10;Generate editable e-CF 34 return drafts from eligible submitted invoices, normalize return quantities, and report credit-note amounts as positive values. Lock committed e-CF payload fields against edits, update DGII payment-method mappings, and remove redundant legacy fiscal fields while preserving retained data.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: create e-CF credit notes from sales invoices&#10;&#10;Generate editable e-CF 34 return drafts from eligible submitted invoices, normalize return quantities, and report credit-note amounts as positive values. Lock committed e-CF payload fields against edits, update DGII payment-method mappings, and remove redundant legacy fiscal fields while preserving retained data.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: improve withholding and invoice currency handling&#10;&#10;Apply source-aware native withholding in e-CF generation and support multiple IR-17 case 18 rates with explicit rate details. Convert payment allocations using validated exchange rates and account currencies, and calculate purchase retentions in party currency. Exclude withholding deductions from received e-CF ITBIS comparisons and warn on total differences; block unsafe sales invoice cancellations. Update documentation, tests, and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="test: cover withholding origin validation&#10;&#10;Add regression coverage for source-aware withholding totals, allocations, e-CF mappings, and fiscal-report deductions, including ambiguous and conflicting origin metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

@@ -1337,13 +1337,6 @@ class FiscalReportTextTests(unittest.TestCase):
         )
         for fieldname in (
             "dgii_607_retention_date",
-            "dgii_607_cash_amount",
-            "dgii_607_bank_amount",
-            "dgii_607_card_amount",
-            "dgii_607_credit_amount",
-            "dgii_607_gift_amount",
-            "dgii_607_barter_amount",
-            "dgii_607_other_payment_amount",
             "dgii_606_expense_type",
             "dgii_606_expense_type_auto",
             "dgii_606_amounts_auto",
@@ -1356,7 +1349,17 @@ class FiscalReportTextTests(unittest.TestCase):
             "dgii_607_report_overrides",
         ):
             self.assertIn(fieldname, fields)
-        self.assertTrue(fields["dgii_607_cash_amount"]["hidden"])
+        legacy_607_payment_fields = {
+            "dgii_607_payment_section",
+            "dgii_607_cash_amount",
+            "dgii_607_bank_amount",
+            "dgii_607_card_amount",
+            "dgii_607_credit_amount",
+            "dgii_607_gift_amount",
+            "dgii_607_barter_amount",
+            "dgii_607_other_payment_amount",
+        }
+        self.assertTrue(legacy_607_payment_fields.isdisjoint(fields))
         self.assertNotIn("dgii_payment_method", fields)
         legacy_field_names = {
             "Purchase Invoice Item-dgii_withholding_indicator",

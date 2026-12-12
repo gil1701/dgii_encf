@@ -151,6 +151,14 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Purchase Invoice", "dgii_ir17_retention_category"): 1,
             ("Purchase Invoice", "dgii_ir17_taxable_amount"): 7,
             ("Payment Entry Reference", "dgii_withholding_manual"): 0,
+            ("Sales Invoice", "dgii_607_payment_section"): 0,
+            ("Sales Invoice", "dgii_607_cash_amount"): 0,
+            ("Sales Invoice", "dgii_607_bank_amount"): 0,
+            ("Sales Invoice", "dgii_607_card_amount"): 0,
+            ("Sales Invoice", "dgii_607_credit_amount"): 1,
+            ("Sales Invoice", "dgii_607_gift_amount"): 0,
+            ("Sales Invoice", "dgii_607_barter_amount"): 0,
+            ("Sales Invoice", "dgii_607_other_payment_amount"): 0,
         }
 
         def count_values(doctype, filters):
@@ -180,6 +188,13 @@ class InstallationVerificationTests(unittest.TestCase):
                 "Purchase Invoice-dgii_606_payment_date",
                 "Purchase Invoice-dgii_606_payment_method",
                 "Payment Entry Reference-dgii_withholding_manual",
+                "Sales Invoice-dgii_607_payment_section",
+                "Sales Invoice-dgii_607_cash_amount",
+                "Sales Invoice-dgii_607_bank_amount",
+                "Sales Invoice-dgii_607_card_amount",
+                "Sales Invoice-dgii_607_gift_amount",
+                "Sales Invoice-dgii_607_barter_amount",
+                "Sales Invoice-dgii_607_other_payment_amount",
             ],
         )
         self.assertEqual(
@@ -188,10 +203,11 @@ class InstallationVerificationTests(unittest.TestCase):
                 {"name": "Purchase Invoice Item-dgii_itbis_withheld", "nonempty_count": 1},
                 {"name": "Purchase Invoice-dgii_ir17_retention_category", "nonempty_count": 1},
                 {"name": "Purchase Invoice-dgii_ir17_taxable_amount", "nonempty_count": 7},
+                {"name": "Sales Invoice-dgii_607_credit_amount", "nonempty_count": 1},
             ],
         )
-        self.assertEqual(fake_frappe.delete_doc.call_count, 5)
-        self.assertEqual(database.set_value.call_count, 3)
+        self.assertEqual(fake_frappe.delete_doc.call_count, 12)
+        self.assertEqual(database.set_value.call_count, 5)
         database.set_value.assert_any_call(
             "Custom Field",
             "Purchase Invoice Item-dgii_itbis_withheld",
@@ -201,6 +217,25 @@ class InstallationVerificationTests(unittest.TestCase):
                 "allow_on_submit": 0,
                 "no_copy": 1,
                 "insert_after": "amount",
+            },
+            update_modified=False,
+        )
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Sales Invoice-dgii_607_report_overrides",
+            "insert_after",
+            "dgii_607_retention_date",
+            update_modified=False,
+        )
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Sales Invoice-dgii_607_credit_amount",
+            {
+                "hidden": 1,
+                "read_only": 1,
+                "allow_on_submit": 0,
+                "no_copy": 1,
+                "insert_after": "dgii_607_retention_date",
             },
             update_modified=False,
         )

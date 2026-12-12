@@ -36,6 +36,14 @@ from dgii_encf.dgii_fiscal_reports.purchase_invoice import (
 )
 
 RFCE_32_OFV_THRESHOLD = Decimal("250000.00")
+INCOME_TYPE_LABELS = {
+    "1": "1 - Ingresos por operaciones (no financieros)",
+    "2": "2 - Ingresos financieros",
+    "3": "3 - Ingresos extraordinarios",
+    "4": "4 - Ingresos por arrendamientos",
+    "5": "5 - Ingresos por venta de activos depreciables",
+    "6": "6 - Otros ingresos",
+}
 CONSUMER_SUMMARY_PAYMENT_FIELDS = {
     "consumer_summary_cash_amount": "cash_amount",
     "consumer_summary_bank_amount": "bank_amount",
@@ -45,14 +53,6 @@ CONSUMER_SUMMARY_PAYMENT_FIELDS = {
     "consumer_summary_barter_amount": "barter_amount",
     "consumer_summary_other_payment_amount": "other_payment_amount",
     "consumer_summary_unclassified_amount": "unclassified_amount",
-}
-INCOME_TYPE_LABELS = {
-    "1": "1 - Ingresos por operaciones (no financieros)",
-    "2": "2 - Ingresos financieros",
-    "3": "3 - Ingresos extraordinarios",
-    "4": "4 - Ingresos por arrendamientos",
-    "5": "5 - Ingresos por venta de activos depreciables",
-    "6": "6 - Otros ingresos",
 }
 REPORT_SOURCE_DOCTYPES = {"606": "Purchase Invoice", "607": "Sales Invoice"}
 REPORT_OVERRIDE_FIELDNAMES = {"606": "dgii_606_report_overrides", "607": "dgii_607_report_overrides"}
@@ -78,27 +78,8 @@ REPORT_SOURCE_FIELD_MAP = {
         "itbis_cost": "dgii_606_itbis_cost",
         "isr_retention_type": "dgii_606_isr_retention_type",
     },
-    "607": {
-        "ncf": "dgii_607_ncf",
-        "modified_ncf": "dgii_607_modified_ncf",
-        "income_type": "dgii_607_income_type",
-        "retention_date": "dgii_607_retention_date",
-        "cash_amount": "dgii_607_cash_amount",
-        "bank_amount": "dgii_607_bank_amount",
-        "card_amount": "dgii_607_card_amount",
-        "credit_amount": "dgii_607_credit_amount",
-        "gift_amount": "dgii_607_gift_amount",
-        "barter_amount": "dgii_607_barter_amount",
-        "other_payment_amount": "dgii_607_other_payment_amount",
-    },
 }
-REPORT_CURRENCY_SOURCE_FIELDS = {
-    "606": {"services_amount", "goods_amount", "itbis_proportionality", "itbis_cost"},
-    "607": {
-        "cash_amount", "bank_amount", "card_amount", "credit_amount", "gift_amount", "barter_amount",
-        "other_payment_amount",
-    },
-}
+REPORT_CURRENCY_SOURCE_FIELDS = {"606": {"services_amount", "goods_amount", "itbis_proportionality", "itbis_cost"}}
 
 
 class DGIIFiscalReport(Document):
@@ -288,7 +269,7 @@ def persist_report_source_overrides(report, previous, report_type=None):
         )
         saved[report_type] = overrides
         updates = {override_field: json.dumps(saved, ensure_ascii=False, sort_keys=True)}
-        for fieldname, source_field in REPORT_SOURCE_FIELD_MAP[report_type].items():
+        for fieldname, source_field in REPORT_SOURCE_FIELD_MAP.get(report_type, {}).items():
             if fieldname not in changes:
                 continue
             value = changes[fieldname]
@@ -327,10 +308,6 @@ def _source_report_value(report_type, fieldname, value, source):
         rate = _decimal(source.get("conversion_rate") or 1)
         if rate:
             return str((_decimal(value) / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-    if report_type == "607" and fieldname == "income_type":
-        match = re.match(r"\s*(\d+)\s*-\s*(.*)", str(value))
-        if match:
-            return INCOME_TYPE_LABELS.get(str(int(match.group(1))), _json_report_value(value))
     return _json_report_value(value)
 
 

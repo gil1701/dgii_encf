@@ -275,9 +275,7 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
         saved = json.loads(updates["dgii_607_report_overrides"])
         self.assertEqual(saved["607"]["cash_amount"], "50.00")
         self.assertEqual(saved["607"]["credit_amount"], "68.00")
-        self.assertEqual(updates["dgii_607_income_type"], "2 - Ingresos financieros")
-        self.assertEqual(updates["dgii_607_cash_amount"], "25.00")
-        self.assertEqual(updates["dgii_607_credit_amount"], "34.00")
+        self.assertEqual(set(updates), {"dgii_607_report_overrides"})
 
         reloaded_row = frappe._dict(source_doctype="Sales Invoice", cash_amount="0.00", credit_amount="118.00")
         source.dgii_607_report_overrides = updates["dgii_607_report_overrides"]

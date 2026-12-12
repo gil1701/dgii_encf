@@ -106,8 +106,7 @@ def post_minor_expense_journal_entry(expense, method=None):
         )
 
     journal_entry = frappe.get_doc(build_journal_entry_payload(expense))
-    journal_entry.flags.ignore_permissions = True
-    journal_entry.insert(ignore_permissions=True)
+    journal_entry.insert()
     journal_entry.submit()
     expense.journal_entry = journal_entry.name
     expense.db_set("journal_entry", journal_entry.name, update_modified=False)
@@ -123,7 +122,6 @@ def cancel_minor_expense_journal_entry(expense, method=None):
 
     journal_entry = frappe.get_doc("Journal Entry", journal_entry_name)
     if journal_entry.docstatus == 1:
-        journal_entry.flags.ignore_permissions = True
         journal_entry.cancel()
 
 
