@@ -9,7 +9,6 @@ import frappe
 from frappe import _
 
 from dgii_encf.dgii_fiscal_reports.payment_entries import (
-    LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD,
     MODE_OF_PAYMENT_DGII_FIELD,
     SALES_INVOICE_PAYMENT_DGII_FIELD,
     VALID_PAYMENT_METHODS,
@@ -72,8 +71,6 @@ def repair_pos_payment_classifications(report_name, apply_changes=False, candida
     payment_rows = []
     for offset in range(0, len(invoice_names), 500):
         payment_fields = ["name", "parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD]
-        if _invoice_payment_meta.has_field(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
-            payment_fields.append(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         payment_rows.extend(
             frappe.get_all(
                 "Sales Invoice Payment",
@@ -139,7 +136,7 @@ def _classify_rows(payment_rows, invoice_by_name, mode_mappings):
         "candidates": [],
     }
     for row in payment_rows:
-        if row.get(INVOICE_PAYMENT_FIELD) or row.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
+        if row.get(INVOICE_PAYMENT_FIELD):
             result["already_classified"] += 1
             continue
         try:
@@ -195,8 +192,6 @@ def _apply_classifications(result, report, start_date, end_date):
             unchanged += 1
             continue
         current_fields = ["parent", "mode_of_payment", "amount", INVOICE_PAYMENT_FIELD]
-        if frappe.get_meta("Sales Invoice Payment").has_field(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD):
-            current_fields.append(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         current = frappe.db.get_value(
             "Sales Invoice Payment", candidate["payment_row"], current_fields, as_dict=True
         )
@@ -205,7 +200,6 @@ def _apply_classifications(result, report, start_date, end_date):
             or current.get("parent") != candidate["invoice"]
             or current.get("mode_of_payment") != candidate["mode_of_payment"]
             or current.get(INVOICE_PAYMENT_FIELD)
-            or current.get(LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD)
         ):
             unchanged += 1
             continue

@@ -327,7 +327,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         self.assertEqual(
             set(hook_values["doc_events"]),
-            {"Item", "Sales Invoice", "Purchase Invoice", "Payment Entry", "ECF Minor Expense"},
+            {
+                "Item",
+                "Sales Invoice",
+                "Purchase Invoice",
+                "Payment Entry",
+                "Mode of Payment",
+                "ECF Minor Expense",
+            },
         )
         self.assertEqual(
             hook_values["doc_events"]["Item"]["before_validate"],
@@ -354,6 +361,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
             ],
         )
+        self.assertEqual(
+            hook_values["doc_events"]["Mode of Payment"]["on_update"],
+            "dgii_encf.installation.sync_legacy_mode_of_payment_classification",
+        )
         self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
             hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
@@ -365,7 +376,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
         self.assertEqual(hook_values["after_install"], setup_hook)
-        self.assertEqual(hook_values["after_migrate"], setup_hook)
+        self.assertEqual(
+            hook_values["after_migrate"],
+            [setup_hook, "dgii_encf.installation.schedule_legacy_payment_classification_cleanup"],
+        )
         self.assertEqual(hook_values["after_sync"], "dgii_encf.installation.verify_app_installation")
         inbound_api = (app_package / "dgii_encf" / "inbound_api.py").read_text(encoding="utf-8")
         self.assertIn("def ensure_app_configuration():", inbound_api)
@@ -537,7 +551,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "Tax Withholding Category-dgii_ir17_retention_category",
         ):
             self.assertIn(field, custom_field_names)
-        self.assertNotIn("Payment Entry-dgii_payment_method", custom_field_names)
+        self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
         legacy_fiscal_custom_fields = {
             "Purchase Invoice Item-dgii_withholding_indicator",
             "Purchase Invoice Item-dgii_itbis_withheld",
@@ -554,6 +568,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("Payment Entry Reference-dgii_itbis_withheld_amount", custom_field_names)
         self.assertIn("Mode of Payment-dgii_encf_payment_method", custom_field_names)
         self.assertIn("Sales Invoice Payment-dgii_encf_payment_method", custom_field_names)
+        self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)
+        self.assertNotIn("Mode of Payment-posnext_dgii_payment_method", custom_field_names)
+        self.assertNotIn("Sales Invoice Payment-dgii_payment_method", custom_field_names)
         migration = app_package / "patches/remove_legacy_fiscal_custom_fields.py"
         self.assertTrue(migration.is_file())
         self.assertIn("remove_legacy_fiscal_custom_fields", (app_package / "patches.txt").read_text())
@@ -565,11 +582,15 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         payment_entry_logic = (module_path / "payment_entries.py").read_text(encoding="utf-8")
         self.assertIn('MODE_OF_PAYMENT_DGII_FIELD = "dgii_encf_payment_method"', payment_entry_logic)
-        self.assertIn('LEGACY_MODE_OF_PAYMENT_DGII_FIELD = "posnext_dgii_payment_method"', payment_entry_logic)
+        self.assertNotIn("LEGACY_MODE_OF_PAYMENT_DGII_FIELD", payment_entry_logic)
+        self.assertNotIn("LEGACY_SALES_INVOICE_PAYMENT_DGII_FIELD", payment_entry_logic)
         patches = (app_package / "patches.txt").read_text(encoding="utf-8")
         self.assertIn("remove_legacy_payment_entry_dgii_method_field", patches)
         patch_module = app_package / "patches/remove_legacy_payment_entry_dgii_method_field.py"
         self.assertIn("def execute()", patch_module.read_text(encoding="utf-8"))
+        classification_patch = app_package / "patches/consolidate_legacy_payment_classifications.py"
+        self.assertTrue(classification_patch.is_file())
+        self.assertIn("consolidate_legacy_payment_classifications", patches)
 
         report_logic = (module_path / "reporting.py").read_text(encoding="utf-8")
         report_controller = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(
@@ -582,7 +603,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("require_valid_rounding_adjustment", report_logic)
         self.assertIn("def _get_valid_base_rounding_adjustment", report_controller)
         self.assertIn("test_606_paid_invoice_with_valid_rounding_adjustment_passes_txt_validation", fiscal_tests)
-        self.assertIn("unittest discover -s apps/dgii_encf/tests", deployment_script)
+        self.assertIn('frappe.init(site=sys.argv[1], sites_path="sites")', deployment_script)
+        self.assertIn('loader.discover("apps/dgii_encf/tests")', deployment_script)
+        self.assertIn("suite.addTests(loader.loadTestsFromName(module))", deployment_script)
 
         workspace = json.loads(
             (module_path / "workspace/fiscal_reports/fiscal_reports.json").read_text(encoding="utf-8")

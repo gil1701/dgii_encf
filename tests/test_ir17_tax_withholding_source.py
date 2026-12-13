@@ -87,7 +87,7 @@ class IR17TaxWithholdingSourceTests(unittest.TestCase):
             if doctype == "Payment Entry":
                 return [payment_entry]
             if doctype == "Mode of Payment":
-                return [Row(name="Bank transfer", posnext_dgii_payment_method="Transferencia")]
+                return [Row(name="Bank transfer", dgii_encf_payment_method="Transferencia")]
             if doctype == "Payment Entry Reference":
                 return []
             if doctype == "Tax Withholding Entry":

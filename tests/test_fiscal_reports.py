@@ -1360,7 +1360,10 @@ class FiscalReportTextTests(unittest.TestCase):
             "dgii_607_other_payment_amount",
         }
         self.assertTrue(legacy_607_payment_fields.isdisjoint(fields))
-        self.assertNotIn("dgii_payment_method", fields)
+        payment_entry_snapshot = fields["dgii_payment_method"]
+        self.assertEqual(payment_entry_snapshot["dt"], "Payment Entry")
+        self.assertEqual(payment_entry_snapshot["label"], "Clasificación DGII del pago")
+        self.assertEqual(payment_entry_snapshot["hidden"], 1)
         legacy_field_names = {
             "Purchase Invoice Item-dgii_withholding_indicator",
             "Purchase Invoice Item-dgii_itbis_withheld",

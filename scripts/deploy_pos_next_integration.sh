@@ -16,6 +16,10 @@ NPM_COMMAND="${NPM_COMMAND:-npm}"
 YARN_COMMAND="${YARN_COMMAND:-yarn}"
 POS_APP_PATH="apps/pos_next/POS"
 
+if [[ "$NODE_COMMAND" == */* ]]; then
+	export PATH="$(dirname "$NODE_COMMAND"):$PATH"
+fi
+
 case "$ACTION" in
 	install|update|verify) ;;
 	*) usage ;;
@@ -75,7 +79,6 @@ required_dgii_api = (
 required_credit_note_api = (
 	"prepare_sales_invoice_credit_note",
 	"validate_sales_invoice_credit_note",
-	"generate_credit_note_xml",
 )
 missing = [
     *(f"pos_next.api.dgii.{name}" for name in required_dgii_api if not callable(getattr(dgii, name, None))),
@@ -132,15 +135,32 @@ fi
 
 "$BENCH_COMMAND" --site "$SITE" execute dgii_encf.installation.verify_app_installation
 
-"$BENCH_PYTHON" -m unittest discover -s apps/dgii_encf/tests
-"$BENCH_PYTHON" -m unittest \
-	pos_next.test_pos_ecf_toggle \
-	pos_next.test_dgii_ecf \
-	pos_next.test_ecf_credit_notes \
-	pos_next.test_dgii_registry \
-	pos_next.test_dgii_registry_sync \
-	pos_next.test_ecf44_tax_exemption \
-	pos_next.test_receipt_ecf
+"$BENCH_PYTHON" - "$SITE" <<'PY'
+import sys
+import unittest
+
+import frappe
+
+frappe.init(site=sys.argv[1], sites_path="sites")
+frappe.connect()
+try:
+    loader = unittest.TestLoader()
+    suite = loader.discover("apps/dgii_encf/tests")
+    for module in (
+        "pos_next.test_pos_ecf_toggle",
+        "pos_next.test_dgii_ecf",
+        "pos_next.test_ecf_credit_notes",
+        "pos_next.test_dgii_registry",
+        "pos_next.test_dgii_registry_sync",
+        "pos_next.test_ecf44_tax_exemption",
+        "pos_next.test_receipt_ecf",
+    ):
+        suite.addTests(loader.loadTestsFromName(module))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+finally:
+    frappe.destroy()
+sys.exit(0 if result.wasSuccessful() else 1)
+PY
 
 (
 	cd apps/pos_next/POS

@@ -195,13 +195,14 @@ class PaymentClassificationRepairTests(unittest.TestCase):
         self.fake_frappe.db.set_value.assert_not_called()
         self.assertEqual(self.comment_docs, [])
 
-    def test_existing_legacy_snapshot_is_not_overwritten_or_repaired_again(self):
+    def test_existing_legacy_snapshot_is_not_used_by_classification_repair(self):
         self.payment["dgii_payment_method"] = "Tarjeta de crédito"
 
         result = repair_module.repair_pos_payment_classifications("DFR-TEST", apply_changes=0)
 
-        self.assertEqual(result["candidate_count"], 0)
-        self.assertEqual(result["already_classified"], 1)
+        self.assertEqual(result["candidate_count"], 1)
+        self.assertEqual(result["already_classified"], 0)
+        self.assertEqual(result["details"][0]["method"], "Efectivo")
         self.fake_frappe.db.set_value.assert_not_called()
 
     def test_apply_does_not_use_a_mode_mapping_that_changed_after_preview_query(self):

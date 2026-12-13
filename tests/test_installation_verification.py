@@ -43,6 +43,7 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
             ("Custom Field", "Mode of Payment-dgii_encf_payment_method"),
             ("Custom Field", "Sales Invoice Payment-dgii_encf_payment_method"),
+            ("Custom Field", "Payment Entry-dgii_payment_method"),
             ("Custom Field", "Tax Withholding Category-dgii_withholding_type"),
             ("Custom Field", "Tax Withholding Category-dgii_ir17_retention_category"),
             ("Print Format", "DGII e-CF RI"),
@@ -75,6 +76,7 @@ class InstallationVerificationTests(unittest.TestCase):
             "Sales Invoice-dgii_ecf_type",
             "Mode of Payment-dgii_encf_payment_method",
             "Sales Invoice Payment-dgii_encf_payment_method",
+            "Payment Entry-dgii_payment_method",
             "Tax Withholding Category-dgii_withholding_type",
             "Tax Withholding Category-dgii_ir17_retention_category",
             "DGII e-CF RI",
@@ -108,14 +110,198 @@ class InstallationVerificationTests(unittest.TestCase):
 
         mode_mapping = fields_by_name["Mode of Payment-dgii_encf_payment_method"]
         payment_snapshot = fields_by_name["Sales Invoice Payment-dgii_encf_payment_method"]
+        payment_entry_snapshot = fields_by_name["Payment Entry-dgii_payment_method"]
 
         self.assertEqual(mode_mapping["dt"], "Mode of Payment")
         self.assertEqual(mode_mapping["fieldtype"], "Select")
+        self.assertEqual(mode_mapping["label"], "Clasificación DGII del medio de pago")
         self.assertIn("\nEfectivo", mode_mapping["options"])
         self.assertEqual(payment_snapshot["dt"], "Sales Invoice Payment")
         self.assertEqual(payment_snapshot["fieldtype"], "Select")
+        self.assertEqual(payment_snapshot["label"], "Clasificación DGII del pago")
         self.assertEqual(payment_snapshot["read_only"], 1)
         self.assertEqual(payment_snapshot["hidden"], 1)
+        self.assertEqual(payment_entry_snapshot["label"], "Clasificación DGII del pago")
+        self.assertEqual(payment_entry_snapshot["read_only"], 1)
+        self.assertEqual(payment_entry_snapshot["hidden"], 1)
+        self.assertNotIn("Mode of Payment-posnext_dgii_payment_method", fields_by_name)
+        self.assertNotIn("Sales Invoice Payment-dgii_payment_method", fields_by_name)
+
+    def test_consolidates_and_hides_legacy_payment_classifications(self):
+        legacy_names = {
+            "Mode of Payment-posnext_dgii_payment_method",
+            "Mode of Payment-dgii_encf_payment_method",
+            "Sales Invoice Payment-dgii_payment_method",
+            "Sales Invoice Payment-dgii_encf_payment_method",
+        }
+        rows_by_doctype = {
+            "Mode of Payment": [
+                Record(
+                    name="Cash",
+                    dgii_encf_payment_method="",
+                    posnext_dgii_payment_method="Efectivo",
+                )
+            ],
+            "Sales Invoice Payment": [],
+        }
+        database = SimpleNamespace(
+            exists=Mock(side_effect=lambda doctype, name: name in legacy_names),
+            has_column=Mock(return_value=True),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            get_doc=Mock(return_value=SimpleNamespace(module="POS Next")),
+            get_all=Mock(side_effect=lambda doctype, **kwargs: rows_by_doctype[doctype]),
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.consolidate_legacy_payment_classifications()
+
+        self.assertEqual(
+            result,
+            {
+                "copied": [
+                    {"name": "Mode of Payment-posnext_dgii_payment_method", "count": 1}
+                ],
+                "hidden": [
+                    "Mode of Payment-posnext_dgii_payment_method",
+                    "Sales Invoice Payment-dgii_payment_method",
+                ],
+                "retained": [],
+            },
+        )
+        database.set_value.assert_any_call(
+            "Mode of Payment",
+            "Cash",
+            "dgii_encf_payment_method",
+            "Efectivo",
+            update_modified=False,
+        )
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Mode of Payment-posnext_dgii_payment_method",
+            {"hidden": 1, "read_only": 1, "allow_on_submit": 0, "no_copy": 1},
+            update_modified=False,
+        )
+        database.set_value.assert_any_call(
+            "Custom Field",
+            "Sales Invoice Payment-dgii_payment_method",
+            {"hidden": 1, "read_only": 1, "allow_on_submit": 0, "no_copy": 1},
+            update_modified=False,
+        )
+        fake_frappe.delete_doc.assert_not_called()
+        self.assertEqual(database.set_value.call_count, 3)
+
+    def test_keeps_legacy_payment_field_hidden_when_classifications_conflict(self):
+        field_name = "Mode of Payment-posnext_dgii_payment_method"
+        existing_fields = {
+            field_name,
+            "Mode of Payment-dgii_encf_payment_method",
+        }
+        database = SimpleNamespace(
+            exists=Mock(side_effect=lambda doctype, name: name in existing_fields),
+            has_column=Mock(return_value=True),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            get_doc=Mock(return_value=SimpleNamespace(module="POS Next")),
+            get_all=Mock(
+                return_value=[
+                    Record(
+                        name="Cash",
+                        dgii_encf_payment_method="Transferencia",
+                        posnext_dgii_payment_method="Efectivo",
+                    )
+                ]
+            ),
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.consolidate_legacy_payment_classifications()
+
+        self.assertEqual(result["hidden"], [field_name])
+        self.assertEqual(result["retained"], [{"name": field_name, "conflict_count": 1}])
+        database.set_value.assert_called_once_with(
+            "Custom Field",
+            field_name,
+            {"hidden": 1, "read_only": 1, "allow_on_submit": 0, "no_copy": 1},
+            update_modified=False,
+        )
+        fake_frappe.delete_doc.assert_not_called()
+
+    def test_does_not_remove_payment_field_owned_by_another_module(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            get_doc=Mock(return_value=SimpleNamespace(module="Other App")),
+            get_all=Mock(),
+            delete_doc=Mock(),
+            logger=Mock(return_value=SimpleNamespace(warning=Mock())),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            result = installation.consolidate_legacy_payment_classifications()
+
+        self.assertEqual(result["hidden"], [])
+        self.assertEqual(
+            result["retained"],
+            [
+                {"name": "Mode of Payment-posnext_dgii_payment_method", "reason": "unexpected owner"},
+                {"name": "Sales Invoice Payment-dgii_payment_method", "reason": "unexpected owner"},
+            ],
+        )
+        fake_frappe.get_all.assert_not_called()
+        fake_frappe.delete_doc.assert_not_called()
+
+    def test_syncs_spanish_payment_mapping_to_posnext_compatibility_field(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=database,
+            get_doc=Mock(return_value=SimpleNamespace(module="POS Next")),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            installation.sync_legacy_mode_of_payment_classification(
+                Record(name="Cash", dgii_encf_payment_method="Tarjeta de crédito")
+            )
+
+        database.set_value.assert_called_once_with(
+            "Mode of Payment",
+            "Cash",
+            "posnext_dgii_payment_method",
+            "Tarjeta de crédito",
+            update_modified=False,
+        )
+
+    def test_schedules_legacy_field_cleanup_after_transaction_commit(self):
+        fake_frappe = SimpleNamespace(
+            db=SimpleNamespace(
+                exists=Mock(return_value=True),
+                after_commit=SimpleNamespace(add=Mock()),
+            ),
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            scheduled = installation.schedule_legacy_payment_classification_cleanup()
+
+        self.assertTrue(scheduled)
+        fake_frappe.db.after_commit.add.assert_called_once_with(
+            installation.consolidate_legacy_payment_classifications
+        )
 
     def test_removes_legacy_payment_entry_method_field_during_migration(self):
         fake_frappe = SimpleNamespace(

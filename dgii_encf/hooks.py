@@ -20,8 +20,13 @@ add_to_apps_screen = [
 page_renderer = "dgii_encf.dgii_encf.inbound_api.InboundServiceRenderer"
 auth_hooks = ["dgii_encf.dgii_encf.inbound_api.validate_inbound_auth_for_frappe"]
 after_install = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
-after_migrate = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
+after_migrate = [
+    "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration",
+    "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
+]
 after_sync = "dgii_encf.installation.verify_app_installation"
+before_uninstall = "dgii_encf.installation.capture_uninstall_cleanup_state"
+after_uninstall = "dgii_encf.installation.cleanup_uninstalled_app_residuals"
 jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
@@ -91,6 +96,9 @@ doc_events = {
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
             "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
         ],
+    },
+    "Mode of Payment": {
+        "on_update": "dgii_encf.installation.sync_legacy_mode_of_payment_classification",
     },
     "ECF Minor Expense": {
         "before_submit": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.validate_minor_expense_accounting",
@@ -179,6 +187,7 @@ fixtures = [
                     "Payment Entry Reference-dgii_itbis_withheld_amount",
                     "Mode of Payment-dgii_encf_payment_method",
                     "Sales Invoice Payment-dgii_encf_payment_method",
+                    "Payment Entry-dgii_payment_method",
                     "Payment Entry-dgii_construction_withholding",
                     "Payment Entry-dgii_construction_beneficiary_name",
                     "Payment Entry-dgii_construction_beneficiary_id",

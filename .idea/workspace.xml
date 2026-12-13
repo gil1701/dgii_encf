@@ -14,7 +14,20 @@
   <component name="ChangeListManager">
     <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_minor_expense_accounting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_minor_expense_accounting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/patches.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/patches.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -35,31 +48,31 @@
     &quot;assignee&quot;: &quot;gil1701&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings">{
-  &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://github.com/gil1701/dgii_encf&quot;,
-    &quot;accountId&quot;: &quot;e078a5f8-1e83-4e2a-8714-7dbe461ab689&quot;
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/gil1701/dgii_encf.git",
+    "accountId": "d025fcad-d3e6-424c-b1ee-72cb6267cb73"
   }
-}</component>
+}]]></component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000024920843" />
-      <entry key="MS500" value="1.0190244690416093" />
-      <entry key="S2" value="1.3713882301652072" />
-      <entry key="S5" value="1.6728701376178896" />
-      <entry key="S10" value="1.820289194235149" />
-      <entry key="S30" value="1.97145858315797" />
-      <entry key="S60" value="2.3899277045441614" />
-      <entry key="M2" value="3.6009454661385782" />
-      <entry key="M5" value="5.949420421117546" />
-      <entry key="M10" value="7.523619187373154" />
-      <entry key="M15" value="8.239337439502485" />
-      <entry key="M30" value="11.088221559620083" />
-      <entry key="H1" value="47.330749389448975" />
-      <entry key="H2" value="192.14515037726753" />
-      <entry key="H4" value="477.50885963804177" />
-      <entry key="D1" value="2548.322135425294" />
-      <entry key="W1" value="7989.214570016581" />
+      <entry key="MS100" value="1.0011073276006062" />
+      <entry key="MS500" value="1.3507318241615938" />
+      <entry key="S2" value="3.4335317274488313" />
+      <entry key="S5" value="7.330908202506971" />
+      <entry key="S10" value="11.125438690457125" />
+      <entry key="S30" value="15.671140602055713" />
+      <entry key="S60" value="17.223979596017337" />
+      <entry key="M2" value="18.081929896904267" />
+      <entry key="M5" value="18.868493464441272" />
+      <entry key="M10" value="24.08889480491862" />
+      <entry key="M15" value="33.90538446419825" />
+      <entry key="M30" value="63.584376498424234" />
+      <entry key="H1" value="115.32574468384584" />
+      <entry key="H2" value="226.14335052657552" />
+      <entry key="H4" value="463.5031645138933" />
+      <entry key="D1" value="2582.702050686845" />
+      <entry key="W1" value="8331.39601573883" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -71,33 +84,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="5.299564880763577E-221" />
-      <entry key="M15" value="1.7776056325892974E-147" />
-      <entry key="M30" value="5.962549696243156E-74" />
-      <entry key="H1" value="3.4532723396745307E-37" />
-      <entry key="H2" value="8.310561532155049E-19" />
-      <entry key="H4" value="1.2892293137068587E-9" />
-      <entry key="D1" value="0.05878231560114811" />
-      <entry key="W1" value="1.208380780491697" />
+      <entry key="M10" value="7.437987074612198E-235" />
+      <entry key="M15" value="1.0342976905848526E-156" />
+      <entry key="M30" value="1.438258934052541E-78" />
+      <entry key="H1" value="1.6960293531608797E-39" />
+      <entry key="H2" value="5.82413772834853E-20" />
+      <entry key="H4" value="3.4129569106938197E-10" />
+      <entry key="D1" value="0.04710280775060044" />
+      <entry key="W1" value="1.1707413752834812" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526380004179915" />
-      <entry key="MS500" value="1.0091836192406929" />
-      <entry key="S2" value="1.3680652539920692" />
-      <entry key="S5" value="1.671247561716892" />
-      <entry key="S10" value="1.8194061988770072" />
-      <entry key="S30" value="1.9711407113460155" />
-      <entry key="S60" value="2.3897381146111236" />
-      <entry key="M2" value="3.6008018138614823" />
-      <entry key="M5" value="5.9493209112315215" />
-      <entry key="M10" value="7.52355425594019" />
-      <entry key="M15" value="8.239289388737276" />
-      <entry key="M30" value="11.08818972649938" />
-      <entry key="H1" value="47.33069083279253" />
-      <entry key="H2" value="192.14503524447198" />
-      <entry key="H4" value="477.508710731768" />
-      <entry key="D1" value="2548.380771124792" />
-      <entry key="W1" value="7990.422882410886" />
+      <entry key="MS100" value="0.9669985359953052" />
+      <entry key="MS500" value="1.3408329226417932" />
+      <entry key="S2" value="3.426982435663363" />
+      <entry key="S5" value="7.325318992758571" />
+      <entry key="S10" value="11.121147183233656" />
+      <entry key="S30" value="15.669098849785158" />
+      <entry key="S60" value="17.222853181013786" />
+      <entry key="M2" value="18.081337436638634" />
+      <entry key="M5" value="18.868245689946484" />
+      <entry key="M10" value="24.08873378415996" />
+      <entry key="M15" value="33.90522983882029" />
+      <entry key="M30" value="63.58422675383173" />
+      <entry key="H1" value="115.32560618852655" />
+      <entry key="H2" value="226.1432134026847" />
+      <entry key="H4" value="463.50302240411196" />
+      <entry key="D1" value="2582.749008505147" />
+      <entry key="W1" value="8332.566686562493" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -109,24 +122,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu-24.04/home/odalis/pos_next&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.aiagentextensions.skills.settings&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "master",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/pos_next",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "com.intellij.aiagentextensions.skills.settings"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
@@ -167,6 +180,7 @@
       <workItem from="1797090372749" duration="366000" />
       <workItem from="1797090782811" duration="1485000" />
       <workItem from="1797099565721" duration="84000" />
+      <workItem from="1797166329018" duration="25549000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />

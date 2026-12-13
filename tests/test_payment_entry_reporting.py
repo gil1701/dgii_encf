@@ -16,6 +16,29 @@ def _validation_error(message, *args):
 
 
 class PaymentEntryFiscalReportingTests(unittest.TestCase):
+    def test_mode_payment_mapping_ignores_legacy_posnext_field(self):
+        get_all = Mock(
+            return_value=[
+                AttrDict(
+                    name="Cash",
+                    dgii_encf_payment_method="",
+                    posnext_dgii_payment_method="Efectivo",
+                )
+            ]
+        )
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        result = pe_module.get_dgii_payment_methods_for_modes(["Cash"], frappe_stub)
+
+        self.assertEqual(result, {"Cash": ""})
+        self.assertEqual(
+            get_all.call_args.kwargs["fields"],
+            ["name", "dgii_encf_payment_method"],
+        )
+
     def test_reporting_rejects_reference_rates_incompatible_with_native_currencies(self):
         for doctype, payment_type, currency_field in (
             ("Purchase Invoice", "Pay", "paid_to_account_currency"),
@@ -95,7 +118,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             )
         ]
         mode_of_payment = [
-            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+            AttrDict(name="Bank transfer", dgii_encf_payment_method="Transferencia")
         ]
         get_all = Mock(side_effect=[[], references, entries, mode_of_payment, [AttrDict(name="SINV-001", currency="USD", party_account_currency="USD", conversion_rate="2.5")]])
         frappe_stub = SimpleNamespace(
@@ -149,6 +172,37 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(invoice_filters["is_pos"], 1)
         self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["parentfield"], "payments")
 
+    def test_posted_pos_payment_ignores_legacy_snapshot_field(self):
+        pos_invoice = AttrDict(name="POS-SINV-LEGACY", posting_date="2025-01-20")
+        payment = AttrDict(
+            parent="POS-SINV-LEGACY",
+            amount="40.00",
+            base_amount="40.00",
+            dgii_encf_payment_method="",
+            dgii_payment_method="Efectivo",
+            idx=1,
+        )
+        get_all = Mock(side_effect=[[pos_invoice], [payment], []])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(
+                return_value=SimpleNamespace(
+                    has_field=lambda fieldname: fieldname == "dgii_encf_payment_method"
+                )
+            ),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_invoice_payment_entries(
+                "TEST-COMPANY", "Sales Invoice", {"POS-SINV-LEGACY": "1"}
+            )
+
+        self.assertEqual(result["POS-SINV-LEGACY"][0]["payment_method"], "")
+        self.assertEqual(
+            get_all.call_args_list[1].kwargs["fields"],
+            ["parent", "amount", "base_amount", "idx", "dgii_encf_payment_method"],
+        )
+
     def test_pos_initial_and_later_payment_entry_rows_reconcile_without_duplication(self):
         pos_invoice = AttrDict(name="POS-SINV-002", posting_date="2025-01-20")
         initial_payments = [
@@ -156,14 +210,14 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
                 parent="POS-SINV-002",
                 amount="80.00",
                 base_amount="100.00",
-                dgii_payment_method="Efectivo",
+                dgii_encf_payment_method="Efectivo",
                 idx=1,
             ),
             AttrDict(
                 parent="POS-SINV-002",
                 amount="25.00",
                 base_amount=None,
-                dgii_payment_method="Tarjeta de crédito",
+                dgii_encf_payment_method="Tarjeta de crédito",
                 idx=2,
             ),
         ]
@@ -180,7 +234,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             )
         ]
         mode_of_payment = [
-            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+            AttrDict(name="Bank transfer", dgii_encf_payment_method="Transferencia")
         ]
         get_all = Mock(side_effect=[[pos_invoice], initial_payments, references, entries, mode_of_payment, [AttrDict(name="POS-SINV-002", currency="USD", party_account_currency="USD", conversion_rate="2")]])
         frappe_stub = SimpleNamespace(
@@ -286,9 +340,8 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(result, "")
         frappe_stub.get_all.assert_not_called()
 
-    def test_mode_of_payment_prefers_app_mapping_and_falls_back_to_legacy_mapping(self):
-        fields = {"dgii_encf_payment_method", "posnext_dgii_payment_method"}
-        get_meta = Mock(return_value=SimpleNamespace(has_field=lambda fieldname: fieldname in fields))
+    def test_mode_of_payment_uses_only_app_mapping(self):
+        get_meta = Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True))
         get_all = Mock(
             return_value=[
                 AttrDict(
@@ -305,13 +358,13 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(result, "Transferencia")
         self.assertEqual(
             get_all.call_args.kwargs["fields"],
-            ["name", "dgii_encf_payment_method", "posnext_dgii_payment_method"],
+            ["name", "dgii_encf_payment_method"],
         )
 
         get_all.return_value = [
             AttrDict(name="Cash", dgii_encf_payment_method="", posnext_dgii_payment_method="Efectivo")
         ]
-        self.assertEqual(pe_module.get_dgii_payment_method_for_mode("Cash", frappe_stub), "Efectivo")
+        self.assertEqual(pe_module.get_dgii_payment_method_for_mode("Cash", frappe_stub), "")
 
     def test_draft_pos_invoice_snapshots_the_configured_mode_classification(self):
         payment = AttrDict(mode_of_payment="Cash", dgii_encf_payment_method="")
@@ -351,7 +404,35 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
 
         self.assertEqual(payment.dgii_encf_payment_method, "Tarjeta de crédito")
 
-    def test_draft_pos_invoice_copies_an_existing_legacy_snapshot_without_reclassifying(self):
+    def test_draft_pos_invoice_sets_snapshot_on_frappe_child_rows(self):
+        class ChildRow:
+            def __init__(self):
+                self.mode_of_payment = "Cash"
+                self.dgii_encf_payment_method = ""
+
+            def get(self, fieldname, default=None):
+                return getattr(self, fieldname, default)
+
+            def set(self, fieldname, value):
+                setattr(self, fieldname, value)
+
+        payment = ChildRow()
+        invoice = AttrDict(docstatus=0, is_pos=1, payments=[payment])
+        frappe_stub = SimpleNamespace(
+            get_meta=Mock(
+                return_value=SimpleNamespace(
+                    has_field=lambda fieldname: fieldname == "dgii_encf_payment_method"
+                )
+            ),
+            get_all=Mock(return_value=[AttrDict(name="Cash", dgii_encf_payment_method="Efectivo")]),
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            pe_module.prepare_sales_invoice_payment_classifications(invoice)
+
+        self.assertEqual(payment.dgii_encf_payment_method, "Efectivo")
+
+    def test_draft_pos_invoice_does_not_use_an_existing_legacy_snapshot(self):
         payment = AttrDict(
             mode_of_payment="Cash",
             dgii_encf_payment_method="",
@@ -368,14 +449,14 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         with patch.object(pe_module, "frappe", frappe_stub):
             pe_module.prepare_sales_invoice_payment_classifications(invoice)
 
-        self.assertEqual(payment.dgii_encf_payment_method, "Tarjeta de crédito")
+        self.assertEqual(payment.dgii_encf_payment_method, "Efectivo")
 
     def test_purchase_payment_reporting_uses_mode_of_payment_dgii_mapping(self):
         payments = [
             AttrDict(name="PE-PI-001", posting_date="2026-12-05", mode_of_payment="Bank transfer", paid_to_account_currency="DOP")
         ]
         mode_mapping = [
-            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+            AttrDict(name="Bank transfer", dgii_encf_payment_method="Transferencia")
         ]
         references = [
             AttrDict(parent="PE-PI-001", reference_name="PI-001", allocated_amount="100.00", exchange_rate="1")
@@ -488,7 +569,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             references=[AttrDict(reference_doctype="Sales Invoice", reference_name="SINV-001")],
         )
         mode_mapping = [
-            AttrDict(name="Bank transfer", posnext_dgii_payment_method="Transferencia")
+            AttrDict(name="Bank transfer", dgii_encf_payment_method="Transferencia")
         ]
         get_all = Mock(return_value=mode_mapping)
         frappe_stub = SimpleNamespace(

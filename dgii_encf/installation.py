@@ -41,7 +41,12 @@ REQUIRED_DOCTYPES = {
 REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Mode of Payment-dgii_encf_payment_method",
     "Sales Invoice Payment-dgii_encf_payment_method",
+    "Payment Entry-dgii_payment_method",
 }
+UNINSTALL_CUSTOM_FIELDS_FLAG = "dgii_encf_uninstall_fields"
+INBOUND_SERVICE_USER = "dgii-encf-service@example.com"
+INBOUND_SERVICE_USER_FIRST_NAME = "DGII Incoming API"
+NUMERIC_FIELD_TYPES = {"Check", "Currency", "Float", "Int", "Percent"}
 
 
 def ensure_dgii_item_tax_templates():
@@ -115,6 +120,133 @@ def remove_legacy_payment_entry_dgii_method_field():
     field_name = "Payment Entry-dgii_payment_method"
     if frappe.db.exists("Custom Field", field_name):
         frappe.delete_doc("Custom Field", field_name, ignore_permissions=True)
+
+
+LEGACY_PAYMENT_CLASSIFICATION_FIELDS = (
+    ("Mode of Payment", "posnext_dgii_payment_method", "dgii_encf_payment_method"),
+    ("Sales Invoice Payment", "dgii_payment_method", "dgii_encf_payment_method"),
+)
+
+
+def consolidate_legacy_payment_classifications():
+    """Copy classifications and hide POSNext fields that remain runtime compatibility dependencies."""
+    copied = []
+    hidden = []
+    retained = []
+
+    for doctype, legacy_field, canonical_field in LEGACY_PAYMENT_CLASSIFICATION_FIELDS:
+        legacy_name = f"{doctype}-{legacy_field}"
+        canonical_name = f"{doctype}-{canonical_field}"
+        if not frappe.db.exists("Custom Field", legacy_name):
+            continue
+
+        legacy_custom_field = frappe.get_doc("Custom Field", legacy_name)
+        if legacy_custom_field.module != "POS Next":
+            retained.append({"name": legacy_name, "reason": "unexpected owner"})
+            continue
+
+        if (
+            not frappe.db.exists("Custom Field", canonical_name)
+            or not frappe.db.has_column(doctype, legacy_field)
+            or not frappe.db.has_column(doctype, canonical_field)
+        ):
+            retained.append({"name": legacy_name, "reason": "canonical field unavailable"})
+            continue
+
+        copied_count = 0
+        conflict_count = 0
+        offset = 0
+        while True:
+            rows = frappe.get_all(
+                doctype,
+                filters={legacy_field: ["is", "set"]},
+                fields=["name", canonical_field, legacy_field],
+                limit_start=offset,
+                limit_page_length=500,
+            )
+            if not rows:
+                break
+
+            for row in rows:
+                legacy_value = str(row.get(legacy_field) or "").strip()
+                if not legacy_value:
+                    continue
+                canonical_value = str(row.get(canonical_field) or "").strip()
+                if not canonical_value:
+                    frappe.db.set_value(
+                        doctype,
+                        row.name,
+                        canonical_field,
+                        row.get(legacy_field),
+                        update_modified=False,
+                    )
+                    copied_count += 1
+                elif canonical_value != legacy_value:
+                    conflict_count += 1
+
+            offset += len(rows)
+            if len(rows) < 500:
+                break
+
+        frappe.db.set_value(
+            "Custom Field",
+            legacy_name,
+            {
+                "hidden": 1,
+                "read_only": 1,
+                "allow_on_submit": 0,
+                "no_copy": 1,
+            },
+            update_modified=False,
+        )
+        hidden.append(legacy_name)
+
+        if conflict_count:
+            retained.append({"name": legacy_name, "conflict_count": conflict_count})
+
+        if copied_count:
+            copied.append({"name": legacy_name, "count": copied_count})
+
+    if retained:
+        frappe.logger("dgii_encf").warning(
+            "Se conservaron valores de clasificación POSNext en campos ocultos por conflictos: %s",
+            ", ".join(field["name"] for field in retained),
+        )
+
+    return {"copied": copied, "hidden": hidden, "retained": retained}
+
+
+def sync_legacy_mode_of_payment_classification(doc, method=None):
+    """Keep the hidden POSNext mapping in sync with dgii_encf's Spanish classification."""
+    legacy_name = "Mode of Payment-posnext_dgii_payment_method"
+    if not frappe.db.exists("Custom Field", legacy_name):
+        return
+    if frappe.get_doc("Custom Field", legacy_name).module != "POS Next":
+        return
+    if not frappe.db.has_column("Mode of Payment", "dgii_encf_payment_method") or not frappe.db.has_column(
+        "Mode of Payment", "posnext_dgii_payment_method"
+    ):
+        return
+
+    frappe.db.set_value(
+        "Mode of Payment",
+        doc.name,
+        "posnext_dgii_payment_method",
+        doc.get("dgii_encf_payment_method") or "",
+        update_modified=False,
+    )
+
+
+def schedule_legacy_payment_classification_cleanup():
+    """Hide POSNext compatibility fields after its later after_migrate hook has run."""
+    if not any(
+        frappe.db.exists("Custom Field", f"{doctype}-{legacy_field}")
+        for doctype, legacy_field, _canonical_field in LEGACY_PAYMENT_CLASSIFICATION_FIELDS
+    ):
+        return False
+
+    frappe.db.after_commit.add(consolidate_legacy_payment_classifications)
+    return True
 
 
 LEGACY_FISCAL_CUSTOM_FIELDS = (
@@ -509,7 +641,16 @@ def verify_app_installation():
 
 
 def _missing_app_hook_modules(app_path, hooks_tree):
-    hook_names = {"doc_events", "scheduler_events", "jinja", "after_install", "after_migrate", "after_sync"}
+    hook_names = {
+        "doc_events",
+        "scheduler_events",
+        "jinja",
+        "after_install",
+        "after_migrate",
+        "after_sync",
+        "before_uninstall",
+        "after_uninstall",
+    }
     hook_values = {
         target.id: ast.literal_eval(node.value)
         for node in hooks_tree.body
@@ -553,3 +694,130 @@ def _missing_patch_modules(app_path):
         if not module_path.with_suffix(".py").is_file() and not (module_path / "__init__.py").is_file():
             missing.append(module_name)
     return missing
+
+
+def capture_uninstall_cleanup_state():
+    """Remember app-owned custom fields before Frappe removes their metadata."""
+    fields = frappe.get_all(
+        "Custom Field",
+        filters={"module": "dgii_encf"},
+        fields=["dt", "fieldname", "fieldtype", "default"],
+    )
+    frappe.flags[UNINSTALL_CUSTOM_FIELDS_FLAG] = [dict(field) for field in fields]
+
+
+def cleanup_uninstalled_app_residuals():
+    """Remove empty app-owned columns and its dedicated service user after uninstall."""
+    if "dgii_encf" in frappe.get_installed_apps():
+        return {"skipped": "dry_run"}
+
+    fields = frappe.flags.get(UNINSTALL_CUSTOM_FIELDS_FLAG, [])
+    result = _cleanup_uninstalled_custom_field_columns(fields)
+    result["service_user"] = _remove_inbound_service_user()
+    frappe.db.commit()
+    frappe.flags.pop(UNINSTALL_CUSTOM_FIELDS_FLAG, None)
+    return result
+
+
+def _cleanup_uninstalled_custom_field_columns(fields):
+    result = {"dropped_columns": [], "retained_columns": [], "failed_columns": []}
+    logger = frappe.logger("dgii_encf.installation")
+    seen = set()
+
+    for field in fields:
+        doctype = field.get("dt")
+        fieldname = field.get("fieldname")
+        key = (doctype, fieldname)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        if not doctype or not fieldname or not fieldname.startswith("dgii_"):
+            continue
+        if not frappe.db.exists("DocType", doctype) or not frappe.db.table_exists(doctype):
+            continue
+        if not frappe.db.has_column(doctype, fieldname):
+            continue
+        if frappe.db.exists("Custom Field", f"{doctype}-{fieldname}"):
+            result["retained_columns"].append(f"{doctype}.{fieldname}")
+            continue
+
+        frappe.clear_cache(doctype=doctype)
+        if frappe.get_meta(doctype).has_field(fieldname):
+            result["retained_columns"].append(f"{doctype}.{fieldname}")
+            continue
+
+        try:
+            if _custom_field_has_data(doctype, fieldname, field.get("fieldtype")):
+                result["retained_columns"].append(f"{doctype}.{fieldname}")
+                logger.warning(
+                    "Se conservó la columna %s.%s porque contiene datos; no se eliminaron valores fiscales históricos.",
+                    doctype,
+                    fieldname,
+                )
+                continue
+            frappe.db.drop_columns(doctype, [fieldname])
+            result["dropped_columns"].append(f"{doctype}.{fieldname}")
+        except Exception:
+            result["failed_columns"].append(f"{doctype}.{fieldname}")
+            logger.exception(
+                "No se pudo limpiar la columna residual %s.%s después de desinstalar dgii_encf.",
+                doctype,
+                fieldname,
+            )
+
+    return result
+
+
+def _custom_field_has_data(doctype, fieldname, fieldtype=None):
+    table = frappe.qb.DocType(doctype)
+    column = getattr(table, fieldname)
+    condition = column.isnotnull()
+    if fieldtype in NUMERIC_FIELD_TYPES:
+        condition &= column != 0
+    else:
+        condition &= column != ""
+    return bool(frappe.qb.from_(table).select(table.name).where(condition).limit(1).run())
+
+
+def _remove_inbound_service_user():
+    if not frappe.db.exists("User", INBOUND_SERVICE_USER):
+        return "absent"
+
+    user = frappe.get_doc("User", INBOUND_SERVICE_USER)
+    roles = [getattr(role, "role", None) for role in getattr(user, "roles", [])]
+    if (
+        user.first_name != INBOUND_SERVICE_USER_FIRST_NAME
+        or user.user_type != "Website User"
+        or any(roles)
+    ):
+        frappe.logger("dgii_encf.installation").warning(
+            "Se conservó el usuario %s porque ya no coincide con la identidad técnica sin roles de dgii_encf.",
+            INBOUND_SERVICE_USER,
+        )
+        return "retained"
+
+    try:
+        frappe.delete_doc("User", INBOUND_SERVICE_USER, ignore_permissions=True)
+        frappe.clear_cache(user=INBOUND_SERVICE_USER)
+        return "deleted"
+    except Exception:
+        try:
+            frappe.db.set_value(
+                "User",
+                INBOUND_SERVICE_USER,
+                "enabled",
+                0,
+                update_modified=False,
+            )
+            frappe.logger("dgii_encf.installation").warning(
+                "No se pudo eliminar el usuario técnico %s; quedó deshabilitado.",
+                INBOUND_SERVICE_USER,
+            )
+            return "disabled"
+        except Exception:
+            frappe.logger("dgii_encf.installation").exception(
+                "No se pudo eliminar ni deshabilitar el usuario técnico %s.",
+                INBOUND_SERVICE_USER,
+            )
+            return "failed"
