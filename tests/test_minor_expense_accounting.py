@@ -109,7 +109,8 @@ class MinorExpenseAccountingTests(unittest.TestCase):
             submitted = False
 
             def insert(self, ignore_permissions=False):
-                self.inserted = ignore_permissions
+                self.inserted = True
+                self.insert_ignored_permissions = ignore_permissions
 
             def submit(self):
                 self.docstatus = 1
@@ -129,7 +130,8 @@ class MinorExpenseAccountingTests(unittest.TestCase):
         with patch.dict("sys.modules", {"frappe": frappe_module}):
             result = post_minor_expense_journal_entry(expense)
 
-        self.assertFalse(journal_entry.inserted)
+        self.assertTrue(journal_entry.inserted)
+        self.assertFalse(journal_entry.insert_ignored_permissions)
         self.assertFalse(journal_entry.flags.ignore_permissions)
         self.assertTrue(journal_entry.submitted)
         self.assertEqual(expense.journal_entry, journal_entry.name)
