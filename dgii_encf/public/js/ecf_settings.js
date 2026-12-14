@@ -13,6 +13,7 @@ frappe.ui.form.on("ECF Settings", {
 		load_official_endpoints(frm, true);
 	},
 	electronic_invoicing_enabled(frm) {
+		toggle_ecf_settings_configuration(frm);
 		if (frm._dgii_toggle_reverting || frm._dgii_toggle_update_pending) return;
 
 		const requested = cint(frm.doc.electronic_invoicing_enabled) === 1;
@@ -60,10 +61,11 @@ frappe.ui.form.on("ECF Settings", {
 		);
 	},
 	refresh(frm) {
+		const electronic_invoicing_enabled =
+			frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled) === 1;
+		toggle_ecf_settings_configuration(frm);
 		load_company_issuer_address(frm);
 		if (!frm.is_new()) {
-			const electronic_invoicing_enabled =
-				frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled);
 			if (frm._dgii_saved_electronic_invoicing_enabled === undefined || !frm.is_dirty()) {
 				frm._dgii_saved_electronic_invoicing_enabled = Boolean(electronic_invoicing_enabled);
 			}
@@ -75,7 +77,7 @@ frappe.ui.form.on("ECF Settings", {
 			);
 		}
 
-		if (["TesteCF", "CerteCF", "eCF"].includes(frm.doc.environment)) {
+		if (electronic_invoicing_enabled && ["TesteCF", "CerteCF", "eCF"].includes(frm.doc.environment)) {
 			const endpoint_fields = ["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "track_ids_url", "commercial_approval_url"];
 			const required_endpoint_fields = endpoint_fields.filter(
 				(fieldname) => fieldname !== "track_ids_url" || frm.doc.environment !== "CerteCF"
@@ -86,7 +88,7 @@ frappe.ui.form.on("ECF Settings", {
 			frm.add_custom_button(__("Volver a cargar endpoints oficiales"), () => load_official_endpoints(frm, true));
 		}
 
-		if (!frm.is_new() && cint(frm.doc.electronic_invoicing_enabled) && frm.doc.environment !== "eCF") {
+		if (!frm.is_new() && electronic_invoicing_enabled && frm.doc.environment !== "eCF") {
 			frm.add_custom_button(__("Probar autenticación"), () => {
 				frappe.call({
 					method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.test_dgii_connection",
@@ -106,15 +108,23 @@ frappe.ui.form.on("ECF Settings", {
 			});
 		}
 
-		if (!frm.is_new() && cint(frm.doc.electronic_invoicing_enabled) && frm.doc.environment === "TesteCF") {
+		if (!frm.is_new() && electronic_invoicing_enabled && frm.doc.environment === "TesteCF") {
 			frm.add_custom_button(__("Simular e-CF 31 de proveedor"), () => open_test_ecf31_dialog(frm), __("Simulador"));
 		}
 
-		if (!frm.is_new() && frm.doc.environment === "TesteCF") {
+		if (!frm.is_new() && electronic_invoicing_enabled && frm.doc.environment === "TesteCF") {
 			frm.add_custom_button(__("Diagnosticar acceso TesteCF"), () => open_testcf_access_diagnostic(frm));
 		}
 	},
 });
+
+function toggle_ecf_settings_configuration(frm) {
+	const enabled = frm.doc.electronic_invoicing_enabled == null || cint(frm.doc.electronic_invoicing_enabled) === 1;
+	const fields = (frm.meta.fields || [])
+		.map((field) => field.fieldname)
+		.filter((fieldname) => fieldname && !["company", "electronic_invoicing_enabled"].includes(fieldname));
+	frm.toggle_display(fields, enabled);
+}
 
 function invalidate_certificate_authorization(frm) {
 	if (!cint(frm.doc.dgii_certificate_authorization_confirmed)) return;

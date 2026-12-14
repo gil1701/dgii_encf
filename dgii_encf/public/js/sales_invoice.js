@@ -66,14 +66,19 @@ function set_ecf_credit_note_action_label(frm) {
 
 function refresh_sales_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
-	const has_ecf_record = Boolean(frm.doc.dgii_encf);
+	const has_ecf_record = Boolean(frm.doc.dgii_encf || cint(frm.doc.dgii_deferred_submission));
 	set_sales_invoice_ecf_fields(frm, has_ecf_record);
+	if (!company) {
+		frm._dgii_electronic_invoicing_enabled = false;
+		set_sales_invoice_ecf_fields(frm, has_ecf_record, false);
+		return;
+	}
 	frappe.call({
 		method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_electronic_invoicing_status",
 		args: { company },
 	}).then((response) => {
 		if (frm.doc.company !== company) return;
-		const enabled = response.message?.enabled !== false;
+		const enabled = response.message?.enabled === true;
 		frm._dgii_electronic_invoicing_enabled = enabled;
 		set_sales_invoice_ecf_fields(frm, enabled || has_ecf_record, enabled);
 		if (enabled) {
@@ -100,12 +105,12 @@ function refresh_sales_invoice_ecf_controls(frm) {
 			}
 		}
 		if (frm.doc.docstatus === 1 && cint(frm.doc.dgii_deferred_submission)) {
-			add_deferred_temporary_document_action(frm);
+			add_deferred_temporary_document_action(frm, enabled);
 		}
 	});
 }
 
-function add_deferred_temporary_document_action(frm) {
+function add_deferred_temporary_document_action(frm, allow_create) {
 	const invoiceName = frm.doc.name;
 	frappe.call({
 		method: "dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission.get_sales_invoice_deferred_submission",
@@ -121,6 +126,7 @@ function add_deferred_temporary_document_action(frm) {
 			);
 			return;
 		}
+		if (!allow_create) return;
 		frm.add_custom_button(
 			__("Crear documento temporal de envío diferido"),
 			() => create_deferred_temporary_document(frm),
@@ -159,6 +165,9 @@ function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {
 	const fields = [
 		"dgii_ecf_type",
 		"dgii_encf",
+		"dgii_contingency_replacement",
+		"dgii_contingency_record",
+		"dgii_contingency_receipt_number",
 		"dgii_deferred_submission",
 		"dgii_modified_ecf_document",
 		"dgii_modification_code",
@@ -168,6 +177,31 @@ function set_sales_invoice_ecf_fields(frm, visible, enabled = visible) {
 	fields.forEach((fieldname) => {
 		frm.set_df_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
 	});
+	toggle_child_ecf_fields(
+		frm,
+		"items",
+		[
+			"dgii_reference_quantity",
+			"dgii_reference_unit",
+			"dgii_subquantity",
+			"dgii_subquantity_unit",
+			"dgii_alcohol_degrees",
+			"dgii_reference_unit_price",
+		],
+		visible,
+		enabled
+	);
+	toggle_child_ecf_fields(frm, "taxes", ["dgii_additional_tax_code", "dgii_withholding_type"], visible, enabled);
+}
+
+function toggle_child_ecf_fields(frm, table_fieldname, fieldnames, visible, enabled = visible) {
+	const grid = frm.fields_dict[table_fieldname]?.grid;
+	if (!grid || typeof grid.update_docfield_property !== "function") return;
+	fieldnames.forEach((fieldname) => {
+		grid.update_docfield_property(fieldname, "hidden", !visible);
+		grid.update_docfield_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
+	});
+	frm.refresh_field(table_fieldname);
 }
 
 function set_dgii_ecf_type_options(frm) {

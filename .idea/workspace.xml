@@ -12,14 +12,19 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/signing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/signing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_dgii_endpoints.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_endpoints.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_minor_expense.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_minor_expense.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_sequence.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_sequence.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_feature_control.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_feature_control.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_uninstall_cleanup.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_uninstall_cleanup.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -40,12 +45,12 @@
     &quot;assignee&quot;: &quot;gil1701&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings"><![CDATA[{
-  "selectedUrlAndAccountId": {
-    "url": "https://github.com/gil1701/dgii_encf.git",
-    "accountId": "d025fcad-d3e6-424c-b1ee-72cb6267cb73"
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/gil1701/dgii_encf.git&quot;,
+    &quot;accountId&quot;: &quot;d025fcad-d3e6-424c-b1ee-72cb6267cb73&quot;
   }
-}]]></component>
+}</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
       <entry key="MS100" value="1.000012223356287" />
@@ -114,24 +119,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/pos_next",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.aiagentextensions.skills.settings"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu/home/odalis/pos_next&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.aiagentextensions.skills.settings&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
@@ -173,6 +178,7 @@
       <workItem from="1797090782811" duration="1485000" />
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
+      <workItem from="1797274778569" duration="2216000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -414,14 +420,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797201524061</updated>
     </task>
-    <option name="localTasksCounter" value="31" />
+    <task id="LOCAL-00031" summary="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797274815682</created>
+      <option name="number" value="00031" />
+      <option name="presentableId" value="LOCAL-00031" />
+      <option name="project" value="LOCAL" />
+      <updated>1797274815682</updated>
+    </task>
+    <option name="localTasksCounter" value="32" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Agregada interruptor de activar y desactivar facturacion electronica" />
     <MESSAGE value="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado." />
     <MESSAGE value="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`." />
     <MESSAGE value="Corrige la conciliación de pagos redondeados en reportes 606&#10;&#10;Valida los ajustes de redondeo de ERPNext y concilia los pagos con el total redondeado en el 606, sin alterar el 607.&#10;&#10;Incluye módulos Python en la distribución del paquete y documenta la regla; agrega pruebas para ajustes válidos, inválidos y moneda extranjera.  &#10;Actualiza `.idea/workspace.xml`." />
@@ -446,7 +459,8 @@
     <MESSAGE value="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

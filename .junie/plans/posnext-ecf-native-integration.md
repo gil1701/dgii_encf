@@ -11,12 +11,16 @@ POSNext debe preparar las ventas y notas fiscales como documentos estándar de E
 - Mantener en el checkout los tipos actuales 31/32/44/45. Aunque `dgii_encf` admite también e-CF 46 en `Sales Invoice`, no se habilita en POS sin requisito funcional y autorización/configuración explícitos. Los tipos 41/47 pertenecen a compras y 43 a gastos, no al checkout POS.
 - Completar las devoluciones e-CF 34 y añadir el flujo POS para notas de débito e-CF 33, siempre ligadas a factura y e-CF originales.
 - No alterar ni borrar e-CF históricos ni sus números reservados durante migraciones o reintentos.
+- Al desinstalar `dgii_encf`, exportar el historial fiscal a un archivo privado de auditoría antes de retirar sus DocTypes, con integridad verificable y sin incluir secretos.
+- Al pausar la facturación electrónica en el sitio, ocultar los campos operativos de `dgii_encf` y POSNext; conservar visibles los controles necesarios para reactivarla.
 
 ### Criterios de aceptación
 - La activación requiere tanto el indicador del `POS Profile` como la habilitación global de la empresa en `ECF Settings`; la validación del servidor vuelve a comprobar ambos y la disponibilidad/vigencia de la secuencia.
 - Una venta fiscal se envía como `Sales Invoice` nativa con cliente/RNC-cédula, `dgii_ecf_type`, artículos, impuestos y pagos ERPNext; las reglas de identificación del comprador y RFCE del e-CF 32 se mantienen, sin recalcular importes en POSNext.
 - Una nota es una `Sales Invoice` nativa relacionada con su original, con campos de modificación válidos; ERPNext sigue contabilizando su impacto y `dgii_encf` emite el único `ECF Document` asociado.
 - El POS muestra el estado disponible desde el `ECF Document`; no genera, firma, transmite ni reintenta comprobantes por una ruta propia.
+- La desinstalación crea y verifica un archivo privado de auditoría antes de retirar los datos de `ECF Document`; si falla la exportación o validación, la desinstalación se cancela.
+- Al pausar la emisión, los campos operativos de ambas apps se ocultan según la activación aplicable; los ajustes de activación siguen visibles y el flujo ERPNext estándar no se altera.
 
 # Diseño técnico
 
@@ -89,3 +93,17 @@ La integración pasa las pruebas de contrato y preserva los flujos contables y f
 - Ejecutar pruebas enfocadas de POSNext y de generación/notas en `dgii_encf`, incluidas validación XML y estados/reintentos pertinentes.
 - Simular transporte DGII y usar secuencias aisladas para comprobar creación, firma y actualización del `ECF Document` sin envío fiscal real.
 - Verificar regresión del POS no fiscal, pagos posteriores nativos y que tipos de compra/gasto no aparezcan en checkout.
+
+### ✓ Step 5: Archivar el historial fiscal antes de desinstalar
+La desinstalación debe dejar un archivo privado, íntegro y recuperable para auditoría; ante error no debe continuar ni borrar información.
+- Revisar los hooks y la limpieza actuales de desinstalación para identificar todos los registros y archivos fiscales que deben exportarse.
+- Crear un archivo versionado que incluya los documentos fiscales y sus adjuntos relevantes, con manifiesto/checksums, excluyendo secretos y credenciales.
+- Verificar escritura, integridad y persistencia del archivo antes de permitir que Frappe retire los DocTypes; dejar registrada su ubicación.
+- Añadir pruebas para archivo vacío, registros/adjuntos, nombres de archivo seguros y fallo de exportación que cancele la desinstalación.
+
+### ✓ Step 6: Ocultar campos operativos al pausar la facturación
+Los campos operativos de `dgii_encf` y POSNext se ocultan cuando la facturación está pausada, sin ocultar los controles necesarios para reactivarla ni alterar el flujo nativo.
+- Identificar campos propios de ambas apps y la configuración efectiva por empresa/perfil; no ocultar campos nativos ERPNext.
+- Aplicar visibilidad dinámica y consistente en formularios/checkout al pausar o reactivar, considerando documentos con empresa y configuraciones compartidas.
+- Mantener visibles `ECF Settings` y los controles de activación del `POS Profile`; no cambiar datos ni automatizar emisión al alternar el control.
+- Añadir pruebas para pausa, reactivación, operación multiempresa y regresión POS sin e-CF.

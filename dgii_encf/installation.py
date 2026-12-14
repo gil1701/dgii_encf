@@ -9,6 +9,7 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     DEFAULT_ITEM_TAX_TEMPLATES,
     indicator_for_rate,
 )
+from dgii_encf.uninstall_audit import create_uninstall_audit_archive
 
 
 PRINT_FORMATS = (
@@ -44,6 +45,7 @@ REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Payment Entry-dgii_payment_method",
 }
 UNINSTALL_CUSTOM_FIELDS_FLAG = "dgii_encf_uninstall_fields"
+UNINSTALL_AUDIT_ARCHIVE_FLAG = "dgii_encf_uninstall_audit_archive"
 INBOUND_SERVICE_USER = "dgii-encf-service@example.com"
 INBOUND_SERVICE_USER_FIRST_NAME = "DGII Incoming API"
 NUMERIC_FIELD_TYPES = {"Check", "Currency", "Float", "Int", "Percent"}
@@ -697,7 +699,22 @@ def _missing_patch_modules(app_path):
 
 
 def capture_uninstall_cleanup_state():
-    """Remember app-owned custom fields before Frappe removes their metadata."""
+    """Archive fiscal history and remember app-owned fields before uninstall."""
+    try:
+        archive_path = create_uninstall_audit_archive()
+    except Exception:
+        frappe.logger("dgii_encf.installation").exception(
+            "No se pudo crear o verificar el archivo privado de auditoría; se cancela la desinstalación."
+        )
+        frappe.throw(
+            "No se pudo crear o verificar el archivo privado de auditoría de dgii_encf. "
+            "La desinstalación fue cancelada para proteger el historial fiscal."
+        )
+
+    frappe.flags[UNINSTALL_AUDIT_ARCHIVE_FLAG] = archive_path
+    frappe.logger("dgii_encf.installation").info(
+        "Archivo privado de auditoría preparado antes de la desinstalación: %s", archive_path
+    )
     fields = frappe.get_all(
         "Custom Field",
         filters={"module": "dgii_encf"},
@@ -714,8 +731,15 @@ def cleanup_uninstalled_app_residuals():
     fields = frappe.flags.get(UNINSTALL_CUSTOM_FIELDS_FLAG, [])
     result = _cleanup_uninstalled_custom_field_columns(fields)
     result["service_user"] = _remove_inbound_service_user()
+    archive_path = frappe.flags.get(UNINSTALL_AUDIT_ARCHIVE_FLAG)
+    if archive_path:
+        result["audit_archive"] = archive_path
+        frappe.logger("dgii_encf.installation").info(
+            "Archivo de auditoría conservado para consulta: %s", archive_path
+        )
     frappe.db.commit()
     frappe.flags.pop(UNINSTALL_CUSTOM_FIELDS_FLAG, None)
+    frappe.flags.pop(UNINSTALL_AUDIT_ARCHIVE_FLAG, None)
     return result
 
 

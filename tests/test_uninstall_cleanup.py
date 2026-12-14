@@ -15,11 +15,23 @@ class TestUninstallCleanup(unittest.TestCase):
 				"default": None,
 			}
 		]
-		fake_frappe = SimpleNamespace(get_all=Mock(return_value=fields), flags={})
+		fake_frappe = SimpleNamespace(
+			get_all=Mock(return_value=fields),
+			flags={},
+			logger=Mock(return_value=Mock()),
+		)
 
-		with patch.object(installation, "frappe", fake_frappe):
+		with (
+			patch.object(installation, "frappe", fake_frappe),
+			patch.object(
+				installation,
+				"create_uninstall_audit_archive",
+				return_value="private/files/dgii_encf_audit/audit.zip",
+			) as create_archive,
+		):
 			installation.capture_uninstall_cleanup_state()
 
+		create_archive.assert_called_once_with()
 		fake_frappe.get_all.assert_called_once_with(
 			"Custom Field",
 			filters={"module": "dgii_encf"},
@@ -36,6 +48,28 @@ class TestUninstallCleanup(unittest.TestCase):
 				}
 			],
 		)
+		self.assertEqual(
+			fake_frappe.flags[installation.UNINSTALL_AUDIT_ARCHIVE_FLAG],
+			"private/files/dgii_encf_audit/audit.zip",
+		)
+
+	def test_uninstall_is_aborted_when_audit_archive_cannot_be_created(self):
+		fake_frappe = SimpleNamespace(
+			get_all=Mock(),
+			flags={},
+			logger=Mock(return_value=Mock()),
+			throw=Mock(side_effect=RuntimeError("cancelled")),
+		)
+
+		with (
+			patch.object(installation, "frappe", fake_frappe),
+			patch.object(installation, "create_uninstall_audit_archive", side_effect=OSError("disk full")),
+		):
+			with self.assertRaisesRegex(RuntimeError, "cancelled"):
+				installation.capture_uninstall_cleanup_state()
+
+		fake_frappe.get_all.assert_not_called()
+		fake_frappe.throw.assert_called_once()
 
 	def test_after_uninstall_cleanup_is_noop_for_dry_run(self):
 		fake_frappe = SimpleNamespace(

@@ -66,6 +66,22 @@ class ElectronicInvoicingFeatureControlTests(unittest.TestCase):
         with patch.dict("sys.modules", {"frappe": frappe_module}):
             self.assertFalse(is_electronic_invoicing_enabled())
 
+    def test_shared_fields_are_enabled_if_any_company_has_ecf_active(self):
+        settings = [
+            SimpleNamespace(electronic_invoicing_enabled=0),
+            SimpleNamespace(electronic_invoicing_enabled=1),
+        ]
+        frappe_module = SimpleNamespace(get_all=lambda *args, **kwargs: settings)
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            self.assertTrue(is_electronic_invoicing_enabled())
+
+        settings[:] = [
+            SimpleNamespace(electronic_invoicing_enabled=0),
+            SimpleNamespace(electronic_invoicing_enabled=0),
+        ]
+        with patch.dict("sys.modules", {"frappe": frappe_module}):
+            self.assertFalse(is_electronic_invoicing_enabled())
+
     def test_pausing_is_allowed_when_no_dgii_submission_is_in_progress(self):
         frappe_module = SimpleNamespace(
             db=SimpleNamespace(exists=Mock(return_value=False)),

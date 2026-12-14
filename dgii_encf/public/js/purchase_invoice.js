@@ -23,14 +23,53 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 		"dgii_generated_encf",
 	];
 	frm.toggle_display(fields, has_ecf_record);
+	toggle_child_ecf_fields(
+		frm,
+		"items",
+		[
+			"dgii_reference_quantity",
+			"dgii_reference_unit",
+			"dgii_subquantity",
+			"dgii_subquantity_unit",
+			"dgii_alcohol_degrees",
+			"dgii_reference_unit_price",
+		],
+		has_ecf_record
+	);
+	toggle_child_ecf_fields(frm, "taxes", ["dgii_additional_tax_code", "dgii_withholding_type"], has_ecf_record);
+	if (!company) {
+		frm._dgii_electronic_invoicing_enabled = false;
+		return;
+	}
 	frappe.call({
 		method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.get_electronic_invoicing_status",
 		args: { company },
 	}).then((response) => {
 		if (frm.doc.company !== company) return;
-		const enabled = response.message?.enabled !== false;
+		const enabled = response.message?.enabled === true;
 		frm._dgii_electronic_invoicing_enabled = enabled;
 		frm.toggle_display(fields, enabled || has_ecf_record);
+		toggle_child_ecf_fields(
+			frm,
+			"items",
+			[
+				"dgii_reference_quantity",
+				"dgii_reference_unit",
+				"dgii_subquantity",
+				"dgii_subquantity_unit",
+				"dgii_alcohol_degrees",
+				"dgii_reference_unit_price",
+			],
+			enabled || has_ecf_record,
+			enabled
+		);
+		toggle_child_ecf_fields(
+			frm,
+			"taxes",
+			["dgii_additional_tax_code", "dgii_withholding_type"],
+			enabled || has_ecf_record,
+			enabled
+		);
 		fields.forEach((fieldname) => {
 			frm.set_df_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
 		});
@@ -68,6 +107,16 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 			}, __("e-CF"));
 		}
 	});
+}
+
+function toggle_child_ecf_fields(frm, table_fieldname, fieldnames, visible, enabled = visible) {
+	const grid = frm.fields_dict[table_fieldname]?.grid;
+	if (!grid || typeof grid.update_docfield_property !== "function") return;
+	fieldnames.forEach((fieldname) => {
+		grid.update_docfield_property(fieldname, "hidden", !visible);
+		grid.update_docfield_property(fieldname, "read_only", !enabled || frm.doc.docstatus !== 0);
+	});
+	frm.refresh_field(table_fieldname);
 }
 
 function query_purchase_invoice_received_ecf_status(frm) {
