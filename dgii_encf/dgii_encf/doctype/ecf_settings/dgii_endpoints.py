@@ -13,6 +13,10 @@ TRACK_IDS_ENDPOINTS = {
     "TesteCF": "https://ecf.dgii.gov.do/testecf/consultatrackids/api/TrackIds/Consulta",
     "eCF": "https://ecf.dgii.gov.do/ecf/consultatrackids/api/TrackIds/Consulta",
 }
+ECF_STATUS_ENDPOINTS = {
+    "TesteCF": "https://ecf.dgii.gov.do/TesteCF/ConsultaEstado/api/consultas/estado",
+    "eCF": "https://ecf.dgii.gov.do/eCF/ConsultaEstado/api/consultas/estado",
+}
 ENDPOINT_FIELDS = (
     "seed_url",
     "validate_seed_url",
@@ -38,9 +42,10 @@ def official_dgii_endpoints(environment):
         "receive_ecf_url": f"{base_url}/Recepcion/api/FacturasElectronicas",
         "receive_rfce_url": RFCE_ENDPOINTS[environment],
         "status_url": f"{base_url}/ConsultaResultado/api/Consultas/Estado",
-        "ecf_status_url": f"{base_url}/ConsultaEstado/api/consultas/estado",
         "commercial_approval_url": f"{base_url}/AprobacionComercial/api/aprobacioncomercial",
     }
+    if environment in ECF_STATUS_ENDPOINTS:
+        endpoints["ecf_status_url"] = ECF_STATUS_ENDPOINTS[environment]
     if environment in TRACK_IDS_ENDPOINTS:
         endpoints["track_ids_url"] = TRACK_IDS_ENDPOINTS[environment]
     if environment in ANECF_ENDPOINTS:
@@ -50,6 +55,11 @@ def official_dgii_endpoints(environment):
 
 def apply_official_dgii_endpoints(settings, environment):
     endpoints = official_dgii_endpoints(environment)
+    if environment == "CerteCF":
+        stale_status_url = f"{DGII_API_HOST}/CerteCF/ConsultaEstado/api/consultas/estado"
+        configured_status_url = str(settings.get("ecf_status_url") or "").rstrip("/")
+        if configured_status_url.casefold() == stale_status_url.casefold():
+            settings.set("ecf_status_url", None)
     for fieldname, endpoint in endpoints.items():
         settings.set(fieldname, endpoint)
     return endpoints

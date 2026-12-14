@@ -62,6 +62,15 @@ class DGIITokenTests(unittest.TestCase):
         self.assertIn("codigoseguridad=AbC%2B%2F1", prepared_request.url)
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
 
+    def test_received_ecf_lookup_without_official_endpoint_fails_before_network_request(self):
+        client = DGIIClient({}, b"", "", token="cached-token")
+
+        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get") as get:
+            with self.assertRaisesRegex(ValueError, "ecf_status_url"):
+                client.query_ecf_status("101010101", "E310000000001", "131313131", "AbC+/1")
+
+        get.assert_not_called()
+
     def test_queries_track_ids_by_issuer_and_encf(self):
         expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
         client = DGIIClient(

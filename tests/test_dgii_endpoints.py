@@ -32,9 +32,12 @@ class DGIIEndpointTests(unittest.TestCase):
             all(
                 "/CerteCF/" in value
                 for key, value in endpoints.items()
-                if key not in {"receive_rfce_url", "cancel_ecf_url"}
+                if key not in {"receive_rfce_url", "cancel_ecf_url", "ecf_status_url"}
             )
         )
+        self.assertNotIn("ecf_status_url", endpoints)
+        self.assertIn("ecf_status_url", official_dgii_endpoints("TesteCF"))
+        self.assertIn("ecf_status_url", production_endpoints)
         self.assertEqual(
             endpoints["receive_rfce_url"],
             "https://fc.dgii.gov.do/Certecf/recepcionfc/api/recepcion/ecf",
@@ -53,10 +56,16 @@ class DGIIEndpointTests(unittest.TestCase):
     def test_applies_official_rfce_endpoint_to_settings(self):
         class FakeSettings:
             def __init__(self):
-                self.values = {"receive_rfce_url": "manually-configured"}
+                self.values = {
+                    "receive_rfce_url": "manually-configured",
+                    "ecf_status_url": "https://ecf.dgii.gov.do/CerteCF/ConsultaEstado/api/consultas/estado",
+                }
 
             def set(self, fieldname, value):
                 self.values[fieldname] = value
+
+            def get(self, fieldname):
+                return self.values.get(fieldname)
 
         settings = FakeSettings()
         configured = apply_official_dgii_endpoints(settings, "TesteCF")
@@ -67,6 +76,42 @@ class DGIIEndpointTests(unittest.TestCase):
             settings.values["receive_rfce_url"],
             "https://fc.dgii.gov.do/testecf/recepcionfc/api/recepcion/ecf",
         )
+
+    def test_removes_the_previously_generated_certecf_status_endpoint(self):
+        class FakeSettings:
+            def __init__(self):
+                self.values = {
+                    "ecf_status_url": "https://ecf.dgii.gov.do/CerteCF/ConsultaEstado/api/consultas/estado/"
+                }
+
+            def get(self, fieldname):
+                return self.values.get(fieldname)
+
+            def set(self, fieldname, value):
+                self.values[fieldname] = value
+
+        settings = FakeSettings()
+
+        apply_official_dgii_endpoints(settings, "CerteCF")
+
+        self.assertIsNone(settings.values["ecf_status_url"])
+
+    def test_preserves_an_explicit_certecf_status_endpoint(self):
+        class FakeSettings:
+            def __init__(self):
+                self.values = {"ecf_status_url": "https://dgii.example/authorized-status"}
+
+            def get(self, fieldname):
+                return self.values.get(fieldname)
+
+            def set(self, fieldname, value):
+                self.values[fieldname] = value
+
+        settings = FakeSettings()
+
+        apply_official_dgii_endpoints(settings, "CerteCF")
+
+        self.assertEqual(settings.values["ecf_status_url"], "https://dgii.example/authorized-status")
 
     def test_clears_only_endpoint_values_inherited_from_the_previous_environment(self):
         class FakeSettings:

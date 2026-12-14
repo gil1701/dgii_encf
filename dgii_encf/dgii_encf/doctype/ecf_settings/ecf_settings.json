@@ -176,7 +176,7 @@
    "fieldname": "ecf_status_url",
    "fieldtype": "Data",
    "label": "Consulta de estado de e-CF recibido (GET)",
-   "description": "Servicio oficial ConsultaEstado GET /api/consultas/estado; consulta por RNC emisor, e-NCF, RNC comprador y código de seguridad."
+   "description": "Servicio ConsultaEstado GET /api/consultas/estado; DGII publica URL para TesteCF y eCF, no para CerteCF. En certificación configura esta URL solo si DGII te la proporciona oficialmente."
   },
   {
    "fieldname": "track_ids_url",

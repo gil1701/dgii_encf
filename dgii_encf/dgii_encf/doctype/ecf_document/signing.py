@@ -14,6 +14,13 @@ from signxml import XMLSigner, XMLVerifier, methods
 
 DSIG_NAMESPACE = "http://www.w3.org/2000/09/xmldsig#"
 SIGNATURE_TAG = f"{{{DSIG_NAMESPACE}}}Signature"
+SIGNED_INFO_TAG = f"{{{DSIG_NAMESPACE}}}SignedInfo"
+REFERENCE_TAG = f"{{{DSIG_NAMESPACE}}}Reference"
+INCLUSIVE_C14N_ALGORITHM = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
+ENVELOPED_SIGNATURE_ALGORITHM = f"{DSIG_NAMESPACE}enveloped-signature"
+RSA_SHA256_ALGORITHM = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+SHA256_ALGORITHM = "http://www.w3.org/2001/04/xmlenc#sha256"
+EXPECTED_REFERENCE_TRANSFORMS = (ENVELOPED_SIGNATURE_ALGORITHM, INCLUSIVE_C14N_ALGORITHM)
 PKCS12_LOAD_ERROR = (
     "No se pudo descifrar el certificado PKCS#12. Verifica que el archivo .p12/.pfx sea válido y esté completo, "
     "y que la contraseña sea exacta. La librería no puede distinguir de forma fiable entre una contraseña "
@@ -64,7 +71,7 @@ def sign_xml(xml_content, p12_content, password):
         method=methods.enveloped,
         signature_algorithm="rsa-sha256",
         digest_algorithm="sha256",
-        c14n_algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
+        c14n_algorithm=INCLUSIVE_C14N_ALGORITHM,
     )
     signed_root = signer.sign(root, key=key_pem, cert=cert_pem)
     return etree.tostring(signed_root, encoding="UTF-8", xml_declaration=True)
@@ -82,23 +89,58 @@ def verify_xml_signature(xml_content, expected_certificate=None):
     if root.getroottree().docinfo.doctype:
         raise ValueError("El XML no puede incluir una declaración DOCTYPE.")
 
-    signature = root.find(f".//{SIGNATURE_TAG}")
-    if signature is None:
+    signatures = list(root.iter(SIGNATURE_TAG))
+    if not signatures:
         raise ValueError("El XML no contiene una firma XMLDSig.")
-    reference = signature.find(f"./{{{DSIG_NAMESPACE}}}SignedInfo/{{{DSIG_NAMESPACE}}}Reference")
-    signature_method_element = signature.find(
-        f"./{{{DSIG_NAMESPACE}}}SignedInfo/{{{DSIG_NAMESPACE}}}SignatureMethod"
+    if len(signatures) != 1:
+        raise ValueError("El XML debe contener exactamente una firma XMLDSig.")
+    signature = signatures[0]
+    if signature.getparent() is not root:
+        raise ValueError("La firma XMLDSig debe ser hija directa de la raíz del documento.")
+
+    signed_info_elements = signature.findall(f"./{SIGNED_INFO_TAG}")
+    if len(signed_info_elements) != 1:
+        raise ValueError("La firma XMLDSig debe contener exactamente un SignedInfo.")
+    signed_info = signed_info_elements[0]
+    references = signed_info.findall(f"./{REFERENCE_TAG}")
+    if len(references) != 1:
+        raise ValueError("La firma XMLDSig debe contener exactamente una referencia al documento.")
+    reference = references[0]
+    canonicalization_elements = signed_info.findall(f"./{{{DSIG_NAMESPACE}}}CanonicalizationMethod")
+    signature_method_elements = signed_info.findall(f"./{{{DSIG_NAMESPACE}}}SignatureMethod")
+    digest_method_elements = reference.findall(f"./{{{DSIG_NAMESPACE}}}DigestMethod")
+    digest_value_elements = reference.findall(f"./{{{DSIG_NAMESPACE}}}DigestValue")
+    signature_value_elements = signature.findall(f"./{{{DSIG_NAMESPACE}}}SignatureValue")
+    transform_containers = reference.findall(f"./{{{DSIG_NAMESPACE}}}Transforms")
+    transforms = (
+        transform_containers[0].findall(f"./{{{DSIG_NAMESPACE}}}Transform")
+        if len(transform_containers) == 1
+        else []
     )
-    digest_method_element = signature.find(
-        f"./{{{DSIG_NAMESPACE}}}SignedInfo/{{{DSIG_NAMESPACE}}}Reference/{{{DSIG_NAMESPACE}}}DigestMethod"
-    )
+    if reference.get("URI") != "":
+        raise ValueError("La firma DGII debe referenciar el documento XML completo (URI vacío).")
+    if (
+        len(canonicalization_elements) != 1
+        or canonicalization_elements[0].get("Algorithm") != INCLUSIVE_C14N_ALGORITHM
+    ):
+        raise ValueError("La firma XMLDSig debe usar canonicalización inclusiva conforme al formato DGII.")
+    if (
+        len(transform_containers) != 1
+        or tuple(transform.get("Algorithm") for transform in transforms) != EXPECTED_REFERENCE_TRANSFORMS
+    ):
+        raise ValueError("La firma XMLDSig debe usar enveloped-signature y canonicalización inclusiva en el orden DGII.")
+    if len(signature_method_elements) != 1 or len(digest_method_elements) != 1:
+        raise ValueError("La firma XMLDSig debe declarar un método de firma y un digest únicos.")
+    if len(digest_value_elements) != 1 or len(signature_value_elements) != 1:
+        raise ValueError("La firma XMLDSig debe contener un DigestValue y un SignatureValue únicos.")
+
+    signature_method_element = signature_method_elements[0]
+    digest_method_element = digest_method_elements[0]
     signature_method = signature_method_element.get("Algorithm") if signature_method_element is not None else None
     digest_method = digest_method_element.get("Algorithm") if digest_method_element is not None else None
-    if reference is None or reference.get("URI") != "":
-        raise ValueError("La firma DGII debe referenciar el documento XML completo (URI vacío).")
-    if signature_method != "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256":
+    if signature_method != RSA_SHA256_ALGORITHM:
         raise ValueError("La firma XMLDSig debe utilizar RSA-SHA256.")
-    if digest_method != "http://www.w3.org/2001/04/xmlenc#sha256":
+    if digest_method != SHA256_ALGORITHM:
         raise ValueError("La firma XMLDSig debe utilizar SHA-256 para el digest.")
 
     embedded_certificate = signature.findtext(

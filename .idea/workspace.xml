@@ -12,22 +12,14 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_repair.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/patches.txt" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/patches.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/deploy_pos_next_integration.sh" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_classification_repair.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/signing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/signing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/dgii_endpoints.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_dgii_endpoints.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_endpoints.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -56,23 +48,23 @@
 }]]></component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0011073276006062" />
-      <entry key="MS500" value="1.3507318241615938" />
-      <entry key="S2" value="3.4335317274488313" />
-      <entry key="S5" value="7.330908202506971" />
-      <entry key="S10" value="11.125438690457125" />
-      <entry key="S30" value="15.671140602055713" />
-      <entry key="S60" value="17.223979596017337" />
-      <entry key="M2" value="18.081929896904267" />
-      <entry key="M5" value="18.868493464441272" />
-      <entry key="M10" value="24.08889480491862" />
-      <entry key="M15" value="33.90538446419825" />
-      <entry key="M30" value="63.584376498424234" />
-      <entry key="H1" value="115.32574468384584" />
-      <entry key="H2" value="226.14335052657552" />
-      <entry key="H4" value="463.5031645138933" />
-      <entry key="D1" value="2582.702050686845" />
-      <entry key="W1" value="8331.39601573883" />
+      <entry key="MS100" value="1.000012223356287" />
+      <entry key="MS500" value="1.1054268011465023" />
+      <entry key="S2" value="2.0517714870804524" />
+      <entry key="S5" value="3.8613158322677426" />
+      <entry key="S10" value="5.375663089266895" />
+      <entry key="S30" value="6.956520214966863" />
+      <entry key="S60" value="7.453442590323034" />
+      <entry key="M2" value="7.720213223138327" />
+      <entry key="M5" value="8.114793264806602" />
+      <entry key="M10" value="13.940944235258561" />
+      <entry key="M15" value="26.608412186640724" />
+      <entry key="M30" value="72.05011760055308" />
+      <entry key="H1" value="148.2297099511493" />
+      <entry key="H2" value="275.20589996861526" />
+      <entry key="H4" value="518.9467704626371" />
+      <entry key="D1" value="2654.2976842138064" />
+      <entry key="W1" value="8462.93313431511" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -84,33 +76,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="7.437987074612198E-235" />
-      <entry key="M15" value="1.0342976905848526E-156" />
-      <entry key="M30" value="1.438258934052541E-78" />
-      <entry key="H1" value="1.6960293531608797E-39" />
-      <entry key="H2" value="5.82413772834853E-20" />
-      <entry key="H4" value="3.4129569106938197E-10" />
-      <entry key="D1" value="0.04710280775060044" />
-      <entry key="W1" value="1.1707413752834812" />
+      <entry key="M10" value="1.750796935664045E-237" />
+      <entry key="M15" value="1.830202428595889E-158" />
+      <entry key="M30" value="1.913215393884412E-79" />
+      <entry key="H1" value="6.185812579185714E-40" />
+      <entry key="H2" value="3.517331756307183E-20" />
+      <entry key="H4" value="2.652293943148586E-10" />
+      <entry key="D1" value="0.045164298644029155" />
+      <entry key="W1" value="1.1637336873736899" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9669985359953052" />
-      <entry key="MS500" value="1.3408329226417932" />
-      <entry key="S2" value="3.426982435663363" />
-      <entry key="S5" value="7.325318992758571" />
-      <entry key="S10" value="11.121147183233656" />
-      <entry key="S30" value="15.669098849785158" />
-      <entry key="S60" value="17.222853181013786" />
-      <entry key="M2" value="18.081337436638634" />
-      <entry key="M5" value="18.868245689946484" />
-      <entry key="M10" value="24.08873378415996" />
-      <entry key="M15" value="33.90522983882029" />
-      <entry key="M30" value="63.58422675383173" />
-      <entry key="H1" value="115.32560618852655" />
-      <entry key="H2" value="226.1432134026847" />
-      <entry key="H4" value="463.50302240411196" />
-      <entry key="D1" value="2582.749008505147" />
-      <entry key="W1" value="8332.566686562493" />
+      <entry key="MS100" value="0.952649723471041" />
+      <entry key="MS500" value="1.0948957215805222" />
+      <entry key="S2" value="2.0471029131254586" />
+      <entry key="S5" value="3.8578512306982433" />
+      <entry key="S10" value="5.3732514588147735" />
+      <entry key="S30" value="6.955477499568678" />
+      <entry key="S60" value="7.452883484213015" />
+      <entry key="M2" value="7.719923519142743" />
+      <entry key="M5" value="8.114671874866723" />
+      <entry key="M10" value="13.940843944288376" />
+      <entry key="M15" value="26.608286717804376" />
+      <entry key="M30" value="72.04994781647254" />
+      <entry key="H1" value="148.22953377965393" />
+      <entry key="H2" value="275.20573486563484" />
+      <entry key="H4" value="518.9466128322671" />
+      <entry key="D1" value="2654.3427006634215" />
+      <entry key="W1" value="8464.09679658694" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -180,7 +172,7 @@
       <workItem from="1797090372749" duration="366000" />
       <workItem from="1797090782811" duration="1485000" />
       <workItem from="1797099565721" duration="84000" />
-      <workItem from="1797166329018" duration="25549000" />
+      <workItem from="1797166329018" duration="28854000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -414,14 +406,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797090107874</updated>
     </task>
-    <option name="localTasksCounter" value="30" />
+    <task id="LOCAL-00030" summary="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797201524061</created>
+      <option name="number" value="00030" />
+      <option name="presentableId" value="LOCAL-00030" />
+      <option name="project" value="LOCAL" />
+      <updated>1797201524061</updated>
+    </task>
+    <option name="localTasksCounter" value="31" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="DGII facturacion electronica implentada con exito hasta ahora v2" />
     <MESSAGE value="Agregada interruptor de activar y desactivar facturacion electronica" />
     <MESSAGE value="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado." />
     <MESSAGE value="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`." />
@@ -446,7 +445,8 @@
     <MESSAGE value="test: cover withholding origin validation&#10;&#10;Add regression coverage for source-aware withholding totals, allocations, e-CF mappings, and fiscal-report deductions, including ambiguous and conflicting origin metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
