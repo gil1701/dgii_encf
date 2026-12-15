@@ -12,19 +12,8 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_minor_expense.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_minor_expense.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_sequence.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_sequence.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_feature_control.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_feature_control.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_uninstall_cleanup.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_uninstall_cleanup.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -178,7 +167,7 @@
       <workItem from="1797090782811" duration="1485000" />
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
-      <workItem from="1797274778569" duration="2216000" />
+      <workItem from="1797274778569" duration="5623000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -428,14 +417,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797274815682</updated>
     </task>
-    <option name="localTasksCounter" value="32" />
+    <task id="LOCAL-00032" summary="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1797278741706</created>
+      <option name="number" value="00032" />
+      <option name="presentableId" value="LOCAL-00032" />
+      <option name="project" value="LOCAL" />
+      <updated>1797278741706</updated>
+    </task>
+    <option name="localTasksCounter" value="33" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado." />
     <MESSAGE value="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`." />
     <MESSAGE value="Corrige la conciliación de pagos redondeados en reportes 606&#10;&#10;Valida los ajustes de redondeo de ERPNext y concilia los pagos con el total redondeado en el 606, sin alterar el 607.&#10;&#10;Incluye módulos Python en la distribución del paquete y documenta la regla; agrega pruebas para ajustes válidos, inválidos y moneda extranjera.  &#10;Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`." />
@@ -460,7 +456,8 @@
     <MESSAGE value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

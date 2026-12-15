@@ -32,7 +32,7 @@ App Frappe/ERPNext para asignar e-NCF autorizados, generar y firmar e-CF desde d
 
 ## Instalación en un bench
 
-Para el traspaso técnico a Frappe Flow, con inventario de funcionalidades, rutas fuente, orden de implementación, pruebas y límites de despliegue, consulta [`GUIA_IMPLEMENTACION_FLOW.md`](GUIA_IMPLEMENTACION_FLOW.md).
+Para seguir una ruta funcional y probar los módulos e-CF paso a paso en un entorno aislado, consulta [`GUIA_PRUEBAS_ECF_PASO_A_PASO.md`](GUIA_PRUEBAS_ECF_PASO_A_PASO.md). Para el traspaso técnico a Frappe Flow, con inventario de funcionalidades, rutas fuente, orden de implementación, pruebas y límites de despliegue, consulta [`GUIA_IMPLEMENTACION_FLOW.md`](GUIA_IMPLEMENTACION_FLOW.md).
 
 La app se instala una vez por sitio Frappe; el código queda compartido por los sitios del mismo bench, pero DocTypes, campos y datos se instalan en cada base de datos de sitio. Si aún no tienes el código dentro del bench, desde la raíz de `frappe-bench` obtén la app desde el repositorio o copia la carpeta `dgii_encf` a `apps/dgii_encf`; luego instala en el sitio destino:
 
