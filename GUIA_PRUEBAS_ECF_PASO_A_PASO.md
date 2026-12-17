@@ -103,11 +103,12 @@ bench --site <sitio_pruebas> run-tests --app dgii_encf
 
 ## Etapa 6: notas de crédito y débito
 
-1. Usa una factura original de pruebas que ya tenga e-CF asociado y el estado requerido por el flujo de la nota.
-2. Para e-CF 34, verifica que la nota sea una devolución ERPNext (`is_return` y `return_against`), preserve cantidades/importes negativos contables y que el XML exprese los montos fiscales como requiere el esquema.
-3. Para e-CF 33, verifica que la nota sea nativa, tenga `is_debit_note`, enlace el origen y e-CF original, use el código de modificación aplicable y motivo dentro del límite; no debe producir devolución de inventario ni copiar pagos.
-4. Comprueba que empresa/cliente/original coincidan, que la secuencia del tipo exista y que por cada nota se genere un único `ECF Document`.
-5. No canceles un comprobante aceptado ni pruebes ANECF con documentos reales para validar esta etapa.
+1. Prepara tres orígenes aislados: una factura sin e-CF ni NCF, una factura con NCF tradicional A/B válido y una factura con `ECF Document` aceptado.
+2. Para la factura sin referencia fiscal, verifica que la devolución nativa (`is_return` y `return_against`) conserve cantidades/importes negativos e inventario ERPNext, y que no seleccione tipo 34, reserve secuencia ni cree `ECF Document`.
+3. Para e-CF 34, verifica que la nota sea una devolución ERPNext, preserve cantidades/importes negativos contables y que el XML exprese los montos fiscales como requiere el esquema. Con e-CF asociado debe enlazar el `ECF Document` exacto y exigir estado DGII aceptado o aceptado condicional; con NCF tradicional debe incluir número, fecha e importe original sin crear un vínculo ficticio.
+4. Para e-CF 33, verifica que la nota sea nativa, tenga `is_debit_note`, enlace el origen y e-CF original, use el código de modificación aplicable y motivo dentro del límite; no debe producir devolución de inventario ni copiar pagos.
+5. Comprueba que empresa/cliente/original coincidan, que la secuencia del tipo exista y que por cada nota fiscal se genere un único `ECF Document`.
+6. No canceles un comprobante aceptado ni pruebes ANECF con documentos reales para validar esta etapa.
 
 **Pruebas relacionadas:** `test_sales_credit_note.py`, `test_sales_debit_note.py`, `test_credit_note_totals.py`, `test_ecf_generation.py` y `test_ecf_workflow.py`.
 

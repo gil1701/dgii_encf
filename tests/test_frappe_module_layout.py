@@ -820,7 +820,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("frappe.copy_doc(source, ignore_no_copy=True)", debit_note_api)
         self.assertIn('"dgii_ecf_type": "33"', debit_note_utils)
         self.assertIn('"return_against": None', debit_note_utils)
-        self.assertIn('"sales_invoice": source.return_against', generation)
+        self.assertIn('_get_sales_invoice_note_source(return_against)', generation)
+        self.assertIn('{"sales_invoice": source_name}', generation)
 
     def test_sales_invoice_credit_note_defaults_to_ecf_type_34(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -834,14 +835,29 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("apply_sales_invoice_ecf_type_defaults", hooks)
         self.assertIn("normalize_credit_note_item_quantities", hooks)
         self.assertIn('invoice.set("dgii_ecf_type", ecf_type)', generation)
-        self.assertIn('frm.set_value("dgii_ecf_type", "34")', sales_script)
+        self.assertIn('const ecfType = ecfName || sourceNcf ? "34" : ""', sales_script)
+        self.assertIn('get_value("Sales Invoice", sourceName, "dgii_607_ncf")', sales_script)
+        self.assertNotIn('frm.set_value("dgii_ecf_type", "34")', sales_script)
         self.assertIn("set_default_credit_note_ecf_type(frm)", sales_script)
         self.assertNotIn("credit_note.make_credit_note_from_sales_invoice", sales_script)
         self.assertNotIn('"Return / Credit Note","Devolución / Nota de Crédito (E34)"', translations)
         self.assertIn("set_ecf_credit_note_action_label(frm)", sales_script)
         self.assertIn('const e34_label = `${base_label} (E34)`', sales_script)
-        self.assertIn("frm.doc.dgii_encf && !cint(frm.doc.is_return)", sales_script)
+        self.assertIn("(frm.doc.dgii_encf || frm.doc.dgii_607_ncf)", sales_script)
         self.assertIn("ensure_draft_note_tables_editable(frm)", sales_script)
+
+    def test_traditional_ncf_is_reference_for_ecf_34_without_ecf_document_link(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        custom_fields = json.loads(
+            (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+        )
+        fields_by_name = {field["name"]: field for field in custom_fields}
+
+        ecf_link = fields_by_name["Sales Invoice-dgii_modified_ecf_document"]
+        modified_ncf = fields_by_name["Sales Invoice-dgii_607_modified_ncf"]
+        self.assertIn("doc.dgii_607_modified_ncf", ecf_link["depends_on"])
+        self.assertIn("doc.dgii_ecf_type == '34'", modified_ncf["depends_on"])
+        self.assertIn("mandatory_depends_on", modified_ncf)
 
     def test_credit_and_debit_note_drafts_keep_items_and_taxes_editable(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
@@ -1445,9 +1461,15 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             with self.subTest(fieldname=fieldname):
                 self.assertIn(f"Sales Invoice-{fieldname}", fields_by_name)
                 self.assertIn(f"Sales Invoice-{fieldname}", hooks)
+                expected_depends_on = "eval:['33', '34'].includes(doc.dgii_ecf_type)"
+                if fieldname == "dgii_modified_ecf_document":
+                    expected_depends_on = (
+                        "eval:['33', '34'].includes(doc.dgii_ecf_type) && "
+                        "!(doc.dgii_ecf_type == '34' && doc.dgii_607_modified_ncf)"
+                    )
                 self.assertEqual(
                     fields_by_name[f"Sales Invoice-{fieldname}"]["depends_on"],
-                    "eval:['33', '34'].includes(doc.dgii_ecf_type)",
+                    expected_depends_on,
                 )
 
         for fieldname in (

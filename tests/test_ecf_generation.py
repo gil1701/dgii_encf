@@ -838,6 +838,31 @@ class ECFGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Razón de modificación"):
             build_ecf_xml(invoice, settings_data())
 
+    def test_credit_note_can_modify_traditional_ncf_and_keeps_b02_threshold_rules(self):
+        invoice = invoice_data("34")
+        invoice["source_doctype"] = "Sales Invoice"
+        invoice["buyer"]["tax_id"] = None
+        invoice["buyer"]["name"] = ""
+        invoice["reference"] = {
+            "encf": "B0200000001",
+            "ecf_type": "32",
+            "date": "2026-11-01",
+            "modification_code": "3",
+            "reason": "Ajuste de prueba",
+            "total": "236.00",
+        }
+
+        xml = build_ecf_xml(invoice, settings_data())
+        p12, password = make_test_certificate()
+        validate_ecf_xml(sign_xml(xml, p12, password), "34", invoice["encf"])
+        root = etree.fromstring(xml)
+        self.assertEqual(root.findtext("./InformacionReferencia/NCFModificado"), "B0200000001")
+        self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito"), "0")
+
+        invoice["reference"]["total"] = "250000.00"
+        with self.assertRaisesRegex(ValueError, "requiere RNC/Cédula"):
+            build_ecf_xml(invoice, settings_data())
+
     def test_credit_notes_cannot_exceed_modified_ecf_total_in_aggregate(self):
         invoice = invoice_data("34")
         invoice["source_doctype"] = "Sales Invoice"
@@ -1053,6 +1078,113 @@ class ECFGenerationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "identificación y nombre"):
             build_ecf_xml(invoice, settings_data())
+
+    def test_credit_note_for_low_value_type_32_allows_missing_buyer_identity_and_validates_xsd(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("34")
+        invoice["buyer"] = {"tax_id": "", "name": ""}
+        invoice["reference"] = {
+            "encf": "E3200000000009",
+            "ecf_type": "32",
+            "date": "2026-11-01",
+            "modification_code": "3",
+            "reason": "Devolución parcial",
+            "total": "249999.99",
+        }
+
+        signed = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+        result = validate_ecf_xml(signed, "34", invoice["encf"])
+        root = etree.fromstring(signed)
+
+        self.assertEqual(result["ecf_type"], "34")
+        self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito"), "0")
+        self.assertIsNone(root.findtext("./Encabezado/Comprador/RNCComprador"))
+        self.assertEqual(root.findtext("./InformacionReferencia/NCFModificado"), "E3200000000009")
+
+    def test_credit_note_indicator_uses_same_calendar_day_boundaries_and_rejects_retroactive_date(self):
+        invoice = invoice_data("34")
+        invoice["reference"] = {
+            "encf": "E3100000000009",
+            "date": "2026-11-20",
+            "modification_code": "3",
+            "reason": "Devolución parcial",
+            "total": "236.00",
+        }
+
+        invoice["posting_date"] = "2026-12-20"
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+        self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito"), "0")
+
+        invoice["posting_date"] = "2026-12-21"
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+        self.assertEqual(root.findtext("./Encabezado/IdDoc/IndicadorNotaCredito"), "1")
+
+        invoice["posting_date"] = "2026-11-19"
+        with self.assertRaisesRegex(ValueError, "posterior"):
+            build_ecf_xml(invoice, settings_data())
+
+    def test_debit_note_for_low_value_type_32_allows_missing_buyer_identity(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("33")
+        invoice["buyer"] = {"tax_id": "", "name": ""}
+        invoice["reference"] = {
+            "encf": "E3200000000009",
+            "ecf_type": "32",
+            "date": "2026-11-01",
+            "modification_code": "3",
+            "reason": "Ajuste de monto",
+            "total": "249999.99",
+        }
+
+        signed = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+        result = validate_ecf_xml(signed, "33", invoice["encf"])
+
+        self.assertEqual(result["ecf_type"], "33")
+
+    def test_credit_note_for_high_value_type_32_accepts_foreign_buyer_identifier(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("34")
+        invoice["buyer"] = {
+            "tax_id": "",
+            "foreign_id": "PASSPORT-123",
+            "name": "Comprador extranjero",
+        }
+        invoice["reference"] = {
+            "encf": "E3200000000009",
+            "ecf_type": "32",
+            "date": "2026-11-01",
+            "modification_code": "3",
+            "reason": "Devolución parcial",
+            "total": "250000.00",
+        }
+
+        signed = sign_xml(build_ecf_xml(invoice, settings_data()), p12, password)
+        result = validate_ecf_xml(signed, "34", invoice["encf"])
+        root = etree.fromstring(signed)
+
+        self.assertEqual(result["ecf_type"], "34")
+        self.assertIsNone(root.findtext("./Encabezado/Comprador/RNCComprador"))
+        self.assertEqual(
+            root.findtext("./Encabezado/Comprador/IdentificadorExtranjero"),
+            "PASSPORT-123",
+        )
+
+    def test_notes_modifying_type_32_at_threshold_require_buyer_identity(self):
+        for ecf_type, modification_code in (("33", "3"), ("34", "3")):
+            with self.subTest(ecf_type=ecf_type):
+                invoice = invoice_data(ecf_type)
+                invoice["buyer"] = {"tax_id": "", "name": ""}
+                invoice["reference"] = {
+                    "encf": "E3200000000009",
+                    "ecf_type": "32",
+                    "date": "2026-11-01",
+                    "modification_code": modification_code,
+                    "reason": "Ajuste de prueba",
+                    "total": "250000.00",
+                }
+
+                with self.assertRaisesRegex(ValueError, "razón social del comprador"):
+                    build_ecf_xml(invoice, settings_data())
 
     def test_itbis_only_validation_and_xml_totals_for_31_32_and_45(self):
         for ecf_type in ("31", "32", "45"):

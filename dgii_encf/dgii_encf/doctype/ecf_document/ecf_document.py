@@ -40,7 +40,10 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import validate_dgii_environment_snapshot
-from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
+    PHYSICAL_RECEIPT_ECF_TYPES,
+    is_contingency_replacement,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     SOURCE_DOCTYPE_BY_ECF_TYPE,
     build_ecf_xml,
@@ -1784,12 +1787,20 @@ def _sales_invoice_mapping(invoice, document, settings):
                 frappe.throw(_("La nota y el comprobante modificado deben corresponder al mismo cliente."))
         reference = {
             "encf": modified.encf,
+            "ecf_type": modified.ecf_type,
             "date": modified.issue_date,
             "total": _expected_ecf_total(modified),
         }
     elif document.modified_ecf_encf or document.modified_ecf_issue_date:
+        modified_number = str(document.modified_ecf_encf or "").strip().upper()
+        modified_type = None
+        if modified_number.startswith("E") and len(modified_number) >= 3:
+            modified_type = modified_number[1:3]
+        elif len(modified_number) >= 3:
+            modified_type = PHYSICAL_RECEIPT_ECF_TYPES.get(f"B{modified_number[1:3]}")
         reference = {
-            "encf": document.modified_ecf_encf,
+            "encf": modified_number,
+            "ecf_type": modified_type,
             "date": document.modified_ecf_issue_date,
             "total": document.modified_ecf_total,
         }
@@ -1838,9 +1849,9 @@ def _sales_invoice_mapping(invoice, document, settings):
             "default_currency": company.default_currency or "DOP",
         },
         "buyer": {
-            "tax_id": invoice.get("tax_id") or customer.get("tax_id"),
+            "tax_id": document.buyer_rnc or invoice.get("tax_id") or customer.get("tax_id"),
             "foreign_id": document.buyer_foreign_id,
-            "name": invoice.customer_name or customer.customer_name,
+            "name": document.buyer_name or invoice.customer_name or customer.customer_name,
             "address": buyer_address,
             "country": document.buyer_country or buyer_country,
         },

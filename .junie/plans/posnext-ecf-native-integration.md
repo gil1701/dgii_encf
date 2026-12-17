@@ -10,6 +10,7 @@ POSNext debe preparar las ventas y notas fiscales como documentos estándar de E
 - Con facturación electrónica desactivada, POSNext conserva el flujo POS normal y no exige datos fiscales ni inicia emisión.
 - Mantener en el checkout los tipos actuales 31/32/44/45. Aunque `dgii_encf` admite también e-CF 46 en `Sales Invoice`, no se habilita en POS sin requisito funcional y autorización/configuración explícitos. Los tipos 41/47 pertenecen a compras y 43 a gastos, no al checkout POS.
 - Completar las devoluciones e-CF 34 y añadir el flujo POS para notas de débito e-CF 33, siempre ligadas a factura y e-CF originales.
+- Permitir devoluciones contables ERPNext de facturas sin comprobante fiscal sin emitir e-CF; emitir e-CF 34 únicamente cuando el origen tenga un e-CF asociado y cumpla las validaciones fiscales vigentes.
 - No alterar ni borrar e-CF históricos ni sus números reservados durante migraciones o reintentos.
 - Al desinstalar `dgii_encf`, exportar el historial fiscal a un archivo privado de auditoría antes de retirar sus DocTypes, con integridad verificable y sin incluir secretos.
 - Al pausar la facturación electrónica en el sitio, ocultar los campos operativos de `dgii_encf` y POSNext; conservar visibles los controles necesarios para reactivarla.
@@ -17,7 +18,7 @@ POSNext debe preparar las ventas y notas fiscales como documentos estándar de E
 ### Criterios de aceptación
 - La activación requiere tanto el indicador del `POS Profile` como la habilitación global de la empresa en `ECF Settings`; la validación del servidor vuelve a comprobar ambos y la disponibilidad/vigencia de la secuencia.
 - Una venta fiscal se envía como `Sales Invoice` nativa con cliente/RNC-cédula, `dgii_ecf_type`, artículos, impuestos y pagos ERPNext; las reglas de identificación del comprador y RFCE del e-CF 32 se mantienen, sin recalcular importes en POSNext.
-- Una nota es una `Sales Invoice` nativa relacionada con su original, con campos de modificación válidos; ERPNext sigue contabilizando su impacto y `dgii_encf` emite el único `ECF Document` asociado.
+- Una devolución sin comprobante fiscal original permanece como retorno contable nativo y no reserva secuencia ni crea `ECF Document`; cuando el original tiene e-CF asociado, la nota 34 conserva sus campos/referencias válidos y `dgii_encf` emite un único `ECF Document`.
 - El POS muestra el estado disponible desde el `ECF Document`; no genera, firma, transmite ni reintenta comprobantes por una ruta propia.
 - La desinstalación crea y verifica un archivo privado de auditoría antes de retirar los datos de `ECF Document`; si falla la exportación o validación, la desinstalación se cancela.
 - Al pausar la emisión, los campos operativos de ambas apps se ocultan según la activación aplicable; los ajustes de activación siguen visibles y el flujo ERPNext estándar no se altera.
@@ -107,3 +108,22 @@ Los campos operativos de `dgii_encf` y POSNext se ocultan cuando la facturación
 - Aplicar visibilidad dinámica y consistente en formularios/checkout al pausar o reactivar, considerando documentos con empresa y configuraciones compartidas.
 - Mantener visibles `ECF Settings` y los controles de activación del `POS Profile`; no cambiar datos ni automatizar emisión al alternar el control.
 - Añadir pruebas para pausa, reactivación, operación multiempresa y regresión POS sin e-CF.
+
+### ✓ Step 7: Distinguir devoluciones contables de notas e-CF 34
+El retorno nativo de una factura sin comprobante fiscal puede guardarse y contabilizarse sin activar una emisión; si el origen tiene e-CF asociado, la nota 34 mantiene su validación y emisión nativa.
+- Revisar el default del tipo 34, las validaciones `before_validate`/`validate`, el hook `on_submit` y la selección del `ECF Document` original.
+- Corregir el sombreado local de `_` por el código de modificación para que los errores fiscales se traduzcan correctamente.
+- Determinar por datos persistidos del documento fuente si corresponde retorno contable no fiscal o nota 34; no confiar en valores del navegador ni aceptar un vínculo a e-CF inválido.
+- No exigir ni generar `dgii_ecf_type`, secuencia o `ECF Document` para un retorno cuyo original carece de e-CF y de una referencia fiscal alternativa soportada; preservar intacto el flujo contable/inventario de ERPNext.
+- Si el original sí tiene un `ECF Document` válido, completar/enlazar los campos de modificación en servidor, mantener las reglas vigentes de aceptación/identidad/empresa/secuencia y dejar la emisión al hook existente.
+- Añadir pruebas negativas y positivas que verifiquen guardado del retorno no fiscal sin secuencia/ECF, nota 34 para origen con e-CF, origen sin vínculo pero solicitado como fiscal y traducción del error; usar únicamente mocks/fixtures.
+- Cubrir NCF tradicional serie A/B en las longitudes DGII 11/13/19, con número, fecha e importe originales, incluida la derivación del tipo B02 para conservar las reglas de identificación del e-CF 32; no inferir ni aceptar referencias no válidas.
+- Ejecutar pruebas enfocadas dentro de un sitio temporal creado en `frappe-test-backend-1`, sin tocar `ecf.gutitravel.com.do`, `pos_next`, otros contenedores ni transmitir a DGII.
+
+### ✓ Step 8: Permitir devoluciones contables POS sin turno de caja
+Una devolución nativa sin cobro/reembolso POS puede contabilizarse fuera de un turno; las devoluciones que afecten caja conservan la exigencia de turno abierto.
+- Revisar la validación de turno de `Sales Invoice` y la construcción de devoluciones del botón nativo de ERPNext.
+- Diferenciar de forma confiable un retorno contable sin pagos POS de una devolución que registra o devuelve dinero; no confiar en un indicador enviado por el navegador.
+- Mantener perfil/turno requeridos para ventas POS y devoluciones con flujo de efectivo; preservar reglas de cliente, compañía, inventario y e-CF.
+- Añadir regresiones para retorno no fiscal sin turno, retorno con reembolso que requiere turno, venta POS sin turno y retorno con turno.
+- Ejecutar pruebas focalizadas en `frappe-test-backend-1` sin modificar `ecf.gutitravel.com.do` ni transmitir e-CF.

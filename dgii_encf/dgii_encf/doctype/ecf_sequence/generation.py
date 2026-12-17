@@ -12,6 +12,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     validate_ecf_type,
     validate_sales_invoice_note_fields,
     validate_sales_invoice_ecf_type,
+    validate_traditional_ncf,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     deferred_submission_deadline,
@@ -52,6 +53,56 @@ def default_sales_invoice_ecf_type(ecf_type, is_return, is_debit_note):
 
 def apply_sales_invoice_ecf_type_defaults(invoice, method=None):
     if invoice.get("docstatus") not in (None, 0, "0"):
+        return
+
+    is_credit_note = str(invoice.get("is_return") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    } and str(invoice.get("is_debit_note") or "").strip().lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    return_against = invoice.get("return_against")
+    if is_credit_note and return_against:
+        invoice.set("dgii_contingency_replacement", 0)
+        invoice.set("dgii_contingency_record", None)
+        invoice.set("dgii_contingency_receipt_number", None)
+        invoice.set("dgii_deferred_submission", 0)
+        source, linked_ecf = _get_sales_invoice_note_source(return_against)
+        if not source:
+            frappe.throw(
+                _("No se encontró la factura original de la devolución."),
+                frappe.ValidationError,
+            )
+        if linked_ecf:
+            invoice.set("dgii_ecf_type", "34")
+            invoice.set("dgii_modified_ecf_document", linked_ecf.name)
+            invoice.set("dgii_607_modified_ncf", None)
+            return
+        if source.dgii_encf:
+            frappe.throw(
+                _("La factura original tiene un e-NCF, pero no se encontró su ECF Document asociado."),
+                frappe.ValidationError,
+            )
+        if source.dgii_607_ncf:
+            try:
+                modified_ncf = validate_traditional_ncf(source.dgii_607_ncf)
+            except ValueError as error:
+                frappe.throw(_(str(error)), frappe.ValidationError)
+            invoice.set("dgii_ecf_type", "34")
+            invoice.set("dgii_modified_ecf_document", None)
+            invoice.set("dgii_607_modified_ncf", modified_ncf)
+            return
+
+        invoice.set("dgii_ecf_type", None)
+        invoice.set("dgii_modified_ecf_document", None)
+        invoice.set("dgii_607_modified_ncf", None)
+        invoice.set("dgii_modification_code", None)
+        invoice.set("dgii_modification_reason", None)
         return
 
     ecf_type = default_sales_invoice_ecf_type(
@@ -203,80 +254,139 @@ def apply_sales_invoice_ecf_44_exemption(invoice, method=None):
 
 def _validate_sales_invoice_note(invoice, ecf_type):
     try:
-        _, reason = validate_sales_invoice_note_fields(
+        modification_code, reason = validate_sales_invoice_note_fields(
             ecf_type,
             invoice.get("dgii_modification_code"),
             invoice.get("dgii_modification_reason"),
         )
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
+    invoice.dgii_modification_code = modification_code
 
-    modified_name = invoice.get("dgii_modified_ecf_document")
     return_against = invoice.get("return_against")
-    if return_against:
-        linked_ecf = frappe.db.get_value(
-            "ECF Document", {"sales_invoice": return_against}, "name"
+    if not return_against:
+        frappe.throw(
+            _("La nota e-CF debe estar relacionada con su factura original."),
+            frappe.ValidationError,
         )
-        if not linked_ecf:
-            frappe.throw(
-                _("La factura original debe tener un e-CF asociado antes de crear la nota."),
-                frappe.ValidationError,
-            )
-        if modified_name and modified_name != linked_ecf:
+
+    original_invoice, modified = _get_sales_invoice_note_source(return_against)
+    if not original_invoice:
+        frappe.throw(
+            _("No se encontró la factura original de la nota e-CF."),
+            frappe.ValidationError,
+        )
+
+    if (
+        original_invoice.docstatus != 1
+        or original_invoice.company != invoice.company
+        or original_invoice.customer != invoice.customer
+        or int(original_invoice.is_return or 0)
+        or int(original_invoice.is_debit_note or 0)
+    ):
+        frappe.throw(
+            _("La factura original debe estar enviada y pertenecer al mismo cliente y empresa."),
+            frappe.ValidationError,
+        )
+
+    if modified:
+        modified_name = invoice.get("dgii_modified_ecf_document")
+        if modified_name and modified_name != modified.name:
             frappe.throw(
                 _("El e-CF modificado debe corresponder a la factura original indicada."),
                 frappe.ValidationError,
             )
-        modified_name = linked_ecf
+        if modified.company != invoice.company or modified.sales_invoice != return_against or not modified.encf:
+            frappe.throw(
+                _("El e-CF modificado debe pertenecer a la factura original y a la misma empresa."),
+                frappe.ValidationError,
+            )
+        if ecf_type == "34" and modified.dgii_status not in {"Aceptado", "Aceptado condicional"}:
+            frappe.throw(
+                _("El e-CF original debe estar aceptado o aceptado condicionalmente por DGII antes de emitir la nota de crédito."),
+                frappe.ValidationError,
+            )
+        if original_invoice.dgii_encf and original_invoice.dgii_encf != modified.encf:
+            frappe.throw(
+                _("El e-NCF de la factura no coincide con su ECF Document asociado."),
+                frappe.ValidationError,
+            )
+        invoice.dgii_modified_ecf_document = modified.name
+        invoice.dgii_607_modified_ncf = None
+        invoice.dgii_modification_reason = reason
+        return
 
-    if not modified_name:
+    if original_invoice.dgii_encf:
         frappe.throw(
-            _("Selecciona el e-CF original que se modificará con esta nota."),
+            _("La factura original tiene un e-NCF, pero no se encontró su ECF Document asociado."),
             frappe.ValidationError,
         )
 
-    modified = frappe.db.get_value(
-        "ECF Document",
-        modified_name,
-        ["name", "company", "sales_invoice"],
-        as_dict=True,
-    )
-    if not modified or modified.company != invoice.company or not modified.sales_invoice:
+    if ecf_type != "34" or not original_invoice.dgii_607_ncf:
         frappe.throw(
-            _("El e-CF modificado debe pertenecer a una factura de venta de la misma empresa."),
+            _("La factura original debe tener un e-CF asociado o un NCF tradicional válido antes de emitir la nota."),
             frappe.ValidationError,
         )
-    if return_against and modified.sales_invoice != return_against:
-        frappe.throw(
-            _("El e-CF modificado debe corresponder a la factura original indicada."),
-            frappe.ValidationError,
-        )
+    try:
+        modified_ncf = validate_traditional_ncf(original_invoice.dgii_607_ncf)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
 
-    original_invoice = frappe.db.get_value(
-        "Sales Invoice",
-        modified.sales_invoice,
-        ["company", "customer", "docstatus"],
-        as_dict=True,
-    )
-    if (
-        not original_invoice
-        or original_invoice.docstatus != 1
-        or original_invoice.company != invoice.company
-        or original_invoice.customer != invoice.customer
-    ):
+    modified_name = invoice.get("dgii_modified_ecf_document")
+    if modified_name:
         frappe.throw(
-            _("La factura original del e-CF modificado debe estar enviada y pertenecer al mismo cliente y empresa."),
+            _("No enlaces un ECF Document cuando la factura original tiene un NCF tradicional."),
             frappe.ValidationError,
         )
-
-    invoice.dgii_modified_ecf_document = modified.name
+    supplied_ncf = invoice.get("dgii_607_modified_ncf")
+    if supplied_ncf:
+        try:
+            if validate_traditional_ncf(supplied_ncf) != modified_ncf:
+                frappe.throw(
+                    _("El NCF modificado debe coincidir con el NCF de la factura original."),
+                    frappe.ValidationError,
+                )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
+    invoice.dgii_607_modified_ncf = modified_ncf
     invoice.dgii_modification_reason = reason
+
+
+def _get_sales_invoice_note_source(source_name):
+    source = frappe.db.get_value(
+        "Sales Invoice",
+        source_name,
+        [
+            "name",
+            "docstatus",
+            "company",
+            "customer",
+            "is_return",
+            "is_debit_note",
+            "dgii_encf",
+            "dgii_607_ncf",
+            "posting_date",
+            "grand_total",
+        ],
+        as_dict=True,
+    )
+    if not source:
+        return None, None
+    linked_ecf = frappe.db.get_value(
+        "ECF Document",
+        {"sales_invoice": source_name},
+        ["name", "company", "sales_invoice", "ecf_type", "encf", "issue_date", "grand_total", "dgii_status"],
+        as_dict=True,
+    )
+    return source, linked_ecf
 
 
 def generate_ecf_for_sales_invoice(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
     deferred_submission = _deferred_submission_requested(invoice)
+    if not invoice.get("dgii_ecf_type") and not deferred_submission:
+        return
     if deferred_submission:
         _validate_deferred_submission_request(invoice)
         from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission import (
@@ -320,7 +430,10 @@ def generate_ecf_for_sales_invoice(invoice, method=None):
             )
     else:
         validate_sales_invoice_ecf(invoice, method)
-        ecf_document_name, ecf_document = _generate_and_sign_sales_invoice_ecf(invoice)
+        generation_result = _generate_and_sign_sales_invoice_ecf(invoice)
+        if not generation_result:
+            return
+        ecf_document_name, ecf_document = generation_result
 
     if not ecf_document_name:
         return
@@ -660,27 +773,65 @@ def _reassign_amended_ecf(
 
 
 def _sales_invoice_note_reference(source):
-    modified_name = source.get("dgii_modified_ecf_document")
-    if not modified_name and source.get("return_against"):
-        modified_name = frappe.db.get_value(
-            "ECF Document", {"sales_invoice": source.return_against}, "name"
-        )
-    modified = frappe.db.get_value(
-        "ECF Document",
-        modified_name,
-        ["name", "encf", "issue_date", "grand_total"],
-        as_dict=True,
-    ) if modified_name else None
-    if not modified:
+    return_against = source.get("return_against")
+    original_invoice, modified = _get_sales_invoice_note_source(return_against) if return_against else (None, None)
+    if not original_invoice:
         frappe.throw(
-            _("La nota de crédito/débito requiere el e-CF original modificado."),
+            _("La nota e-CF debe estar relacionada con su factura original."),
             frappe.ValidationError,
         )
+    modified_name = source.get("dgii_modified_ecf_document")
+    if modified:
+        if modified_name and modified_name != modified.name:
+            frappe.throw(
+                _("El e-CF modificado debe corresponder a la factura original indicada."),
+                frappe.ValidationError,
+            )
+        if modified.company != source.company or modified.sales_invoice != return_against:
+            frappe.throw(
+                _("El e-CF modificado debe pertenecer a la factura original y a la misma empresa."),
+                frappe.ValidationError,
+            )
+        return {
+            "modified_ecf_document": modified.name,
+            "modified_ecf_encf": modified.encf,
+            "modified_ecf_issue_date": modified.issue_date,
+            "modified_ecf_total": abs(Decimal(str(modified.grand_total or 0))),
+        }
+
+    if original_invoice.dgii_encf:
+        frappe.throw(
+            _("La factura original tiene un e-NCF, pero no se encontró su ECF Document asociado."),
+            frappe.ValidationError,
+        )
+    if source.get("dgii_ecf_type") != "34" or not original_invoice.dgii_607_ncf:
+        frappe.throw(
+            _("La nota e-CF 34 requiere el e-CF o el NCF tradicional original modificado."),
+            frappe.ValidationError,
+        )
+    try:
+        modified_ncf = validate_traditional_ncf(original_invoice.dgii_607_ncf)
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+    if modified_name:
+        frappe.throw(
+            _("No enlaces un ECF Document cuando la factura original tiene un NCF tradicional."),
+            frappe.ValidationError,
+        )
+    if source.get("dgii_607_modified_ncf"):
+        try:
+            if validate_traditional_ncf(source.get("dgii_607_modified_ncf")) != modified_ncf:
+                frappe.throw(
+                    _("El NCF modificado debe coincidir con el NCF de la factura original."),
+                    frappe.ValidationError,
+                )
+        except ValueError as error:
+            frappe.throw(_(str(error)), frappe.ValidationError)
+
     return {
-        "modified_ecf_document": modified.name,
-        "modified_ecf_encf": modified.encf,
-        "modified_ecf_issue_date": modified.issue_date,
-        "modified_ecf_total": abs(Decimal(str(modified.grand_total or 0))),
+        "modified_ecf_encf": modified_ncf,
+        "modified_ecf_issue_date": original_invoice.posting_date,
+        "modified_ecf_total": abs(Decimal(str(original_invoice.grand_total or 0))),
     }
 
 

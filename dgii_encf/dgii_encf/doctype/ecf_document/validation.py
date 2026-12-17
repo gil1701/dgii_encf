@@ -1,9 +1,14 @@
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
+    PHYSICAL_RECEIPT_TYPES,
+)
+
 
 ECF_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
 ENCF_PATTERN = re.compile(r"^E(?P<ecf_type>\d{2})(?P<sequence>\d{10})$")
+TRADITIONAL_NCF_PATTERN = re.compile(r"^[AB][0-9]{2}(?:[0-9]{8}|[0-9]{10}|[0-9]{16})$")
 MAX_ENCF_SEQUENCE = 9_999_999_999
 
 
@@ -56,6 +61,18 @@ def validate_sales_invoice_note_fields(ecf_type, modification_code, modification
         raise ValueError("La razón de modificación de la nota e-CF no puede exceder 90 caracteres.")
 
     return code, reason
+
+
+def validate_traditional_ncf(value):
+    """Return a traditional A/B-series NCF accepted as a note reference."""
+    normalized_ncf = str(value or "").strip().upper()
+    if not TRADITIONAL_NCF_PATTERN.fullmatch(normalized_ncf):
+        raise ValueError(
+            "El NCF tradicional modificado debe ser de serie A o B y contener 11, 13 o 19 caracteres."
+        )
+    if f"B{normalized_ncf[1:3]}" not in PHYSICAL_RECEIPT_TYPES:
+        raise ValueError("El prefijo del NCF tradicional modificado no es un tipo DGII reconocido.")
+    return normalized_ncf
 
 
 def calculate_invoice_balance_after_notes(reference_total, notes):

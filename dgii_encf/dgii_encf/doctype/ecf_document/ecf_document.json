@@ -198,13 +198,13 @@
   {
    "fieldname": "modified_ecf_encf",
    "fieldtype": "Data",
-   "label": "e-NCF modificado",
+   "label": "NCF/e-NCF modificado",
    "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
   },
   {
    "fieldname": "modified_ecf_issue_date",
    "fieldtype": "Date",
-   "label": "Fecha del e-CF modificado",
+   "label": "Fecha de emisión del comprobante modificado",
    "depends_on": "eval:['33', '34'].includes(doc.ecf_type)"
   },
   {

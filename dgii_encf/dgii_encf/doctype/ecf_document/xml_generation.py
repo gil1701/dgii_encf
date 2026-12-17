@@ -6,6 +6,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import validate_encf
+from dgii_encf.dgii_encf.doctype.ecf_document.credit_note_dates import (
+    credit_note_indicator as _shared_credit_note_indicator,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
     is_contingency_replacement,
     validate_physical_receipt_number,
@@ -114,14 +117,6 @@ def build_ecf_xml(invoice, settings):
     if ecf_type in {"46", "47"} and buyer_foreign_id:
         buyer_rnc = ""
     buyer_name = str(_value(buyer, "name", "") or "").strip()
-    if ecf_type in {"31", "33", "34", "41", "45"} and (not buyer_rnc or not buyer_name):
-        raise ValueError(f"El e-CF {ecf_type} requiere RNC/Cédula y razón social del comprador.")
-    if ecf_type == "44" and not buyer_name:
-        raise ValueError("El e-CF 44 requiere la razón social del beneficiario del régimen especial.")
-    if ecf_type == "46" and (not buyer_name or not buyer_foreign_id):
-        raise ValueError("El e-CF 46 requiere razón social e identificación extranjera del comprador.")
-    if ecf_type == "47" and (not buyer_name or not buyer_foreign_id):
-        raise ValueError("El e-CF 47 requiere nombre e identificación del beneficiario no residente.")
 
     income_type = str(_value(settings, "income_type", "") or "").strip()
     income_required = ecf_type in {"31", "32", "33", "44", "45", "46"}
@@ -149,10 +144,6 @@ def build_ecf_xml(invoice, settings):
             foreign_grand_total = abs(foreign_grand_total)
         if abs(foreign_grand_total - foreign_totals["calculated_total"]) > Decimal("0.02"):
             raise ValueError("El total en moneda extranjera no coincide con los montos DGII calculados.")
-    if ecf_type == "32" and grand_total >= Decimal("250000") and (
-        not (buyer_rnc or buyer_foreign_id) or not buyer_name
-    ):
-        raise ValueError("El e-CF 32 de RD$250,000 o más requiere identificación y nombre del comprador.")
     if abs(grand_total - totals["calculated_total"]) > Decimal("0.02"):
         raise ValueError(
             "El total DGII calculado no coincide con el documento ERPNext. Revisa descuentos, impuestos adicionales y redondeos."
@@ -203,6 +194,37 @@ def build_ecf_xml(invoice, settings):
                 reference_total,
                 _value(reference, "previous_credit_note_totals", []) or [],
             )
+
+    reference_ecf_type = str(_value(reference, "ecf_type", "") or "").strip()
+    if not reference_ecf_type:
+        reference_number = str(_value(reference, "encf", "") or "").strip().upper()
+        if len(reference_number) >= 3 and reference_number.startswith("E") and reference_number[1:3].isdigit():
+            reference_ecf_type = reference_number[1:3]
+    buyer_identity_required = True
+    if ecf_type in {"33", "34"} and reference_ecf_type == "32":
+        modified_total = _value(reference, "total")
+        if modified_total is not None:
+            buyer_identity_required = _money(modified_total, "Total del e-CF modificado") >= RFCE_THRESHOLD_DOP
+
+    if ecf_type in {"31", "33", "34", "41", "45"} and buyer_identity_required:
+        buyer_identifier = buyer_rnc
+        if ecf_type in {"33", "34"} and reference_ecf_type == "32":
+            buyer_identifier = buyer_rnc or buyer_foreign_id
+        if not buyer_identifier or not buyer_name:
+            raise ValueError(
+                f"El e-CF {ecf_type} requiere RNC/Cédula o identificación extranjera y razón social del comprador."
+            )
+    if ecf_type == "44" and not buyer_name:
+        raise ValueError("El e-CF 44 requiere la razón social del beneficiario del régimen especial.")
+    if ecf_type == "46" and (not buyer_name or not buyer_foreign_id):
+        raise ValueError("El e-CF 46 requiere razón social e identificación extranjera del comprador.")
+    if ecf_type == "47" and (not buyer_name or not buyer_foreign_id):
+        raise ValueError("El e-CF 47 requiere nombre e identificación del beneficiario no residente.")
+    if ecf_type == "32" and grand_total >= RFCE_THRESHOLD_DOP and (
+        not (buyer_rnc or buyer_foreign_id) or not buyer_name
+    ):
+        raise ValueError("El e-CF 32 de RD$250,000 o más requiere identificación y nombre del comprador.")
+
     export_data = _value(generation_invoice, "export", {}) or {}
     if ecf_type == "46" and not _value(export_data, "destination_country"):
         raise ValueError("El e-CF 46 requiere el país de destino de la exportación.")
@@ -1154,12 +1176,7 @@ def _dgii_date(value):
 
 
 def _credit_note_indicator(issue_date, reference_date):
-    issue = _parse_date(issue_date, "Fecha de emisión")
-    reference = _parse_date(reference_date, "Fecha del e-CF modificado")
-    difference = (issue - reference).days
-    if difference < 0:
-        raise ValueError("La fecha del e-CF modificado no puede ser posterior a la fecha de emisión.")
-    return "0" if difference <= 30 else "1"
+    return _shared_credit_note_indicator(issue_date, reference_date)
 
 
 def validate_credit_note_xml_indicator(xml_content, issue_date, reference_date):

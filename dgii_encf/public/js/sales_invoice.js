@@ -27,6 +27,7 @@ frappe.ui.form.on("Sales Invoice", {
 	},
 	return_against(frm) {
 		ensure_native_return_outstanding_control_visible(frm);
+		set_default_credit_note_ecf_type(frm);
 		if (frm._dgii_electronic_invoicing_enabled !== false) {
 			populate_modified_ecf_from_return_against(frm);
 		}
@@ -52,7 +53,7 @@ function set_ecf_credit_note_action_label(frm) {
 	const base_label = __("Return / Credit Note");
 	const e34_label = `${base_label} (E34)`;
 	const has_electronic_source = Boolean(
-		frm.doc.dgii_encf && !cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)
+		(frm.doc.dgii_encf || frm.doc.dgii_607_ncf) && !cint(frm.doc.is_return) && !cint(frm.doc.is_debit_note)
 	);
 	const label = has_electronic_source ? e34_label : base_label;
 
@@ -215,9 +216,7 @@ function set_dgii_ecf_type_options(frm) {
 
 	frm.set_df_property("dgii_ecf_type", "options", options.join("\n"));
 	window.dgii_encf?.set_ecf_type_labels?.(frm);
-	if (frm.doc.docstatus === 0 && is_credit_note && String(frm.doc.dgii_ecf_type || "") !== "34") {
-		frm.set_value("dgii_ecf_type", "34");
-	} else if (
+	if (
 		frm.doc.docstatus === 0 &&
 		frm.doc.dgii_ecf_type &&
 		!options.includes(String(frm.doc.dgii_ecf_type))
@@ -228,13 +227,50 @@ function set_dgii_ecf_type_options(frm) {
 
 function set_default_credit_note_ecf_type(frm) {
 	if (
-		frm.doc.docstatus === 0 &&
-		cint(frm.doc.is_return) &&
-		!cint(frm.doc.is_debit_note) &&
-		String(frm.doc.dgii_ecf_type || "") !== "34"
-	) {
-		frm.set_value("dgii_ecf_type", "34");
+		frm.doc.docstatus !== 0 ||
+		!cint(frm.doc.is_return) ||
+		cint(frm.doc.is_debit_note)
+	) return;
+
+	const sourceName = frm.doc.return_against;
+	const requestId = (frm._dgii_credit_note_source_request || 0) + 1;
+	frm._dgii_credit_note_source_request = requestId;
+	if (!sourceName) {
+		if (frm.doc.dgii_ecf_type) frm.set_value("dgii_ecf_type", "");
+		if (frm.doc.dgii_modified_ecf_document) frm.set_value("dgii_modified_ecf_document", "");
+		if (frm.doc.dgii_607_modified_ncf) frm.set_value("dgii_607_modified_ncf", "");
+		return;
 	}
+
+	Promise.all([
+		frappe.db.get_value("ECF Document", { sales_invoice: sourceName }, "name"),
+		frappe.db.get_value("Sales Invoice", sourceName, "dgii_607_ncf"),
+	]).then(([ecfResponse, sourceResponse]) => {
+		if (
+			frm._dgii_credit_note_source_request !== requestId ||
+			frm.doc.return_against !== sourceName
+		) return;
+
+		const ecfName = ecfResponse.message?.name;
+		const sourceNcf = String(sourceResponse.message?.dgii_607_ncf || "").trim();
+		const ecfType = ecfName || sourceNcf ? "34" : "";
+		if (ecfName) {
+			if (frm.doc.dgii_modified_ecf_document !== ecfName) {
+				frm.set_value("dgii_modified_ecf_document", ecfName);
+			}
+			if (frm.doc.dgii_607_modified_ncf) frm.set_value("dgii_607_modified_ncf", "");
+		} else {
+			if (frm.doc.dgii_modified_ecf_document) frm.set_value("dgii_modified_ecf_document", "");
+			if (sourceNcf && frm.doc.dgii_607_modified_ncf !== sourceNcf) {
+				frm.set_value("dgii_607_modified_ncf", sourceNcf);
+			} else if (!sourceNcf && frm.doc.dgii_607_modified_ncf) {
+				frm.set_value("dgii_607_modified_ncf", "");
+			}
+		}
+		if (String(frm.doc.dgii_ecf_type || "") !== ecfType) {
+			frm.set_value("dgii_ecf_type", ecfType);
+		}
+	}).catch(() => {});
 }
 
 function ensure_draft_note_tables_editable(frm) {
