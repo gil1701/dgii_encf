@@ -45,6 +45,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "DGII Fiscal Report IR17 Payment",
                     "DGII IR2 Account Mapping",
                     "DGII IR2 Account Mapping Line",
+                    "DGII IR2 Catalog Line",
                     "DGII IR2 Workpaper",
                     "DGII IR2 Workpaper Line",
                     "DGII IR2 Workpaper Account",
@@ -85,6 +86,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "DGII Fiscal Report IR17 Payment": "Pago aplicado IR-17",
                 "DGII IR2 Account Mapping": "Mapeo de cuentas IR-2",
                 "DGII IR2 Account Mapping Line": "Cuenta y partida IR-2",
+                "DGII IR2 Catalog Line": "Catálogo de partidas IR-2",
                 "DGII IR2 Workpaper": "Papel de trabajo anual IR-2",
                 "DGII IR2 Workpaper Line": "Total de partida IR-2",
                 "DGII IR2 Workpaper Account": "Cuenta incluida en papel IR-2",
@@ -340,6 +342,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(
             set(hook_values["doc_events"]),
             {
+                "Account",
                 "Item",
                 "Sales Invoice",
                 "Purchase Invoice",
@@ -347,6 +350,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "Mode of Payment",
                 "ECF Minor Expense",
             },
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Account"]["validate"],
+            "dgii_encf.dgii_fiscal_reports.account_mapping.validate_account_ir2_mapping",
         )
         self.assertEqual(
             hook_values["doc_events"]["Item"]["before_validate"],
@@ -387,10 +394,15 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
-        self.assertEqual(hook_values["after_install"], setup_hook)
+        catalog_sync = "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines"
+        self.assertEqual(hook_values["after_install"], [setup_hook, catalog_sync])
         self.assertEqual(
             hook_values["after_migrate"],
-            [setup_hook, "dgii_encf.installation.schedule_legacy_payment_classification_cleanup"],
+            [
+                setup_hook,
+                "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
+                catalog_sync,
+            ],
         )
         self.assertEqual(hook_values["after_sync"], "dgii_encf.installation.verify_app_installation")
         inbound_api = (app_package / "dgii_encf" / "inbound_api.py").read_text(encoding="utf-8")

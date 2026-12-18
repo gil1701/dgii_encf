@@ -40,6 +40,7 @@ REQUIRED_DOCTYPES = {
     "DGII Fiscal Report IR17 Payment",
     "DGII IR2 Account Mapping",
     "DGII IR2 Account Mapping Line",
+    "DGII IR2 Catalog Line",
     "DGII IR2 Workpaper",
     "DGII IR2 Workpaper Line",
     "DGII IR2 Workpaper Account",

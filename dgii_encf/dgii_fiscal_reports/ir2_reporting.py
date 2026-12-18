@@ -2,6 +2,8 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from dgii_encf.dgii_fiscal_reports.ir2_catalog import validate_ir2_catalog_line
+
 
 BALANCE_SHEET_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
 INCOME_STATEMENT_ROOT_TYPES = frozenset({"Income", "Expense"})
@@ -56,7 +58,83 @@ def calculate_ir2_account_balances(entries, account_root_types, start_date, end_
 	}
 
 
-def build_ir2_workpaper(mapping_rows, account_balances, account_root_types):
+def get_ir2_mapping_rows(mapping_rows, account_rows, mapping_name):
+	"""Combine classifications stored on Account with legacy mapping table rows."""
+	result = []
+	legacy_by_account = defaultdict(list)
+	for row in mapping_rows or []:
+		mapping_row = {
+			"account": _clean(_get(row, "account")),
+			"annex_code": _clean(_get(row, "annex_code")).upper(),
+			"line_code": _clean(_get(row, "line_code")),
+			"line_label": _clean(_get(row, "line_label")),
+		}
+		result.append(mapping_row)
+		legacy_by_account[mapping_row["account"]].append(mapping_row)
+
+	for account_row in account_rows or []:
+		if _clean(_get(account_row, "dgii_ir2_account_mapping")) != _clean(mapping_name):
+			continue
+
+		account = _clean(_get(account_row, "name"))
+		account_mapping = {
+			"account": account,
+			"annex_code": _clean(_get(account_row, "dgii_ir2_annex_code")).upper(),
+			"line_code": _clean(_get(account_row, "dgii_ir2_line_code")),
+			"line_label": _clean(_get(account_row, "dgii_ir2_line_label")),
+		}
+		if not account or not all(
+			account_mapping[fieldname] for fieldname in ("annex_code", "line_code", "line_label")
+		):
+			raise ValueError(
+				f"Completa el anexo, el código y la descripción IR-2 en la cuenta {account or '(sin nombre)'}."
+			)
+
+		legacy_matches = legacy_by_account.get(account, [])
+		if legacy_matches:
+			if any(_mapping_signature(row) != _mapping_signature(account_mapping) for row in legacy_matches):
+				raise ValueError(
+					f"La cuenta {account} tiene una clasificación distinta en Account y en el mapeo IR-2; armoniza ambos datos."
+				)
+			continue
+		result.append(account_mapping)
+
+	return result
+
+
+def validate_ir2_account_mapping(account, mapping_company=None, mapping_version=None):
+	"""Validate the optional IR-2 classification stored on an Account document."""
+	mapping_name = _clean(_get(account, "dgii_ir2_account_mapping"))
+	annex_code = _clean(_get(account, "dgii_ir2_annex_code")).upper()
+	line_code = _clean(_get(account, "dgii_ir2_line_code"))
+	line_label = _clean(_get(account, "dgii_ir2_line_label"))
+	if not any((mapping_name, annex_code, line_code, line_label)):
+		return
+
+	account_name = _clean(_get(account, "name")) or "Account"
+	if _truthy(_get(account, "is_group")):
+		raise ValueError("No se pueden clasificar cuentas agrupadoras en el mapeo IR-2.")
+	if not mapping_name:
+		raise ValueError("Selecciona el mapeo IR-2 al que pertenece esta clasificación de cuenta.")
+	company = _clean(_get(account, "company"))
+	if not company or mapping_company != company:
+		raise ValueError("El mapeo IR-2 y la cuenta deben pertenecer a la misma empresa.")
+	if not annex_code or not line_code or not line_label:
+		raise ValueError(
+			f"Completa el anexo, el código y la descripción IR-2 de la cuenta {account_name}."
+		)
+	if annex_code not in IR2_ANNEXES:
+		raise ValueError(f"El anexo IR-2 {annex_code} no es válido.")
+	if mapping_version:
+		validate_ir2_catalog_line(mapping_version, annex_code, line_code, line_label)
+
+	root_type = _clean(_get(account, "root_type"))
+	allowed_root_types = BALANCE_SHEET_ROOT_TYPES if annex_code.startswith("A") else INCOME_STATEMENT_ROOT_TYPES
+	if root_type not in allowed_root_types:
+		raise ValueError(f"El anexo {annex_code} no corresponde al tipo de cuenta {root_type} de {account_name}.")
+
+
+def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form_version=None):
 	"""Build mapped line totals and auditable account details from ledger balances."""
 	seen_accounts = set()
 	line_labels = {}
@@ -71,6 +149,8 @@ def build_ir2_workpaper(mapping_rows, account_balances, account_root_types):
 		line_label = _clean(_get(row, "line_label"))
 		if not account or annex_code not in IR2_ANNEXES or not line_code or not line_label:
 			raise ValueError("Cada mapeo debe incluir cuenta, anexo, código y descripción de partida válidos.")
+		if form_version:
+			validate_ir2_catalog_line(form_version, annex_code, line_code, line_label)
 		if account in seen_accounts:
 			raise ValueError(f"La cuenta {account} no puede asignarse a más de una partida.")
 		seen_accounts.add(account)
@@ -175,6 +255,14 @@ def _get(row, fieldname, default=None):
 
 def _clean(value):
 	return str(value or "").strip()
+
+
+def _mapping_signature(row):
+	return (
+		_clean(_get(row, "annex_code")).upper(),
+		_clean(_get(row, "line_code")),
+		_clean(_get(row, "line_label")),
+	)
 
 
 def _line_order_key(value):

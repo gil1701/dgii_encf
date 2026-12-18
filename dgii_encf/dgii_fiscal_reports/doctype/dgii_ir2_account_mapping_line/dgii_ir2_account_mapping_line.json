@@ -2,12 +2,13 @@
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
- "field_order": ["account", "annex_code", "line_code", "line_label"],
+ "field_order": ["account", "annex_code", "line_catalog", "line_code", "line_label"],
  "fields": [
   {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Cuenta de detalle","options":"Account","reqd":1},
   {"fieldname":"annex_code","fieldtype":"Select","in_list_view":1,"label":"Anexo","options":"A1\nA2\nA3\nB1\nB2\nB3\nB4","reqd":1},
-  {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Código de partida/casilla","reqd":1},
-  {"fieldname":"line_label","fieldtype":"Data","in_list_view":1,"label":"Descripción oficial de la partida","reqd":1}
+  {"fieldname":"line_catalog","fieldtype":"Link","in_list_view":1,"label":"Partida oficial DGII","options":"DGII IR2 Catalog Line","description":"Busca por código o descripción; las opciones se filtran por la versión IR-2 y el anexo seleccionados."},
+  {"fieldname":"line_code","fieldtype":"Data","in_list_view":0,"label":"Código de partida/casilla","read_only":1,"reqd":1,"fetch_from":"line_catalog.line_code"},
+  {"fieldname":"line_label","fieldtype":"Data","in_list_view":0,"label":"Descripción oficial de la partida","read_only":1,"reqd":1,"fetch_from":"line_catalog.line_label"}
  ],
  "istable": 1,
  "module": "dgii_fiscal_reports",

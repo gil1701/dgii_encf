@@ -27,10 +27,10 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 25)
+        self.assertEqual(result["doctypes"], 26)
         self.assertGreater(result["custom_fields"], 0)
         self.assertEqual(result["print_formats"], 4)
-        self.assertGreaterEqual(database.exists.call_count, 25 + result["custom_fields"] + 4)
+        self.assertGreaterEqual(database.exists.call_count, 26 + result["custom_fields"] + 4)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -38,6 +38,7 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "DGII Fiscal Report IR17"),
             ("DocType", "DGII IR2 Account Mapping"),
             ("DocType", "DGII IR2 Account Mapping Line"),
+            ("DocType", "DGII IR2 Catalog Line"),
             ("DocType", "DGII IR2 Workpaper"),
             ("DocType", "DGII IR2 Workpaper Line"),
             ("DocType", "DGII IR2 Workpaper Account"),
@@ -47,6 +48,7 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "ECF Contingency Receipt"),
             ("DocType", "ECF Deferred Submission"),
             ("Custom Field", "Sales Invoice-dgii_ecf_type"),
+            ("Custom Field", "Account-dgii_ir2_catalog_line"),
             ("Custom Field", "Mode of Payment-dgii_encf_payment_method"),
             ("Custom Field", "Sales Invoice Payment-dgii_encf_payment_method"),
             ("Custom Field", "Payment Entry-dgii_payment_method"),
@@ -90,6 +92,8 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII IR-17 Papel de Trabajo",
             "DGII IR2 Account Mapping",
             "DGII IR2 Account Mapping Line",
+            "DGII IR2 Catalog Line",
+            "Account-dgii_ir2_catalog_line",
             "DGII IR2 Workpaper",
             "DGII IR2 Workpaper Line",
             "DGII IR2 Workpaper Account",

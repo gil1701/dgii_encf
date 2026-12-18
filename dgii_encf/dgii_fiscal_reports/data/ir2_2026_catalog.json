@@ -1,0 +1,1681 @@
+{
+  "version": "IR-2-2026",
+  "published_date": "2026-09-01",
+  "source_url": "https://www.dgii.gov.do/herramientas/formularios/formularioDeclaraciones/ISR/Personas%20Jur%C3%ADdicas/IR-2-2026.zip",
+  "activity_profiles": [
+    "Manufactura, Comercio, Agropecuaria",
+    "Hoteles y Afines",
+    "Bancos y Financieras",
+    "Compañías de Seguros",
+    "Instituciones Electricas"
+  ],
+  "annexes": {
+    "A1": {
+      "label": "Balance general — Manufactura, Comercio, Agropecuaria, Hoteles y Afines",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "CAJAS Y BANCOS"
+        },
+        {
+          "code": "1.2",
+          "label": "CUENTAS POR COBRAR A CLIENTES"
+        },
+        {
+          "code": "1.3",
+          "label": "CUENTAS POR COBRAR A RELACIONADOS"
+        },
+        {
+          "code": "1.4",
+          "label": "OTRAS CUENTAS POR COBRAR"
+        },
+        {
+          "code": "1.8",
+          "label": "OTROS INVENTARIOS"
+        },
+        {
+          "code": "1.9",
+          "label": "MERCANCÍAS EN TRÁNSITO"
+        },
+        {
+          "code": "1.10",
+          "label": "GASTOS PAGADOS POR ADELANTADO"
+        },
+        {
+          "code": "1.11",
+          "label": "OTROS ACTIVOS CORRIENTES"
+        },
+        {
+          "code": "1.12",
+          "label": "DIVIDENDOS A CUENTA ENTREGADOS EN EL EJERCICIO"
+        },
+        {
+          "code": "2.1",
+          "label": "EDIFICACIONES (CATEGORÍA I)"
+        },
+        {
+          "code": "2.2",
+          "label": "EDIFICACIONES DE EXPLOTACIONES AGROPECUARIAS (CATEGORÍA I)"
+        },
+        {
+          "code": "2.3",
+          "label": "AUTOMÓVILES Y EQUIPOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "2.4",
+          "label": "OTROS ACTIVOS FIJOS DEPRECIABLES (CATEGORÍA 3)"
+        },
+        {
+          "code": "2.5",
+          "label": "OTROS ACTIVOS FIJOS NO DEPRECIABLES (INCLUYE TERRENOS URBANOS)"
+        },
+        {
+          "code": "2.6",
+          "label": "OTROS ACTIVOS FIJOS NO DEPRECIABLES (INCLUYE TERRENOS RURALES)"
+        },
+        {
+          "code": "2.7",
+          "label": "REVALUACIÓN DE ACTIVOS"
+        },
+        {
+          "code": "3.1",
+          "label": "DEPÓSITOS"
+        },
+        {
+          "code": "3.2",
+          "label": "ACCIONES"
+        },
+        {
+          "code": "3.3",
+          "label": "OTRAS INVERSIONES"
+        },
+        {
+          "code": "4.1",
+          "label": "OTROS ACTIVOS NO AMORTIZABLES"
+        },
+        {
+          "code": "4.2",
+          "label": "IMPUESTO SOBRE LA RENTA DIFERIDO O ANTICIPADO"
+        },
+        {
+          "code": "4.3",
+          "label": "OTROS ACTIVOS AMORTIZABLES"
+        },
+        {
+          "code": "5.1",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA I)"
+        },
+        {
+          "code": "5.2",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS EDIFICACIONES AGROPECUARIAS (CATEGORÍA I)"
+        },
+        {
+          "code": "5.3",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "5.4",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "5.5",
+          "label": "PARA CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "5.6",
+          "label": "PROVISIÓN DE INVENTARIO"
+        },
+        {
+          "code": "5.7",
+          "label": "OTRAS PROVISIONES"
+        },
+        {
+          "code": "7.1",
+          "label": "PRÉSTAMOS"
+        },
+        {
+          "code": "7.2",
+          "label": "CUENTAS POR PAGAR"
+        },
+        {
+          "code": "7.3",
+          "label": "IMPUESTOS POR PAGAR"
+        },
+        {
+          "code": "7.4",
+          "label": "OTRAS CUENTAS POR PAGAR"
+        },
+        {
+          "code": "7.5",
+          "label": "COBROS ANTICIPADOS"
+        },
+        {
+          "code": "7.6",
+          "label": "APORTES PARA FUTURA CAPITALIZACIÓN"
+        },
+        {
+          "code": "8.1",
+          "label": "PRÉSTAMOS HIPOTECARIOS"
+        },
+        {
+          "code": "8.2",
+          "label": "PRÉSTAMOS COMERCIALES CON INSTITUCIONES FINANCIERAS LOCALES"
+        },
+        {
+          "code": "8.3",
+          "label": "PRÉSTAMOS COMERCIALES CON INSTITUCIONES FINANCIERAS DEL EXTERIOR"
+        },
+        {
+          "code": "8.4",
+          "label": "PRÉSTAMOS CON ENTIDADES RELACIONADAS LOCALES"
+        },
+        {
+          "code": "8.5",
+          "label": "PRÉSTAMOS CON ENTIDADES RELACIONADAS DEL EXTERIOR"
+        },
+        {
+          "code": "8.6",
+          "label": "PRÉSTAMOS CON ENTIDADES ACOGIDAS A REGÍMENES ESPECIALES"
+        },
+        {
+          "code": "8.7",
+          "label": "PRÉSTAMOS CON ORGANISMOS INTERNACIONALES"
+        },
+        {
+          "code": "8.8",
+          "label": "PRÉSTAMOS CON ACCIONISTAS"
+        },
+        {
+          "code": "10.1",
+          "label": "CAPITAL SUSCRITO Y PAGADO"
+        },
+        {
+          "code": "10.2",
+          "label": "RESERVA LEGAL"
+        },
+        {
+          "code": "10.3",
+          "label": "SUPERAVIT REVALUACIÓN DE ACTIVOS"
+        },
+        {
+          "code": "10.4",
+          "label": "BENEFICIOS (PÉRDIDAS) DE EJERCICIOS ANTERIORES"
+        },
+        {
+          "code": "10.5",
+          "label": "BENEFICIO (PÉRDIDA) DEL EJERCICIO ACTUAL"
+        },
+        {
+          "code": "10.6",
+          "label": "OTRAS RESERVAS"
+        }
+      ]
+    },
+    "A2": {
+      "label": "Balance general — Bancos y Financieras",
+      "items": [
+        {
+          "code": "1",
+          "label": "DISPONIBILIDADES"
+        },
+        {
+          "code": "2",
+          "label": "CARTERA DE CRÉDITOS"
+        },
+        {
+          "code": "3.1",
+          "label": "DEPÓSITOS"
+        },
+        {
+          "code": "3.2",
+          "label": "ACCIONES"
+        },
+        {
+          "code": "3.3",
+          "label": "OTRAS INVERSIONES"
+        },
+        {
+          "code": "4",
+          "label": "CUENTAS A RECIBIR"
+        },
+        {
+          "code": "5.1",
+          "label": "EDIFICACIONES (CATEGORÍA 1)"
+        },
+        {
+          "code": "5.2",
+          "label": "AUTOMÓVILES Y EQUIPOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "5.3",
+          "label": "OTROS ACTIVOS FIJOS DEPRECIABLES (CATEGORÍA 3)"
+        },
+        {
+          "code": "5.4",
+          "label": "OTROS ACTIVOS FIJOS NO DEPRECIABLES (INCLUYE TERRENOS)"
+        },
+        {
+          "code": "5.5",
+          "label": "REVALUACIÓN DE ACTIVOS"
+        },
+        {
+          "code": "6.1",
+          "label": "POR DISPONIBILIDADES"
+        },
+        {
+          "code": "6.2",
+          "label": "POR CARTERA DE CRÉDITOS"
+        },
+        {
+          "code": "6.3",
+          "label": "POR INVERSIONES"
+        },
+        {
+          "code": "6.4",
+          "label": "OTRAS"
+        },
+        {
+          "code": "7.1",
+          "label": "DEUDORES POR ACEPTACIONES"
+        },
+        {
+          "code": "7.2",
+          "label": "PAGOS ANTICIPADOS"
+        },
+        {
+          "code": "7.3",
+          "label": "IMPUESTO SOBRE LA RENTA DIFERIDO"
+        },
+        {
+          "code": "7.4",
+          "label": "OTROS CARGOS DIFERIDO"
+        },
+        {
+          "code": "7.5",
+          "label": "BIENES RECIBIDOS EN RECUPERACIÓN DE CRÉDITOS"
+        },
+        {
+          "code": "7.6",
+          "label": "BIENES DIVERSOS"
+        },
+        {
+          "code": "7.7",
+          "label": "PARTIDAS POR IMPUTAR"
+        },
+        {
+          "code": "8.1",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "8.2",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "8.3",
+          "label": "DEPRECIACIÓN ACUMULADA ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "8.4",
+          "label": "PROVISIÓN PARA CARTERA DE CRÉDITOS"
+        },
+        {
+          "code": "8.5",
+          "label": "PROVISIÓN PARA INVERSIONES"
+        },
+        {
+          "code": "8.6",
+          "label": "PROVISIÓN PARA ACTIVOS FIJOS"
+        },
+        {
+          "code": "8.7",
+          "label": "PROVISIÓN PARA OTROS ACTIVOS"
+        },
+        {
+          "code": "10.1",
+          "label": "DEPÓSITOS A LA VISTA"
+        },
+        {
+          "code": "10.2",
+          "label": "DEPÓSITOS DE AHORRO"
+        },
+        {
+          "code": "10.3",
+          "label": "DEPÓSITO A PLAZO"
+        },
+        {
+          "code": "10.4",
+          "label": "OTROS"
+        },
+        {
+          "code": "11.1",
+          "label": "BONOS"
+        },
+        {
+          "code": "11.2",
+          "label": "CÉDULAS HIPOTECARIA"
+        },
+        {
+          "code": "11.3",
+          "label": "CERTIFICADOS FINANCIEROS"
+        },
+        {
+          "code": "11.4",
+          "label": "OTROS VALORES EN CIRCULACIÓN"
+        },
+        {
+          "code": "12.1",
+          "label": "CON INSTITUCIONES FINANCIERAS LOCALES"
+        },
+        {
+          "code": "12.2",
+          "label": "CON INSTITUCIONES FINANCIERAS DEL EXTERIOR"
+        },
+        {
+          "code": "14.1",
+          "label": "ACREEDORES DIVERSOS"
+        },
+        {
+          "code": "14.2",
+          "label": "PROVISIONES PARA CONTINGENCIAS"
+        },
+        {
+          "code": "14.3",
+          "label": "OTRAS PROVISIONES"
+        },
+        {
+          "code": "14.4",
+          "label": "CARGOS POR PAGAR"
+        },
+        {
+          "code": "15.1",
+          "label": "IMPUESTO SOBRE LA RENTA DIFERIDO"
+        },
+        {
+          "code": "15.2",
+          "label": "INTERESES Y COMISIONES DEVENGADOS NO COBRADOS"
+        },
+        {
+          "code": "15.3",
+          "label": "PARTIDAS POR IMPUTAR"
+        },
+        {
+          "code": "15.4",
+          "label": "OTROS CRÉDITOS DIFERIDOS"
+        },
+        {
+          "code": "16",
+          "label": "FONDOS EN ADMINISTRACIÓN"
+        },
+        {
+          "code": "17",
+          "label": "OBLIGACIONES SUBORDINADAS"
+        },
+        {
+          "code": "18.1",
+          "label": "CAPITAL EN CIRCULACIÓN"
+        },
+        {
+          "code": "18.2",
+          "label": "RESERVA LEGAL BANCARIA"
+        },
+        {
+          "code": "18.3",
+          "label": "OTROS APORTES PATRIMONIALES NO CAPITALIZADOS"
+        },
+        {
+          "code": "18.4",
+          "label": "RESERVAS PATRIMONIALES"
+        },
+        {
+          "code": "18.5",
+          "label": "REVALUACIÓN DE ACTIVOS"
+        },
+        {
+          "code": "18.6",
+          "label": "BENEFICIO (PÉRDIDAS) DE EJERCICIOS ANTERIORES"
+        },
+        {
+          "code": "18.7",
+          "label": "BENEFICIO (PÉRDIDAS) DEL EJERCICIO ACTUAL"
+        }
+      ]
+    },
+    "A3": {
+      "label": "Balance general — Compañías de Seguros",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "Depósitos"
+        },
+        {
+          "code": "1.2",
+          "label": "Acciones"
+        },
+        {
+          "code": "1.3",
+          "label": "Otras Inversiones"
+        },
+        {
+          "code": "2.1",
+          "label": "Caja General"
+        },
+        {
+          "code": "2.2",
+          "label": "Cuentas Corrientes"
+        },
+        {
+          "code": "2.3",
+          "label": "Cuentas de Ahorros"
+        },
+        {
+          "code": "3.1",
+          "label": "Primas, Cuentas y Documentos por cobrar"
+        },
+        {
+          "code": "3.2",
+          "label": "Otros"
+        },
+        {
+          "code": "4",
+          "label": "DEUDORES POR REASEGUROS"
+        },
+        {
+          "code": "5",
+          "label": "GASTOS PAGADOS POR ADELANTADO Y COBRO DIFER."
+        },
+        {
+          "code": "6.1",
+          "label": "Edificaciones (Categoría 1)"
+        },
+        {
+          "code": "6.2",
+          "label": "Automóviles y Equipos (Categoría 2)"
+        },
+        {
+          "code": "6.3",
+          "label": "Otros Activos Fijos Depreciables (Categoría 3)"
+        },
+        {
+          "code": "6.4",
+          "label": "Otros Activos Fijos No Despreciables ( Incluye Terrenos)"
+        },
+        {
+          "code": "6.5",
+          "label": "Revaluación de Activos"
+        },
+        {
+          "code": "7.1",
+          "label": "Impuesto sobre la Renta Diferido o Anticipado"
+        },
+        {
+          "code": "7.2",
+          "label": "Otros Activos"
+        },
+        {
+          "code": "8.1",
+          "label": "Depreciación Acumulada Activos Fijos (Categoría 1)"
+        },
+        {
+          "code": "8.2",
+          "label": "Depreciación Acumulada Activos Fijos (Categoría 2)"
+        },
+        {
+          "code": "8.3",
+          "label": "Depreciación Acumulada Activos Fijos (Categoría 3)"
+        },
+        {
+          "code": "8.4",
+          "label": "Provisión para Inversiones"
+        },
+        {
+          "code": "8.5",
+          "label": "Otras Provisiones"
+        },
+        {
+          "code": "10.1",
+          "label": "Reservas Matemáticas"
+        },
+        {
+          "code": "10.2",
+          "label": "Reservas de Primas no Devengadas"
+        },
+        {
+          "code": "10.3",
+          "label": "Reservas Especificas"
+        },
+        {
+          "code": "11",
+          "label": "OBLIGACIONES POR REASEGUROS"
+        },
+        {
+          "code": "12.1",
+          "label": "Comisiones sobre Primas no devengadas"
+        },
+        {
+          "code": "13.1",
+          "label": "Con Instituciones Financieras Locales"
+        },
+        {
+          "code": "13.2",
+          "label": "Con Instituciones Financieras Del Exterior"
+        },
+        {
+          "code": "13.3",
+          "label": "Con Entidades Relacionadas Locales"
+        },
+        {
+          "code": "13.4",
+          "label": "Con Entidades Relacionadas Del Exterior"
+        },
+        {
+          "code": "14",
+          "label": "ACUMULACIONES POR PAGAR"
+        },
+        {
+          "code": "15",
+          "label": "PAGOS RECIBIDOS POR ADELANTADO"
+        },
+        {
+          "code": "16",
+          "label": "OTROS PASIVOS"
+        },
+        {
+          "code": "17.1",
+          "label": "Capital Suscrito y Pagado"
+        },
+        {
+          "code": "17.2",
+          "label": "Reservas"
+        },
+        {
+          "code": "17.3",
+          "label": "Revalución de Activos"
+        },
+        {
+          "code": "17.4",
+          "label": "Beneficios (pérdidas) de ejercicios anteriores"
+        },
+        {
+          "code": "17.5",
+          "label": "Beneficio (pérdidas) del ejercicio actual"
+        }
+      ]
+    },
+    "B1": {
+      "label": "Estado de resultados — Manufactura, Comercio y Agropecuaria",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "INGRESOS VENTAS LOCALES"
+        },
+        {
+          "code": "1.2",
+          "label": "INGRESOS EXPORTACIONES"
+        },
+        {
+          "code": "1.3",
+          "label": "DEVOLUCIONES S/VENTA (-)"
+        },
+        {
+          "code": "1.4",
+          "label": "DESCUENTO S/VENTA (-)"
+        },
+        {
+          "code": "1.5",
+          "label": "OTROS INGRESOS"
+        },
+        {
+          "code": "2.1",
+          "label": "INTERESES PERCIBIDOS POR INVERSIONES FINANCIERAS EN INSTITUCIONES REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "2.2",
+          "label": "INTERESES PERCIBIDOS POR INVERSIONES FINANCIERAS DE INSTITUCIONES NO REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "2.3",
+          "label": "POR DIVIDENDOS"
+        },
+        {
+          "code": "2.4",
+          "label": "INTERESES POR PRESTAMOS CON ENTIDADES RELACIONADAS"
+        },
+        {
+          "code": "2.5",
+          "label": "INTERESES POR PRESTAMOS CON ENTIDADES NO RELACIONADAS"
+        },
+        {
+          "code": "2.6",
+          "label": "OTROS INGRESOS FINANCIEROS"
+        },
+        {
+          "code": "3.1",
+          "label": "POR VENTAS DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "3.2",
+          "label": "POR VENTAS DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "3.3",
+          "label": "POR DIFERENCIAS POSITIVAS CAMBIARIAS"
+        },
+        {
+          "code": "3.4",
+          "label": "INGRESOS CORRESPONDIENTES A OTROS EJERCICIOS"
+        },
+        {
+          "code": "3.5",
+          "label": "OTROS INGRESOS EXTRAORDINARIOS"
+        },
+        {
+          "code": "6.1",
+          "label": "SUELDOS Y SALARIOS"
+        },
+        {
+          "code": "6.2",
+          "label": "RETRIBUCIONES COMPLEMENTARIAS"
+        },
+        {
+          "code": "6.3",
+          "label": "SEGUROS"
+        },
+        {
+          "code": "6.4",
+          "label": "APORTACION SEGURIDAD SOCIAL"
+        },
+        {
+          "code": "6.5",
+          "label": "APORTE INFOTEP"
+        },
+        {
+          "code": "6.6",
+          "label": "OTROS GASTOS DE PERSONAL"
+        },
+        {
+          "code": "6.7",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "7.1",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS FíSICAS)"
+        },
+        {
+          "code": "7.2",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS MORALES)"
+        },
+        {
+          "code": "7.3",
+          "label": "HONORARIOS POR SERVICIOS DEL EXTERIOR (LEY No. 392-07)"
+        },
+        {
+          "code": "7.4",
+          "label": "HONORARIOS POR SERVICIOS DEL EXTERIOR (PERSONAS FíSICAS Y MORALES)"
+        },
+        {
+          "code": "7.5",
+          "label": "SEGURIDAD, MENSAJERíA, TRANSPORTES Y OTROS SERVICIOS (PERSONAS FíSICAS)"
+        },
+        {
+          "code": "7.6",
+          "label": "SEGURIDAD, MENSAJERíA, TRANSPORTES Y OTROS SERVICIOS (PERSONAS MORALES)"
+        },
+        {
+          "code": "7.7",
+          "label": "OTROS GASTOS POR TRABAJOS, SUMINISTROS Y SERVICIOS"
+        },
+        {
+          "code": "7.8",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "8.1",
+          "label": "DE INMUEBLES (A PERSONAS FíSICAS)"
+        },
+        {
+          "code": "8.2",
+          "label": "DE INMUEBLES (A PERSONAS MORALES)"
+        },
+        {
+          "code": "8.3",
+          "label": "OTROS ARRENDAMIENTOS"
+        },
+        {
+          "code": "8.4",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "9.1",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "9.2",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "9.3",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "9.4",
+          "label": "REPARACIONES DE ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "9.5",
+          "label": "REPARACIONES DE ACTIVOS FIJOS (CATEGORÍA 2 y 3)"
+        },
+        {
+          "code": "9.6",
+          "label": "MANTENIMIENTO DE LOS ACTIVOS FIJOS"
+        },
+        {
+          "code": "9.7",
+          "label": "AMORTIZACIÓN BIENES INTANGIBLES"
+        },
+        {
+          "code": "9.8",
+          "label": "AMORTIZACIÓN MEJORAS EN PROPIEDADES ARRENDADAS"
+        },
+        {
+          "code": "9.9",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "10.1",
+          "label": "RELACIONES PÚBLICAS"
+        },
+        {
+          "code": "10.2",
+          "label": "PUBLICIDAD"
+        },
+        {
+          "code": "10.3",
+          "label": "VIAJES"
+        },
+        {
+          "code": "10.4",
+          "label": "DONACIONES"
+        },
+        {
+          "code": "10.5",
+          "label": "DONACIONES A PROINDUSTRIA (LEY No. 392-07)"
+        },
+        {
+          "code": "10.6",
+          "label": "OTROS GASTOS DE REPRESENTACIÓN"
+        },
+        {
+          "code": "10.7",
+          "label": "PROMOCIONES"
+        },
+        {
+          "code": "10.8",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "11.1",
+          "label": "PRIMAS DE SEGUROS"
+        },
+        {
+          "code": "11.2",
+          "label": "CUOTAS Y OTRAS CONTRIBUCIONES"
+        },
+        {
+          "code": "11.4",
+          "label": "DESTRUCCIÓN DE INVENTARIO AUTORIZADO POR DGII"
+        },
+        {
+          "code": "12.1",
+          "label": "POR PRÉSTAMOS CON INSTITUCIONES FINANCIERAS LOCALES"
+        },
+        {
+          "code": "12.2",
+          "label": "POR PRÉSTAMOS CON ENTIDADES DEL EXTERIOR"
+        },
+        {
+          "code": "12.3",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS LOCALES"
+        },
+        {
+          "code": "12.4",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS DEL EXTERIOR"
+        },
+        {
+          "code": "12.5",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS"
+        },
+        {
+          "code": "12.6",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS LOCALES"
+        },
+        {
+          "code": "12.7",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS EN EL EXTERIOR"
+        },
+        {
+          "code": "12.8",
+          "label": "POR RETENCIÓN DE IMPUESTO A LA EMISIÓN DE CHEQUES Y PAGOS POR TRANSFERENCIAS ELECTRÓNICAS. (.0020)"
+        },
+        {
+          "code": "12.9",
+          "label": "POR PRÉSTAMOS CON ENTIDADES ACOGIDAS A REGÍMENES ESPECIALES"
+        },
+        {
+          "code": "12.10",
+          "label": "OTROS GASTOS FINANCIEROS"
+        },
+        {
+          "code": "13.1",
+          "label": "POR PÉRDIDAS EN VENTAS DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "13.2",
+          "label": "POR PÉRDIDAS EN VENTAS DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "13.3",
+          "label": "PÉRDIDAS POR CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "13.4",
+          "label": "PROVISIÓN CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "13.5",
+          "label": "POR DIFERENCIAS NEGATIVAS CAMBIARIAS"
+        },
+        {
+          "code": "13.6",
+          "label": "OTROS GASTOS EXTRAORDINARIOS"
+        },
+        {
+          "code": "13.7",
+          "label": "PROVISIÓN DE INVENTARIO"
+        },
+        {
+          "code": "13.8",
+          "label": "OTRAS PROVISIONES"
+        }
+      ]
+    },
+    "B2": {
+      "label": "Estado de resultados — Bancos y Financieras",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "INTERESES Y COMISIONES POR OPERACIONES DE CRÉDITOS"
+        },
+        {
+          "code": "1.2",
+          "label": "INTERESES COBRADOS POR INVERSIONES EN EL BANCO CENTRAL"
+        },
+        {
+          "code": "1.3",
+          "label": "INTERESES COBRADOS POR INVERSIONES EN OTRAS ENTIDADES"
+        },
+        {
+          "code": "1.4",
+          "label": "INTERESES COBRADOS POR BONOS EMITIDOS POR EL ESTADO DOMINICANO"
+        },
+        {
+          "code": "2.1",
+          "label": "POR DISPONIBILIDADES"
+        },
+        {
+          "code": "2.2",
+          "label": "POR CUENTAS A RECIBIR"
+        },
+        {
+          "code": "2.3",
+          "label": "COMISIONES POR SERVICIOS"
+        },
+        {
+          "code": "2.4",
+          "label": "OTROS INGRESOS OPERACIONALES"
+        },
+        {
+          "code": "2.5",
+          "label": "DIVERSOS"
+        },
+        {
+          "code": "3.1",
+          "label": "RECUPERACIÓN DE ACTIVOS CASTIGADOS"
+        },
+        {
+          "code": "3.2",
+          "label": "DISMINUCIÓN DE PROVISIONES POR ACTIVOS RIESGOSOS"
+        },
+        {
+          "code": "3.3",
+          "label": "POR INVERSIONES NO FINANCIERAS"
+        },
+        {
+          "code": "3.4",
+          "label": "POR VENTAS DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "3.5",
+          "label": "POR VENTAS DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "3.6",
+          "label": "POR DIVIDENDOS"
+        },
+        {
+          "code": "3.7",
+          "label": "OTROS"
+        },
+        {
+          "code": "4",
+          "label": "INGRESOS EXTRAORDINARIOS"
+        },
+        {
+          "code": "5",
+          "label": "INGRESOS DE EJERCICIOS ANTERIORES"
+        },
+        {
+          "code": "7.1",
+          "label": "SUELDOS Y SALARIOS"
+        },
+        {
+          "code": "7.2",
+          "label": "RETRIBUCIONES COMPLEMENTARIAS"
+        },
+        {
+          "code": "7.3",
+          "label": "SEGUROS"
+        },
+        {
+          "code": "7.4",
+          "label": "APORTACIONES PLANES DE PENSIONES"
+        },
+        {
+          "code": "7.5",
+          "label": "OTROS GASTOS DE PERSONAL"
+        },
+        {
+          "code": "8.1",
+          "label": "POR OBLIGACIONES FINANCIERAS"
+        },
+        {
+          "code": "8.2",
+          "label": "POR ACREEDORES Y PROVISIONES DIVERSAS"
+        },
+        {
+          "code": "8.3",
+          "label": "COMISIONES POR SERVICIOS"
+        },
+        {
+          "code": "8.4",
+          "label": "POR CAMBIO DE DIVISAS"
+        },
+        {
+          "code": "8.5",
+          "label": "DIVERSOS"
+        },
+        {
+          "code": "9.1",
+          "label": "INTERESES DE CAPTACIONES"
+        },
+        {
+          "code": "9.2",
+          "label": "INTERESES Y COMISIONES POR FINANCIAMIENTOS OBTENIDOS CON INSTITUCIONES FINANCIERAS DEL PAÍS"
+        },
+        {
+          "code": "9.3",
+          "label": "INTERESES Y COMISIONES POR FINANCIAMIENTOS OBTENIDOS CON INSTITUCIONES FINANCIERAS DEL EXTERIOR"
+        },
+        {
+          "code": "10.1",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "10.2",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS MORALES)"
+        },
+        {
+          "code": "10.3",
+          "label": "HONORARIOS POR SERVICIOS DEL EXTERIOR (PERSONAS FÍSICAS Y MORALES)"
+        },
+        {
+          "code": "10.4",
+          "label": "SEGURIDAD, MENSAJERÍA, TRANSPORTE Y OTROS SERVICIOS (PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "10.5",
+          "label": "SEGURIDAD, MENSAJERÍA, TRANSPORTE Y OTROS SERVICIOS (PERSONAS MORALES)"
+        },
+        {
+          "code": "10.6",
+          "label": "OTROS GASTOS"
+        },
+        {
+          "code": "11.1",
+          "label": "DE INMUEBLES (A PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "11.2",
+          "label": "DE INMUEBLES (A PERSONAS MORALES)"
+        },
+        {
+          "code": "11.3",
+          "label": "OTROS ARRENDAMIENTOS"
+        },
+        {
+          "code": "12.1",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "12.2",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "12.3",
+          "label": "DEPRECIACIÓN DE ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "12.4",
+          "label": "REPARACIONES ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "12.5",
+          "label": "REPARACIONES ACTIVOS FIJOS (CATEGORÍA 2 y 3)"
+        },
+        {
+          "code": "12.6",
+          "label": "MANTENIMIENTO DE LOS ACTIVOS FIJOS"
+        },
+        {
+          "code": "12.7",
+          "label": "OTROS GASTOS"
+        },
+        {
+          "code": "13.1",
+          "label": "RELACIONES PÚBLICAS"
+        },
+        {
+          "code": "13.2",
+          "label": "PUBLICIDAD"
+        },
+        {
+          "code": "13.3",
+          "label": "VIAJES"
+        },
+        {
+          "code": "13.4",
+          "label": "DONACIONES"
+        },
+        {
+          "code": "13.5",
+          "label": "OTROS"
+        },
+        {
+          "code": "13.6",
+          "label": "PROMOCIONES"
+        },
+        {
+          "code": "14.1",
+          "label": "PRIMAS DE SEGUROS"
+        },
+        {
+          "code": "14.2",
+          "label": "CUOTAS Y OTRAS CONTRIBUCIONES"
+        },
+        {
+          "code": "14.3",
+          "label": "IMPUESTO PAGADO POR CONCEPTO DE ACTIVOS FINANCIEROS PRODUCTIVOS NETOS"
+        },
+        {
+          "code": "15.1",
+          "label": "POR PROVISIONES DE ACTIVOS RIESGOSOS"
+        },
+        {
+          "code": "15.2",
+          "label": "POR INVERSIONES NO FINANCIERAS"
+        },
+        {
+          "code": "15.3",
+          "label": "POR BIENES RECIBIDOS EN RECUPERACION DE CRÉDITOS"
+        },
+        {
+          "code": "15.4",
+          "label": "POR PÉRDIDA EN VENTAS DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "15.5",
+          "label": "POR PÉRDIDA EN VENTA DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "15.6",
+          "label": "GASTOS DE EJERCICIOS ANTERIORES"
+        },
+        {
+          "code": "15.7",
+          "label": "POR BIENES DIVERSOS"
+        },
+        {
+          "code": "15.8",
+          "label": "OTROS"
+        }
+      ]
+    },
+    "B3": {
+      "label": "Estado de resultados — Compañías de Seguros",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "SUSCRITAS"
+        },
+        {
+          "code": "1.2",
+          "label": "CEDIDAS"
+        },
+        {
+          "code": "1.3",
+          "label": "NO DEVENGADAS"
+        },
+        {
+          "code": "2.1",
+          "label": "RECIBIDAS POR REASEGUROS"
+        },
+        {
+          "code": "2.2",
+          "label": "ADICIONALES O DE CONTIGENCIAS"
+        },
+        {
+          "code": "2.3",
+          "label": "NO DEVENGADAS"
+        },
+        {
+          "code": "3.1",
+          "label": "PRODUCTO DE INVERSIONES Y FIANZAS DE GARANTÍA"
+        },
+        {
+          "code": "3.2",
+          "label": "INTERESES PERCIBIDOS POR INVERSIONES FINANCIERAS EN INSTITUCIONES REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "3.3",
+          "label": "INTERESES PERCIBIDOS POR INVERSIONES FINANCIERAS EN INSTITUCIONES NO REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "3.4",
+          "label": "POR DIVIDENDOS"
+        },
+        {
+          "code": "3.5",
+          "label": "POR PRÉSTAMOS"
+        },
+        {
+          "code": "3.6",
+          "label": "INGRESOS FINANCIEROS"
+        },
+        {
+          "code": "3.7",
+          "label": "POR VENTAS DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "3.8",
+          "label": "POR VENTAS DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "3.9",
+          "label": "POR DIFERENCIAS POSITIVAS CAMBIARIAS"
+        },
+        {
+          "code": "3.10",
+          "label": "INGRESOS CORRESPONDIENTES A OTROS EJERCICIOS"
+        },
+        {
+          "code": "3.11",
+          "label": "INGRESOS POR SALVAMENTO"
+        },
+        {
+          "code": "3.12",
+          "label": "OTROS"
+        },
+        {
+          "code": "5.1",
+          "label": "RECLAMACIONES PAGADAS"
+        },
+        {
+          "code": "5.2",
+          "label": "RECLAMACIONES ACUMULADAS"
+        },
+        {
+          "code": "5.3",
+          "label": "A CARGO DE REASEGURADORES"
+        },
+        {
+          "code": "5.4",
+          "label": "RECLAMACIONES PAGADAS A ASEGURADOS (PROVIENE DE LA CASILLA MONTO TOTAL CALCULADO DEL FORMATO 615)"
+        },
+        {
+          "code": "6",
+          "label": "COMISIONES PAGADAS (PROVIENE DE LA CASILLA MONTO TOTAL CALCULADO DEL FORMATO 616)"
+        },
+        {
+          "code": "7.1",
+          "label": "SUELDOS Y SALARIOS"
+        },
+        {
+          "code": "7.2",
+          "label": "RETRIBUCIONES COMPLEMENTARIAS"
+        },
+        {
+          "code": "7.3",
+          "label": "SEGUROS"
+        },
+        {
+          "code": "7.4",
+          "label": "APORTACIONES PLANES DE PENSIONES"
+        },
+        {
+          "code": "7.5",
+          "label": "OTROS GASTOS DE PERSONAL"
+        },
+        {
+          "code": "7.6",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES"
+        },
+        {
+          "code": "7.7",
+          "label": "HONORARIOS POR SERVICIOS DEL EXTERIOR"
+        },
+        {
+          "code": "7.8",
+          "label": "SEGURIDAD, MENSAJERÍA, TRANSPORTE Y OTROS SERVICIOS"
+        },
+        {
+          "code": "7.9",
+          "label": "RELACIONES PÚBLICAS"
+        },
+        {
+          "code": "7.10",
+          "label": "PUBLICIDAD"
+        },
+        {
+          "code": "7.11",
+          "label": "VIAJES"
+        },
+        {
+          "code": "7.12",
+          "label": "DONACIONES"
+        },
+        {
+          "code": "7.13",
+          "label": "PRIMAS DE SEGUROS"
+        },
+        {
+          "code": "7.14",
+          "label": "CUOTAS Y OTRAS CONTRIBUCIONES"
+        },
+        {
+          "code": "7.15",
+          "label": "GASTOS DE REPRESENTACIÓN"
+        },
+        {
+          "code": "7.16",
+          "label": "OTROS GASTOS"
+        },
+        {
+          "code": "8.1",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "8.2",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "8.3",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "8.4",
+          "label": "REPARACIONES ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "8.5",
+          "label": "REPARACIONES ACTIVOS FIJOS (CATEGORÍA 2 y 3)"
+        },
+        {
+          "code": "8.6",
+          "label": "MANTENIMIENTO DE LOS ACTIVOS FIJOS"
+        },
+        {
+          "code": "9.1",
+          "label": "DE INMUEBLES (A PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "9.2",
+          "label": "DE INMUEBLES (A PERSONAS MORALES)"
+        },
+        {
+          "code": "9.3",
+          "label": "OTROS ARRENDAMIENTOS"
+        },
+        {
+          "code": "10.1",
+          "label": "POR PRÉSTAMOS CON ENTIDADES DEL EXTERIOR"
+        },
+        {
+          "code": "10.2",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS LOCALES"
+        },
+        {
+          "code": "10.3",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS DEL EXTERIOR"
+        },
+        {
+          "code": "10.4",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS LOCALES"
+        },
+        {
+          "code": "10.5",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS EN EL EXTERIOR"
+        },
+        {
+          "code": "10.6",
+          "label": "PROMOCIONES"
+        },
+        {
+          "code": "10.7",
+          "label": "POR RETENCIÓN DE IMPUESTO A LA EMISIÓN DE CHEQUES Y PAGOS POR TRANSFERENCIAS ELECTRÓNICAS (.0012)"
+        },
+        {
+          "code": "10.8",
+          "label": "OTROS GASTOS FINANCIEROS"
+        },
+        {
+          "code": "11.1",
+          "label": "PÉRDIDA EN VENTA DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "11.2",
+          "label": "PÉRDIDA EN VENTA DE ACTIVO DEPRECIABLE"
+        },
+        {
+          "code": "11.3",
+          "label": "CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "11.4",
+          "label": "POR DIFERENCIAS NEGATIVAS CAMBIARIAS"
+        },
+        {
+          "code": "11.5",
+          "label": "OTROS"
+        }
+      ]
+    },
+    "B4": {
+      "label": "Estado de resultados — Hoteles y Afines",
+      "items": [
+        {
+          "code": "1.1",
+          "label": "INGRESOS PAQUETES TODO INCLUIDO"
+        },
+        {
+          "code": "1.2",
+          "label": "HABITACIONES"
+        },
+        {
+          "code": "1.3",
+          "label": "ALIMENTOS Y BEBIDAS"
+        },
+        {
+          "code": "1.4",
+          "label": "DEPARTAMENTOS DE TELÉFONOS"
+        },
+        {
+          "code": "1.5",
+          "label": "DEPARTAMENTO MENORES, ALQUILERES Y OTROS INGRESOS"
+        },
+        {
+          "code": "2.1",
+          "label": "POR INVERSIONES FINANCIERAS EN INSTITUCIONES REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "2.2",
+          "label": "POR INVERSIONES FINANCIERAS DE INSTITUCIONES NO REGULADAS POR LAS AUTORIDADES MONETARIAS."
+        },
+        {
+          "code": "2.3",
+          "label": "POR DIVIDENDOS"
+        },
+        {
+          "code": "2.4",
+          "label": "POR PRÉSTAMOS"
+        },
+        {
+          "code": "2.5",
+          "label": "INGRESOS FINANCIEROS"
+        },
+        {
+          "code": "3.1",
+          "label": "POR VENTA DE ACTIVOS DEPRECIABLES"
+        },
+        {
+          "code": "3.2",
+          "label": "POR VENTAS DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "3.3",
+          "label": "POR DIFERENCIAS POSITIVAS CAMBIARIAS"
+        },
+        {
+          "code": "3.4",
+          "label": "INGRESOS CORRESPONDIENTES A OTROS EJERCICIOS"
+        },
+        {
+          "code": "3.5",
+          "label": "OTROS INGRESOS EXTRAORDINARIOS"
+        },
+        {
+          "code": "6.1",
+          "label": "SUELDOS Y SALARIOS"
+        },
+        {
+          "code": "6.2",
+          "label": "RETRIBUCIONES COMPLEMENTARIAS"
+        },
+        {
+          "code": "6.3",
+          "label": "SEGUROS"
+        },
+        {
+          "code": "6.4",
+          "label": "APORTACIONES PLANES DE PENSIONES"
+        },
+        {
+          "code": "6.5",
+          "label": "OTROS GASTOS DE PERSONAL"
+        },
+        {
+          "code": "6.6",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "7.1",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "7.2",
+          "label": "HONORARIOS POR SERVICIOS PROFESIONALES (PERSONAS MORALES)"
+        },
+        {
+          "code": "7.3",
+          "label": "HONORARIOS POR SERVICIOS DEL EXTERIOR"
+        },
+        {
+          "code": "7.4",
+          "label": "SEGURIDAD, MENSAJERÍA, TRANSPORTE Y OTROS SERVICIOS (PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "7.5",
+          "label": "SEGURIDAD, MENSAJERÍA, TRANSPORTE Y OTROS SERVICIOS (PERSONAS MORALES)"
+        },
+        {
+          "code": "7.6",
+          "label": "OTROS GASTOS POR TRABAJOS, SUMINISTROS Y SERVICIOS"
+        },
+        {
+          "code": "7.7",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "8.1",
+          "label": "DE INMUEBLES (A PERSONAS FÍSICAS)"
+        },
+        {
+          "code": "8.2",
+          "label": "DE INMUEBLE (A PERSONAS MORALES)"
+        },
+        {
+          "code": "8.3",
+          "label": "OTROS ARREDAMIENTOS"
+        },
+        {
+          "code": "8.4",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "9.1",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "9.2",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 2)"
+        },
+        {
+          "code": "9.3",
+          "label": "DEPRECIACIÓN ACTIVOS FIJOS (CATEGORÍA 3)"
+        },
+        {
+          "code": "9.4",
+          "label": "REPARACIONES ACTIVOS FIJOS (CATEGORÍA 1)"
+        },
+        {
+          "code": "9.5",
+          "label": "REPARACIONES ACTIVOS (CATEGORÍA 2 y 3)"
+        },
+        {
+          "code": "9.6",
+          "label": "MANTENIMIENTO DE LOS ACTIVOS FIJOS"
+        },
+        {
+          "code": "9.7",
+          "label": "OTROS GASTOS"
+        },
+        {
+          "code": "9.8",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "10.1",
+          "label": "RELACIONES PÚBLICAS"
+        },
+        {
+          "code": "10.2",
+          "label": "PUBLICIDAD"
+        },
+        {
+          "code": "10.3",
+          "label": "VIAJES"
+        },
+        {
+          "code": "10.4",
+          "label": "DONACIONES"
+        },
+        {
+          "code": "10.5",
+          "label": "GASTOS DE REPRESENTACIÓN"
+        },
+        {
+          "code": "10.6",
+          "label": "ITBIS PAGADO EN PROPORCIONALIDAD"
+        },
+        {
+          "code": "11.1",
+          "label": "PRIMAS DE SEGUROS"
+        },
+        {
+          "code": "11.2",
+          "label": "CUOTAS Y OTRAS CONTRIBUCIONES"
+        },
+        {
+          "code": "12.1",
+          "label": "POR PRÉSTAMOS CON INSTITUCIONES FINANCIERAS LOCALES"
+        },
+        {
+          "code": "12.2",
+          "label": "POR PRÉSTAMOS CON ENTIDADES DEL EXTERIOR"
+        },
+        {
+          "code": "12.3",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS LOCALES"
+        },
+        {
+          "code": "12.4",
+          "label": "POR PRÉSTAMOS CON ENTIDADES RELACIONADAS DEL EXTERIOR"
+        },
+        {
+          "code": "12.5",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS"
+        },
+        {
+          "code": "12.6",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS LOCALES"
+        },
+        {
+          "code": "12.7",
+          "label": "POR PRÉSTAMOS CON PERSONAS FÍSICAS RELACIONADAS EN EL EXTERIOR"
+        },
+        {
+          "code": "12.8",
+          "label": "POR RETENCIÓN DE IMPUESTO A LA EMISIÓN DE CHEQUES Y PAGOS POR TRANSFERENCIAS ELECTRÓNICAS. (.0020)"
+        },
+        {
+          "code": "12.9",
+          "label": "PROMOCIONES"
+        },
+        {
+          "code": "12.10",
+          "label": "OTROS GASTOS FINANCIEROS"
+        },
+        {
+          "code": "13.1",
+          "label": "PÉRDIDA EN VENTA DE ACTIVO DEPRECIABLE"
+        },
+        {
+          "code": "13.2",
+          "label": "PÉRDIDA EN VENTA DE BIENES DE CAPITAL"
+        },
+        {
+          "code": "13.3",
+          "label": "CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "13.4",
+          "label": "PROVISIÓN CUENTAS INCOBRABLES"
+        },
+        {
+          "code": "13.5",
+          "label": "POR DIFERENCIAS NEGATIVAS CAMBIARIAS"
+        },
+        {
+          "code": "13.6",
+          "label": "OTROS GASTOS EXTRAORDINARIOS"
+        },
+        {
+          "code": "13.7",
+          "label": "PROVISIÓN DE INVENTARIO"
+        },
+        {
+          "code": "13.8",
+          "label": "OTRAS PROVISIONES"
+        }
+      ]
+    }
+  }
+}

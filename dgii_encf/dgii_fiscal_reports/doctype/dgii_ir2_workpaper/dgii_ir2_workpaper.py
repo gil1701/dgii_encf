@@ -3,9 +3,11 @@ from frappe import _
 from frappe.model.document import Document
 
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
-    build_ir2_workpaper,
-    calculate_ir2_account_balances,
+	build_ir2_workpaper,
+	calculate_ir2_account_balances,
+	get_ir2_mapping_rows,
 )
+from dgii_encf.dgii_fiscal_reports.ir2_catalog import get_supported_ir2_versions
 
 
 DERIVED_TABLES = ("line_rows", "account_rows", "unmapped_rows")
@@ -23,7 +25,7 @@ DERIVED_FIELDS = (
 )
 
 
-class DGIIR2Workpaper(Document):
+class DGIIIR2Workpaper(Document):
     def validate(self):
         mapping, fiscal_year = self._get_sources()
         self._validate_snapshot_changes()
@@ -86,7 +88,15 @@ class DGIIR2Workpaper(Document):
         account_rows = frappe.get_list(
             "Account",
             filters={"company": self.company, "is_group": 0},
-            fields=["name", "account_name", "root_type"],
+            fields=[
+                "name",
+                "account_name",
+                "root_type",
+                "dgii_ir2_account_mapping",
+                "dgii_ir2_annex_code",
+                "dgii_ir2_line_code",
+                "dgii_ir2_line_label",
+            ],
             order_by="name asc",
             limit_page_length=0,
         )
@@ -98,11 +108,20 @@ class DGIIR2Workpaper(Document):
             self.start_date,
             self.end_date,
         )
-        workpaper = build_ir2_workpaper(
-            [row.as_dict() for row in mapping.get("accounts") or []],
-            account_balances,
-            account_root_types,
-        )
+        try:
+            mapping_rows = get_ir2_mapping_rows(
+                mapping.get("accounts") or [],
+                account_rows,
+                mapping.name,
+            )
+            workpaper = build_ir2_workpaper(
+                mapping_rows,
+                account_balances,
+                account_root_types,
+                form_version=(mapping.form_version if mapping.form_version in get_supported_ir2_versions() else None),
+            )
+        except ValueError as error:
+            frappe.throw(_(str(error)))
         account_names = {row.name: row.account_name for row in account_rows}
 
         for fieldname in DERIVED_TABLES:

@@ -1395,5 +1395,80 @@
   "no_copy": 1,
   "module": "dgii_encf",
   "name": "Sales Invoice Payment-dgii_encf_payment_method"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_section",
+  "fieldtype": "Section Break",
+  "insert_after": "account_name",
+  "label": "Clasificación IR-2",
+  "depends_on": "eval:!doc.is_group",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_account_mapping",
+  "fieldtype": "Link",
+  "insert_after": "dgii_ir2_section",
+  "label": "Mapeo IR-2",
+  "options": "DGII IR2 Account Mapping",
+  "description": "Selecciona la empresa, versión y perfil IR-2 para los que aplica esta clasificación.",
+  "depends_on": "eval:!doc.is_group",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_account_mapping"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_catalog_line",
+  "fieldtype": "Link",
+  "insert_after": "dgii_ir2_annex_code",
+  "label": "Partida oficial DGII",
+  "options": "DGII IR2 Catalog Line",
+  "description": "Busca la casilla oficial por código o descripción; se filtra por versión IR-2 y anexo.",
+  "depends_on": "eval:!doc.is_group && doc.dgii_ir2_account_mapping && doc.dgii_ir2_annex_code",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_catalog_line"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_annex_code",
+  "fieldtype": "Select",
+  "insert_after": "dgii_ir2_account_mapping",
+  "label": "Anexo IR-2",
+  "options": "\nA1\nA2\nA3\nB1\nB2\nB3\nB4",
+  "depends_on": "eval:!doc.is_group",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_annex_code"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_line_code",
+  "fieldtype": "Data",
+  "insert_after": "dgii_ir2_annex_code",
+  "label": "Código de partida IR-2",
+  "read_only": 1,
+  "fetch_from": "dgii_ir2_catalog_line.line_code",
+  "depends_on": "eval:!doc.is_group",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_line_code"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Account",
+  "fieldname": "dgii_ir2_line_label",
+  "fieldtype": "Data",
+  "insert_after": "dgii_ir2_line_code",
+  "label": "Descripción oficial de la partida IR-2",
+  "read_only": 1,
+  "fetch_from": "dgii_ir2_catalog_line.line_label",
+  "depends_on": "eval:!doc.is_group",
+  "module": "dgii_encf",
+  "name": "Account-dgii_ir2_line_label"
  }
 ]

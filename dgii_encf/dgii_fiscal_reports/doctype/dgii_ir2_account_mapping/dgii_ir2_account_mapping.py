@@ -2,22 +2,44 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
+	get_ir2_catalog,
+	get_ir2_catalog_line_name,
+	get_supported_ir2_versions,
+	validate_ir2_catalog_line,
+)
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import build_ir2_workpaper
 
 
-class DGIIR2AccountMapping(Document):
+class DGIIIR2AccountMapping(Document):
     def validate(self):
         if not self.company:
             frappe.throw(_("Selecciona la empresa del mapeo de cuentas."))
         frappe.get_doc("Company", self.company).check_permission("read")
-        self.form_version = str(self.form_version or "").strip()
-        self.activity_profile = str(self.activity_profile or "").strip()
+        catalog_version = str(self.catalog_version or "").strip()
+        catalog_activity_profile = str(self.catalog_activity_profile or "").strip()
+        previous = self.get_doc_before_save()
+        if catalog_version:
+            if catalog_version not in get_supported_ir2_versions():
+                frappe.throw(_("La versión seleccionada no tiene un catálogo DGII instalado."))
+            if previous and previous.form_version and previous.form_version != catalog_version:
+                frappe.throw(_("Crea un mapeo nuevo para usar otra versión oficial del IR-2."))
+            self.form_version = catalog_version
+            self.activity_profile = catalog_activity_profile
+        else:
+            self.form_version = str(self.form_version or "").strip()
+            self.activity_profile = str(self.activity_profile or "").strip()
+
         if not self.form_version:
             frappe.throw(_("Indica la versión vigente del formulario IR-2 usada para este mapeo."))
         if not self.activity_profile:
             frappe.throw(_("Indica el sector o perfil de anexos confirmado para la empresa."))
 
         self._validate_unique_version()
+        if catalog_version:
+            if catalog_activity_profile not in get_ir2_catalog()["activity_profiles"]:
+                frappe.throw(_("Selecciona una actividad incluida en el formulario oficial IR-2."))
+            self._prepare_catalog_lines(catalog_version)
         account_root_types = {}
         for row in self.get("accounts") or []:
             account_rows = frappe.get_list(
@@ -42,9 +64,38 @@ class DGIIR2AccountMapping(Document):
                 [row.as_dict() for row in self.get("accounts") or []],
                 {},
                 account_root_types,
+                form_version=catalog_version or None,
             )
         except ValueError as error:
             frappe.throw(_(str(error)))
+
+    def _prepare_catalog_lines(self, catalog_version):
+        for row in self.get("accounts") or []:
+            line_code = str(row.line_code or "").strip()
+            if row.line_catalog:
+                catalog_line = frappe.db.get_value(
+                    "DGII IR2 Catalog Line",
+                    row.line_catalog,
+                    ["form_version", "annex_code", "line_code", "line_label"],
+                    as_dict=True,
+                )
+                if not catalog_line:
+                    frappe.throw(_("La partida seleccionada no existe en el catálogo oficial."))
+                if catalog_line.form_version != catalog_version or catalog_line.annex_code != row.annex_code:
+                    frappe.throw(_("La partida seleccionada no coincide con la versión o el anexo de esta fila."))
+                line_code = catalog_line.line_code
+
+            try:
+                official_line = validate_ir2_catalog_line(catalog_version, row.annex_code, line_code)
+            except ValueError as error:
+                frappe.throw(_(str(error)))
+
+            expected_name = get_ir2_catalog_line_name(catalog_version, row.annex_code, line_code)
+            if not frappe.db.exists("DGII IR2 Catalog Line", expected_name):
+                frappe.throw(_("El catálogo IR-2 no está sincronizado; ejecuta migrate antes de crear el mapeo."))
+            row.line_catalog = expected_name
+            row.line_code = official_line["code"]
+            row.line_label = official_line["label"]
 
     def _validate_unique_version(self):
         filters = {"company": self.company, "form_version": self.form_version}

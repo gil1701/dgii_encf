@@ -9,10 +9,12 @@ El resultado es un papel de trabajo interno para revisión. No es el formulario 
 ## Preparación del mapeo
 
 1. Revisa el plan de cuentas con el contador y confirma la actividad, los anexos requeridos y la versión del formulario IR-2 aplicable al ejercicio.
-2. En **Reportes Fiscales → IR-2 anual → Mapeo de cuentas IR-2**, crea un mapeo para la empresa. Registra la versión oficial y el perfil/actividad que se verificó.
-3. Añade cuentas de detalle y transcribe el anexo, el código de partida/casilla y su descripción desde el formulario oficial de esa versión. No se asignan códigos fiscales automáticamente ni se presume que un código antiguo siga vigente.
-4. Se pueden asociar varias cuentas a la misma partida. Una cuenta solo puede asignarse a una partida; si mezcla conceptos que la DGII separa, debe dividirse en subcuentas o analizarse manualmente antes de mapearla. Las cuentas agrupadoras no se aceptan para evitar doble conteo.
-5. Los anexos A (`A1`–`A3`) aceptan cuentas de balance (`Asset`, `Liability`, `Equity`); los anexos B (`B1`–`B4`) aceptan cuentas de resultados (`Income`, `Expense`). Esta comprobación estructural no decide qué anexos aplican al contribuyente.
+2. En **Reportes Fiscales → IR-2 anual → Mapeo de cuentas IR-2**, crea un encabezado para la empresa y selecciona la versión publicada y el perfil de actividad desde las listas.
+3. Al crear o editar una cuenta contable de detalle, abre **Clasificación IR-2**, selecciona el encabezado de la misma empresa y el anexo. Busca la partida por código o descripción en la lista oficial; la aplicación completa el código y la descripción y el servidor vuelve a validar que pertenecen a la versión/anexo seleccionados.
+4. Se pueden asociar varias cuentas a la misma partida. Una cuenta solo puede asignarse a una partida por mapeo; si mezcla conceptos que la DGII separa, debe dividirse en subcuentas o analizarse manualmente antes de mapearla. Las cuentas agrupadoras no se aceptan para evitar doble conteo.
+5. La tabla de cuentas del encabezado se conserva para mapeos creados con la versión anterior; el papel de trabajo también lee las clasificaciones ingresadas directamente en `Account`. Si ambos lugares clasifican una cuenta de forma distinta, armoniza los datos antes de generar el papel de trabajo; la app no escogerá una clasificación en silencio.
+6. El catálogo disponible actualmente corresponde al formulario **IR-2-2026** publicado por DGII el 1 de septiembre de 2026. Las versiones históricas permanecen en sus registros; no se asigna un código de una versión anterior a un mapeo nuevo.
+7. Los anexos A (`A1`–`A3`) aceptan cuentas de balance (`Asset`, `Liability`, `Equity`); los anexos B (`B1`–`B4`) aceptan cuentas de resultados (`Income`, `Expense`). Esta comprobación estructural no decide qué anexos aplican al contribuyente.
 
 ## Generación y revisión
 
@@ -30,4 +32,4 @@ El resultado es un papel de trabajo interno para revisión. No es el formulario 
 
 ## Referencias oficiales
 
-Usa siempre la versión y los anexos publicados por la DGII para el ejercicio que se revisa. Como referencia de instrucciones, consulta el [Instructivo IR-2 y sus anexos](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/isr/ISR%20Persona%20Jurdica/9-Instructivo-IR-2-y-ANEXOS.pdf) y confirma los formularios vigentes en la [sección oficial de ISR para personas jurídicas](https://dgii.gov.do/herramientas/formularios/formularioDeclaraciones/Paginas/ISR.aspx).
+El catálogo de casillas se extrajo de la hoja de cálculo oficial [IR-2-2026 (modificada el 01/09/2026)](https://dgii.gov.do/herramientas/formularios/formularioDeclaraciones/ISR/Personas%20Jur%C3%ADdicas/IR-2-2026.zip). Usa siempre la versión y los anexos publicados por la DGII para el ejercicio que se revisa; consulta también el [Instructivo IR-2 y sus anexos](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/isr/ISR%20Persona%20Jurdica/9-Instructivo-IR-2-y-ANEXOS.pdf) y confirma los formularios vigentes en la [sección oficial de ISR para personas jurídicas](https://dgii.gov.do/herramientas/formularios/formularioDeclaraciones/Paginas/ISR.aspx).

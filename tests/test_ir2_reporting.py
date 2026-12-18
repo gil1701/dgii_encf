@@ -3,8 +3,10 @@ from datetime import datetime
 from decimal import Decimal
 
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
-    build_ir2_workpaper,
-    calculate_ir2_account_balances,
+	build_ir2_workpaper,
+	calculate_ir2_account_balances,
+	get_ir2_mapping_rows,
+	validate_ir2_account_mapping,
 )
 
 
@@ -114,6 +116,94 @@ class IR2ReportingTests(unittest.TestCase):
 		workpaper = build_ir2_workpaper(mapping_rows, balances, root_types)
 
 		self.assertEqual([row["line_code"] for row in workpaper["line_rows"]], ["1", "2", "10"])
+
+	def test_account_mappings_are_scoped_and_merged_with_legacy_rows(self):
+		legacy_rows = [
+			{"account": "Legacy account", "annex_code": "B1", "line_code": "2", "line_label": "Ventas"}
+		]
+		account_rows = [
+			{
+				"name": "Account mapped in form",
+				"dgii_ir2_account_mapping": "MAP-2026",
+				"dgii_ir2_annex_code": "B1",
+				"dgii_ir2_line_code": "1",
+				"dgii_ir2_line_label": "Ingresos ordinarios",
+			},
+			{
+				"name": "Other version account",
+				"dgii_ir2_account_mapping": "MAP-2025",
+				"dgii_ir2_annex_code": "B1",
+				"dgii_ir2_line_code": "9",
+				"dgii_ir2_line_label": "Clasificación anterior",
+			},
+		]
+
+		rows = get_ir2_mapping_rows(legacy_rows, account_rows, "MAP-2026")
+
+		self.assertEqual(
+			[(row["account"], row["line_code"]) for row in rows],
+			[("Legacy account", "2"), ("Account mapped in form", "1")],
+		)
+
+	def test_account_and_legacy_classifications_must_not_conflict(self):
+		with self.assertRaisesRegex(ValueError, "clasificación distinta"):
+			get_ir2_mapping_rows(
+				[
+					{"account": "Sales", "annex_code": "B1", "line_code": "1", "line_label": "Ventas"}
+				],
+				[
+					{
+						"name": "Sales",
+						"dgii_ir2_account_mapping": "MAP-2026",
+						"dgii_ir2_annex_code": "B1",
+						"dgii_ir2_line_code": "2",
+						"dgii_ir2_line_label": "Otros ingresos",
+					}
+				],
+				"MAP-2026",
+			)
+
+	def test_account_mapping_rejects_partial_or_wrong_company_classification(self):
+		account = {
+			"company": "Company A",
+			"is_group": 0,
+			"root_type": "Income",
+			"dgii_ir2_account_mapping": "MAP-2026",
+			"dgii_ir2_annex_code": "B1",
+			"dgii_ir2_line_code": "1",
+			"dgii_ir2_line_label": "Ingresos",
+		}
+		validate_ir2_account_mapping(account, mapping_company="Company A")
+		validate_ir2_account_mapping(
+			{
+				**account,
+				"dgii_ir2_line_code": "1.1",
+				"dgii_ir2_line_label": "INGRESOS VENTAS LOCALES",
+			},
+			mapping_company="Company A",
+			mapping_version="IR-2-2026",
+		)
+
+		with self.assertRaisesRegex(ValueError, "Completa el anexo"):
+			validate_ir2_account_mapping({**account, "dgii_ir2_line_label": ""}, "Company A")
+		with self.assertRaisesRegex(ValueError, "misma empresa"):
+			validate_ir2_account_mapping(account, mapping_company="Company B")
+		with self.assertRaisesRegex(ValueError, "cuentas agrupadoras"):
+			validate_ir2_account_mapping({**account, "is_group": 1}, "Company A")
+		with self.assertRaisesRegex(ValueError, "no corresponde al tipo"):
+			validate_ir2_account_mapping(
+				{**account, "dgii_ir2_annex_code": "A1"}, "Company A"
+			)
+		with self.assertRaisesRegex(ValueError, "no existe en el catálogo oficial"):
+			validate_ir2_account_mapping(
+				{
+					**account,
+					"dgii_ir2_line_code": "999",
+					"dgii_ir2_line_label": "Partida inventada",
+				},
+				"Company A",
+				"IR-2-2026",
+			)
 
 
 if __name__ == "__main__":

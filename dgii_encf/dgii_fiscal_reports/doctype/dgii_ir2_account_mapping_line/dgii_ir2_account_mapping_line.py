@@ -1,5 +1,5 @@
 from frappe.model.document import Document
 
 
-class DGIIR2AccountMappingLine(Document):
+class DGIIIR2AccountMappingLine(Document):
     pass

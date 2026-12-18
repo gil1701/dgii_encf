@@ -1,5 +1,5 @@
 from frappe.model.document import Document
 
 
-class DGIIR2WorkpaperLine(Document):
+class DGIIIR2WorkpaperLine(Document):
     pass
