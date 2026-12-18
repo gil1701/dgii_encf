@@ -205,6 +205,64 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(data["items"][0]["tax_amount"], "18.00")
         self.assertEqual(data["totals"]["MontoTotal"], "118.00")
 
+    def test_credit_note_ri_renders_reference_to_consumer_ecf(self):
+        xml = SAMPLE_ECF.replace(b"<TipoeCF>31</TipoeCF>", b"<TipoeCF>34</TipoeCF>").replace(
+            b"<eNCF>E310000000001</eNCF>", b"<eNCF>E340000000001</eNCF>"
+        ).replace(
+            b"<FechaHoraFirma>",
+            b"<InformacionReferencia>"
+            b"<NCFModificado>E320000000051</NCFModificado>"
+            b"<FechaNCFModificado>16-12-2026</FechaNCFModificado>"
+            b"<CodigoModificacion>1</CodigoModificacion>"
+            b"<RazonModificacion>Devolucion de prueba</RazonModificacion>"
+            b"</InformacionReferencia><FechaHoraFirma>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["reference_rows"], [
+            {"label": "NCF/e-NCF modificado", "value": "E320000000051"},
+            {"label": "Fecha del comprobante modificado", "value": "16-12-2026"},
+            {"label": "Código de modificación", "value": "1"},
+            {"label": "Razón de modificación", "value": "Devolucion de prueba"},
+        ])
+        self.assertIn("E320000000051", html)
+        self.assertIn("16-12-2026", html)
+        self.assertIn("Código de modificación", html)
+        self.assertIn("Devolucion de prueba", html)
+
+    def test_debit_note_ri_renders_reference_and_escapes_signed_xml_text(self):
+        xml = SAMPLE_ECF.replace(b"<TipoeCF>31</TipoeCF>", b"<TipoeCF>33</TipoeCF>").replace(
+            b"<eNCF>E310000000001</eNCF>", b"<eNCF>E330000000001</eNCF>"
+        ).replace(
+            b"<FechaHoraFirma>",
+            b"<InformacionReferencia>"
+            b"<NCFModificado>E320000000051</NCFModificado>"
+            b"<FechaNCFModificado>16-12-2026</FechaNCFModificado>"
+            b"<CodigoModificacion>3</CodigoModificacion>"
+            b"<RazonModificacion>Correccion &lt;especial&gt; &amp; legal</RazonModificacion>"
+            b"</InformacionReferencia><FechaHoraFirma>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["ecf_type"], "33")
+        self.assertIn("E320000000051", html)
+        self.assertIn("16-12-2026", html)
+        self.assertIn("Código de modificación", html)
+        self.assertIn("Correccion &lt;especial&gt; &amp; legal", html)
+        self.assertNotIn("Correccion <especial> & legal", html)
+
+    def test_invoice_without_reference_does_not_render_empty_reference_section(self):
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["reference_rows"], [])
+        self.assertIn("E310000000001", html)
+        self.assertNotIn("Referencia del comprobante", html)
+
     def test_deferred_ri_shows_the_required_consultation_window(self):
         xml = SAMPLE_ECF.replace(
             b"<FechaVencimientoSecuencia>31-12-2028</FechaVencimientoSecuencia>",

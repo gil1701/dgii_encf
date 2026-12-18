@@ -605,6 +605,7 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
         {deferred_notice}
         {other_currency_notice}
         {buyer_html}
+        {refs_html}
         <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
           <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
       </td></tr>
