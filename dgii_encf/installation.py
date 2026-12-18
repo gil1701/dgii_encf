@@ -38,6 +38,12 @@ REQUIRED_DOCTYPES = {
     "DGII Fiscal Report IR17",
     "DGII Fiscal Report IR17 Invoice",
     "DGII Fiscal Report IR17 Payment",
+    "DGII IR2 Account Mapping",
+    "DGII IR2 Account Mapping Line",
+    "DGII IR2 Workpaper",
+    "DGII IR2 Workpaper Line",
+    "DGII IR2 Workpaper Account",
+    "DGII IR2 Unmapped Account",
 }
 REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Mode of Payment-dgii_encf_payment_method",

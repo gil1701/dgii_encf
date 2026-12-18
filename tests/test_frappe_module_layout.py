@@ -43,6 +43,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "DGII Fiscal Report IR17",
                     "DGII Fiscal Report IR17 Invoice",
                     "DGII Fiscal Report IR17 Payment",
+                    "DGII IR2 Account Mapping",
+                    "DGII IR2 Account Mapping Line",
+                    "DGII IR2 Workpaper",
+                    "DGII IR2 Workpaper Line",
+                    "DGII IR2 Workpaper Account",
+                    "DGII IR2 Unmapped Account",
                     "DGII e-CF RI",
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
@@ -77,6 +83,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "DGII Fiscal Report IR17": "Papel de trabajo IR-17",
                 "DGII Fiscal Report IR17 Invoice": "Factura con retención IR-17",
                 "DGII Fiscal Report IR17 Payment": "Pago aplicado IR-17",
+                "DGII IR2 Account Mapping": "Mapeo de cuentas IR-2",
+                "DGII IR2 Account Mapping Line": "Cuenta y partida IR-2",
+                "DGII IR2 Workpaper": "Papel de trabajo anual IR-2",
+                "DGII IR2 Workpaper Line": "Total de partida IR-2",
+                "DGII IR2 Workpaper Account": "Cuenta incluida en papel IR-2",
+                "DGII IR2 Unmapped Account": "Cuenta sin mapear IR-2",
                 "DGII e-CF RI": "Representación impresa e-CF de DGII",
                 "DGII e-CF recibido RI": "Representación impresa del e-CF recibido",
                 "DGII e-CF envío diferido temporal": "Representación impresa temporal de e-CF con envío diferido",
@@ -641,7 +653,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         fiscal_links = sidebar_items[data_section_index + 1 :]
         self.assertEqual(
             [item["label"] for item in fiscal_links],
-            ["Formato 606", "Formato 607", "Papel de trabajo IR-17"],
+            [
+                "Formato 606",
+                "Formato 607",
+                "Papel de trabajo IR-17",
+                "IR-2 anual",
+                "Mapeo de cuentas IR-2",
+                "Papel de trabajo IR-2 anual",
+            ],
         )
         self.assertNotIn("Reportes 606 y 607", [item["label"] for item in sidebar_items])
         for item, report_type in zip(fiscal_links[:2], ("606", "607")):
@@ -651,6 +670,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             self.assertNotIn("filters", item)
         self.assertEqual(fiscal_links[2]["link_to"], "DGII Fiscal Report IR17")
         self.assertEqual(fiscal_links[2]["link_type"], "DocType")
+        self.assertEqual(fiscal_links[4]["link_to"], "DGII IR2 Account Mapping")
+        self.assertEqual(fiscal_links[5]["link_to"], "DGII IR2 Workpaper")
 
         ir17_reporting = (module_path / "ir17_reporting.py").read_text(encoding="utf-8")
         self.assertIn("def build_ir17_workpaper", ir17_reporting)

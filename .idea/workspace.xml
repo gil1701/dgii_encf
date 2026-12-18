@@ -12,21 +12,18 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/MANIFEST.in" beforeDir="false" afterPath="$PROJECT_DIR$/MANIFEST.in" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_generation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/sidebar/reportes_fiscales/reportes_fiscales.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/sidebar/reportes_fiscales/reportes_fiscales.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -55,23 +52,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000511730056443" />
-      <entry key="MS500" value="1.1843837508591815" />
-      <entry key="S2" value="2.0728628399824425" />
-      <entry key="S5" value="2.55541585264626" />
-      <entry key="S10" value="2.763084658364493" />
-      <entry key="S30" value="2.9693933667658374" />
-      <entry key="S60" value="3.643169879895226" />
-      <entry key="M2" value="5.568191586892232" />
-      <entry key="M5" value="9.719207274452215" />
-      <entry key="M10" value="15.294813858772311" />
-      <entry key="M15" value="20.725131895567706" />
-      <entry key="M30" value="39.113064340285135" />
-      <entry key="H1" value="86.24758985383896" />
-      <entry key="H2" value="159.62904482267157" />
-      <entry key="H4" value="230.41810420780445" />
-      <entry key="D1" value="1295.4947878627268" />
-      <entry key="W1" value="7770.822415556951" />
+      <entry key="MS100" value="1.0000018361127527" />
+      <entry key="MS500" value="1.104608407632548" />
+      <entry key="S2" value="2.873195678429936" />
+      <entry key="S5" value="6.519466305772851" />
+      <entry key="S10" value="12.156349495613535" />
+      <entry key="S30" value="30.883335234054325" />
+      <entry key="S60" value="47.09669774013612" />
+      <entry key="M2" value="61.02018800230479" />
+      <entry key="M5" value="72.52804870546098" />
+      <entry key="M10" value="77.05964820548789" />
+      <entry key="M15" value="78.65899538086096" />
+      <entry key="M30" value="80.30525151002398" />
+      <entry key="H1" value="81.14656168720579" />
+      <entry key="H2" value="81.74091083789747" />
+      <entry key="H4" value="89.42318668990117" />
+      <entry key="D1" value="816.3004121833162" />
+      <entry key="W1" value="7249.739280637799" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -83,33 +80,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="5.951371660816264E-305" />
-      <entry key="M15" value="1.920525113408756E-203" />
-      <entry key="M30" value="6.197610777494972E-102" />
-      <entry key="H1" value="3.5206834050152186E-51" />
-      <entry key="H2" value="8.391284408056408E-26" />
-      <entry key="H4" value="4.0966532654033353E-13" />
-      <entry key="D1" value="0.015355472908583483" />
-      <entry key="W1" value="0.9975173377087474" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="1.0706502928344427E-227" />
+      <entry key="M30" value="4.627411515323174E-114" />
+      <entry key="H1" value="3.042172846246927E-57" />
+      <entry key="H2" value="7.800220814544895E-29" />
+      <entry key="H4" value="1.2490172476401683E-14" />
+      <entry key="D1" value="0.008582617031840517" />
+      <entry key="W1" value="0.9179700874145776" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9659850782744963" />
-      <entry key="MS500" value="1.175695628800701" />
-      <entry key="S2" value="2.068531845737568" />
-      <entry key="S5" value="2.5532142928000208" />
-      <entry key="S10" value="2.761882898456261" />
-      <entry key="S30" value="2.968960624613673" />
-      <entry key="S60" value="3.642906402392703" />
-      <entry key="M2" value="5.567990345900246" />
-      <entry key="M5" value="9.719059043699145" />
-      <entry key="M10" value="15.294693859696332" />
-      <entry key="M15" value="20.72502370829301" />
-      <entry key="M30" value="39.11296496028576" />
-      <entry key="H1" value="86.24748339296802" />
-      <entry key="H2" value="159.62894741208322" />
-      <entry key="H4" value="230.41803410618505" />
-      <entry key="D1" value="1295.510072002815" />
-      <entry key="W1" value="7771.819867541901" />
+      <entry key="MS100" value="0.9460594080424103" />
+      <entry key="MS500" value="1.0926890593454985" />
+      <entry key="S2" value="2.866093976553444" />
+      <entry key="S5" value="6.512797887959782" />
+      <entry key="S10" value="12.14957097014493" />
+      <entry key="S30" value="30.8769236201776" />
+      <entry key="S60" value="47.091614593508766" />
+      <entry key="M2" value="61.01681758703799" />
+      <entry key="M5" value="72.52642142141346" />
+      <entry key="M10" value="77.05877906122386" />
+      <entry key="M15" value="78.65840284703822" />
+      <entry key="M30" value="80.30494848685227" />
+      <entry key="H1" value="81.14640844703113" />
+      <entry key="H2" value="81.74083367757743" />
+      <entry key="H4" value="89.4231457289706" />
+      <entry key="D1" value="816.308947959235" />
+      <entry key="W1" value="7250.657189542007" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -148,8 +145,8 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-9f26556bf277-JavaScript-PY-263.8311.194" />
-        <option value="bundled-python-sdk-bd0420dd69d0-f23a76ab2c22-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.8311.194" />
+        <option value="bundled-js-predefined-d6986cc7102b-9f26556bf277-JavaScript-PY-263.9005.85" />
+        <option value="bundled-python-sdk-a73a50669f77-05d4fc6e3bdb-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.9005.85" />
       </set>
     </attachedChunks>
   </component>
@@ -180,7 +177,8 @@
       <workItem from="1797090782811" duration="1485000" />
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
-      <workItem from="1797274778569" duration="25275000" />
+      <workItem from="1797274778569" duration="30058000" />
+      <workItem from="1797580304964" duration="1127000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -454,14 +452,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797321540065</updated>
     </task>
-    <option name="localTasksCounter" value="35" />
+    <task id="LOCAL-00035" summary="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1797479699553</created>
+      <option name="number" value="00035" />
+      <option name="presentableId" value="LOCAL-00035" />
+      <option name="project" value="LOCAL" />
+      <updated>1797479699553</updated>
+    </task>
+    <option name="localTasksCounter" value="36" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`." />
     <MESSAGE value="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración." />
     <MESSAGE value="Actualiza `.idea/workspace.xml`" />
     <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega reportes para facturas con retención ISR y pagos clasificados del período, con resúmenes separados y generación de PDF privado.&#10;&#10;Añade tipos de documento, interfaz y acceso desde Reportes Fiscales; integra el formato de impresión, instalación, traducciones, documentación y pruebas. Actualiza `.idea/workspace.xml`." />
@@ -486,7 +491,8 @@
     <MESSAGE value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
     <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata." />
+    <MESSAGE value="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

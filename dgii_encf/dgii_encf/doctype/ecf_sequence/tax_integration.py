@@ -425,15 +425,20 @@ def ensure_default_item_tax_templates_for_item(item, method=None):
     if not frappe.db.has_column("Item Tax Template", "dgii_tax_indicator"):
         return False
 
-    templates = frappe.get_all(
+    all_templates = frappe.get_all(
         "Item Tax Template",
-        filters={"disabled": 0},
-        fields=["name", "title", "company", "dgii_tax_indicator"],
+        fields=["name", "title", "company", "dgii_tax_indicator", "disabled"],
     )
+    templates = [row for row in all_templates if not _truthy(_get(row, "disabled"))]
     companies = {row.company for row in templates if row.company}
     if not companies:
         return False
-    company_by_template = {row.name: row.company for row in templates}
+    company_by_template = {
+        row.name: row.company for row in all_templates if row.company
+    }
+    active_company_by_template = {
+        row.name: row.company for row in templates if row.company
+    }
     template_by_company_indicator = {}
     for row in templates:
         indicator = _normalize_indicator(row.dgii_tax_indicator)
@@ -446,9 +451,11 @@ def ensure_default_item_tax_templates_for_item(item, method=None):
     existing_companies = {
         company_by_template.get(_get(row, "item_tax_template"))
         for row in item_taxes
-        if not _get(row, "tax_category")
+        if _get(row, "item_tax_template")
     }
-    group_companies = _item_group_tax_companies(_get(item, "item_group"), company_by_template)
+    group_companies = _item_group_tax_companies(
+        _get(item, "item_group"), active_company_by_template
+    )
     legacy_indicator = _normalize_indicator(_get(item, "dgii_tax_indicator")) or "1"
     changed = False
     for company in sorted(companies):

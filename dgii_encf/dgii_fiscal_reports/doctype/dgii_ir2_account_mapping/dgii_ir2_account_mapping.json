@@ -1,0 +1,28 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "DFR-IR2-MAP-.YYYY.-.#####",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["company", "form_version", "activity_profile", "section_break_accounts", "accounts"],
+ "fields": [
+  {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
+  {"fieldname":"form_version","fieldtype":"Data","label":"Versión del formulario IR-2","reqd":1,"description":"Escribe la versión/año de la documentación oficial usada para clasificar las partidas. Los códigos de partida no se infieren ni se presentan automáticamente."},
+  {"fieldname":"activity_profile","fieldtype":"Data","label":"Actividad o perfil de anexos","reqd":1,"description":"Registra el sector y anexos que la empresa debe presentar según la DGII. Verifica los anexos aplicables en la Oficina Virtual."},
+  {"fieldname":"section_break_accounts","fieldtype":"Section Break","label":"Mapeo de cuentas de detalle"},
+  {"fieldname":"accounts","fieldtype":"Table","label":"Cuentas y partidas IR-2","options":"DGII IR2 Account Mapping Line","reqd":1}
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "links": [],
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR2 Account Mapping",
+ "permissions": [
+  {"create":1,"delete":0,"read":1,"role":"Accounts User","write":1},
+  {"create":1,"delete":1,"read":1,"role":"Accounts Manager","write":1},
+  {"create":1,"delete":1,"read":1,"role":"System Manager","write":1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

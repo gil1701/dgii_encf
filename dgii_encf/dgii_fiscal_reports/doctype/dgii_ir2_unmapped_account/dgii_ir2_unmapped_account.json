@@ -1,0 +1,16 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["account", "account_name", "root_type", "amount"],
+ "fields": [
+  {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Cuenta","options":"Account","read_only":1},
+  {"fieldname":"account_name","fieldtype":"Data","in_list_view":1,"label":"Nombre de la cuenta","read_only":1},
+  {"fieldname":"root_type","fieldtype":"Data","in_list_view":1,"label":"Tipo contable","read_only":1},
+  {"fieldname":"amount","fieldtype":"Currency","in_list_view":1,"label":"Saldo contable","options":"currency","read_only":1}
+ ],
+ "istable": 1,
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR2 Unmapped Account",
+ "permissions": []
+}

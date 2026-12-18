@@ -1,0 +1,19 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["account", "account_name", "root_type", "annex_code", "line_code", "line_label", "amount"],
+ "fields": [
+  {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Cuenta","options":"Account","read_only":1},
+  {"fieldname":"account_name","fieldtype":"Data","in_list_view":1,"label":"Nombre de la cuenta","read_only":1},
+  {"fieldname":"root_type","fieldtype":"Data","in_list_view":1,"label":"Tipo contable","read_only":1},
+  {"fieldname":"annex_code","fieldtype":"Data","in_list_view":1,"label":"Anexo","read_only":1},
+  {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Partida","read_only":1},
+  {"fieldname":"line_label","fieldtype":"Data","label":"Descripción de la partida","read_only":1},
+  {"fieldname":"amount","fieldtype":"Currency","in_list_view":1,"label":"Saldo contable","options":"currency","read_only":1}
+ ],
+ "istable": 1,
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR2 Workpaper Account",
+ "permissions": []
+}

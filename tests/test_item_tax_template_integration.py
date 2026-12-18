@@ -159,6 +159,40 @@ class ItemDefaultHookTests(unittest.TestCase):
             self.assertFalse(ensure_default_item_tax_templates_for_item(selected))
             self.assertEqual(len(selected["taxes"]), 1)
 
+    def test_manual_item_tax_template_with_category_suppresses_company_default(self):
+        templates = [
+            Row(name="tax-18", title="DGII ITBIS 18%", company="Company A", dgii_tax_indicator="1", disabled=0),
+            Row(name="manual-tax", title="Manual category rate", company="Company A", dgii_tax_indicator="2", disabled=0),
+        ]
+        frappe = self._frappe_module(templates)
+
+        with patch.dict(sys.modules, {"frappe": frappe}):
+            item = {
+                "item_group": None,
+                "taxes": [{"item_tax_template": "manual-tax", "tax_category": "Special"}],
+            }
+            original_taxes = [dict(row) for row in item["taxes"]]
+
+            self.assertFalse(ensure_default_item_tax_templates_for_item(item))
+            self.assertEqual(item["taxes"], original_taxes)
+
+    def test_disabled_item_group_tax_does_not_suppress_automatic_default(self):
+        templates = [
+            Row(name="tax-18", title="DGII ITBIS 18%", company="Company A", dgii_tax_indicator="1", disabled=0),
+            Row(name="group-tax", title="Disabled group rate", company="Company A", dgii_tax_indicator="4", disabled=1),
+        ]
+        group = {
+            "taxes": [{"item_tax_template": "group-tax", "tax_category": "Special"}],
+            "parent_item_group": "",
+        }
+        frappe = self._frappe_module(templates, group)
+
+        with patch.dict(sys.modules, {"frappe": frappe}):
+            item = {"item_group": "Exentos", "taxes": []}
+
+            self.assertTrue(ensure_default_item_tax_templates_for_item(item))
+            self.assertEqual(item["taxes"], [{"item_tax_template": "tax-18"}])
+
     def test_item_group_tax_is_preserved_and_default_does_not_depend_on_ecf_settings(self):
         templates = [
             Row(name="tax-18", title="DGII ITBIS 18%", company="Company A", dgii_tax_indicator="1", disabled=0),

@@ -1,0 +1,192 @@
+import frappe
+from frappe import _
+from frappe.model.document import Document
+
+from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
+    build_ir2_workpaper,
+    calculate_ir2_account_balances,
+)
+
+
+DERIVED_TABLES = ("line_rows", "account_rows", "unmapped_rows")
+DERIVED_FIELDS = (
+    "currency",
+    "activity_profile",
+    "form_version",
+    "start_date",
+    "end_date",
+    "mapping_revision",
+    "generated_at",
+    "generation_status",
+    "mapped_account_count",
+    "unmapped_account_count",
+)
+
+
+class DGIIR2Workpaper(Document):
+    def validate(self):
+        mapping, fiscal_year = self._get_sources()
+        self._validate_snapshot_changes()
+        if self.is_new() or self.flags.get("allow_ir2_recalculation"):
+            self._set_header_snapshot(mapping, fiscal_year)
+
+    def _get_sources(self):
+        if not self.company or not self.fiscal_year or not self.account_mapping:
+            frappe.throw(_("Selecciona empresa, año fiscal y mapeo de cuentas IR-2."))
+
+        frappe.get_doc("Company", self.company).check_permission("read")
+        mapping = frappe.get_doc("DGII IR2 Account Mapping", self.account_mapping)
+        mapping.check_permission("read")
+        if mapping.company != self.company:
+            frappe.throw(_("El mapeo de cuentas debe pertenecer a la misma empresa del papel de trabajo."))
+
+        fiscal_year = frappe.get_doc("Fiscal Year", self.fiscal_year)
+        fiscal_year.check_permission("read")
+        if not any(row.company == self.company for row in fiscal_year.get("companies") or []):
+            frappe.throw(_("El año fiscal seleccionado no está asignado a la empresa."))
+        if not fiscal_year.year_start_date or not fiscal_year.year_end_date:
+            frappe.throw(_("Completa las fechas inicial y final del año fiscal en ERPNext."))
+        return mapping, fiscal_year
+
+    def _set_header_snapshot(self, mapping, fiscal_year):
+        self.currency = frappe.db.get_value("Company", self.company, "default_currency")
+        self.activity_profile = mapping.activity_profile
+        self.form_version = mapping.form_version
+        self.start_date = fiscal_year.year_start_date
+        self.end_date = fiscal_year.year_end_date
+        self.mapping_revision = str(mapping.modified or "")
+
+    def _validate_snapshot_changes(self):
+        previous = self.get_doc_before_save()
+        if not previous:
+            if any(self.get(fieldname) for fieldname in DERIVED_TABLES):
+                frappe.throw(_("Los saldos de este papel de trabajo solo se cargan desde el libro mayor."))
+            return
+
+        identity_fields = ("company", "fiscal_year", "account_mapping", "finance_book")
+        if any(self.get(fieldname) != previous.get(fieldname) for fieldname in identity_fields):
+            if previous.generation_status == "Datos cargados":
+                frappe.throw(_("Crea otro papel de trabajo para usar una empresa, año o mapeo diferente."))
+
+        if self.flags.get("allow_ir2_recalculation"):
+            return
+
+        for fieldname in DERIVED_FIELDS:
+            if self.get(fieldname) != previous.get(fieldname):
+                frappe.throw(_("Los resultados derivados solo se modifican al recalcular desde GL Entry."))
+        for fieldname in DERIVED_TABLES:
+            if _table_snapshot(self.get(fieldname)) != _table_snapshot(previous.get(fieldname)):
+                frappe.throw(_("Las tablas calculadas solo se modifican al recalcular desde GL Entry."))
+
+    def load_ledger_balances(self):
+        self.check_permission("write")
+        mapping, fiscal_year = self._get_sources()
+        self._set_header_snapshot(mapping, fiscal_year)
+
+        account_rows = frappe.get_list(
+            "Account",
+            filters={"company": self.company, "is_group": 0},
+            fields=["name", "account_name", "root_type"],
+            order_by="name asc",
+            limit_page_length=0,
+        )
+        account_root_types = {row.name: row.root_type for row in account_rows}
+        gl_entries = _get_grouped_ledger_entries(self)
+        account_balances = calculate_ir2_account_balances(
+            gl_entries,
+            account_root_types,
+            self.start_date,
+            self.end_date,
+        )
+        workpaper = build_ir2_workpaper(
+            [row.as_dict() for row in mapping.get("accounts") or []],
+            account_balances,
+            account_root_types,
+        )
+        account_names = {row.name: row.account_name for row in account_rows}
+
+        for fieldname in DERIVED_TABLES:
+            self.set(fieldname, [])
+        for row in workpaper["line_rows"]:
+            self.append("line_rows", row)
+        for row in workpaper["account_rows"]:
+            row["account_name"] = account_names.get(row["account"], "")
+            self.append("account_rows", row)
+        for row in workpaper["unmapped_rows"]:
+            row["account_name"] = account_names.get(row["account"], "")
+            self.append("unmapped_rows", row)
+
+        self.mapping_revision = str(mapping.modified or "")
+        self.generated_at = frappe.utils.now_datetime()
+        self.mapped_account_count = workpaper["mapped_account_count"]
+        self.unmapped_account_count = workpaper["unmapped_account_count"]
+        self.generation_status = "Datos cargados"
+        self.flags.allow_ir2_recalculation = True
+        self.save()
+        return {
+            "line_count": len(workpaper["line_rows"]),
+            "mapped_accounts": self.mapped_account_count,
+            "unmapped_accounts": self.unmapped_account_count,
+            "generated_at": self.generated_at,
+        }
+
+
+@frappe.whitelist()
+def load_ir2_workpaper(name):
+    report = frappe.get_doc("DGII IR2 Workpaper", name)
+    return report.load_ledger_balances()
+
+
+def _get_grouped_ledger_entries(report):
+    from frappe.query_builder import DocType
+    from frappe.query_builder.functions import Sum
+
+    gl_entry = DocType("GL Entry")
+    account = DocType("Account")
+    query = (
+        frappe.qb.from_(gl_entry)
+        .inner_join(account)
+        .on(gl_entry.account == account.name)
+        .select(
+            gl_entry.account,
+            account.root_type,
+            gl_entry.posting_date,
+            gl_entry.voucher_type,
+            Sum(gl_entry.debit).as_("debit"),
+            Sum(gl_entry.credit).as_("credit"),
+        )
+        .where(gl_entry.company == report.company)
+        .where(account.company == report.company)
+        .where(account.is_group == 0)
+        .where(gl_entry.posting_date <= report.end_date)
+        .where(gl_entry.is_cancelled == 0)
+        .where(gl_entry.docstatus == 1)
+        .groupby(
+            gl_entry.account,
+            account.root_type,
+            gl_entry.posting_date,
+            gl_entry.voucher_type,
+        )
+    )
+    if report.finance_book:
+        query = query.where(gl_entry.finance_book == report.finance_book)
+    else:
+        query = query.where((gl_entry.finance_book == "") | gl_entry.finance_book.isnull())
+    return query.run(as_dict=True)
+
+
+def _table_snapshot(rows):
+    result = []
+    for row in rows or []:
+        as_dict = getattr(row, "as_dict", None)
+        value = as_dict() if callable(as_dict) else dict(row)
+        result.append(
+            tuple(
+                sorted(
+                    (key, str(item))
+                    for key, item in value.items()
+                    if key not in {"name", "parent", "parenttype", "parentfield", "idx", "doctype"}
+                )
+            )
+        )
+    return result

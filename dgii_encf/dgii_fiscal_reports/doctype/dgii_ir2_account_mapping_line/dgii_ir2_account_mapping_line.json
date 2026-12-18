@@ -1,0 +1,16 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["account", "annex_code", "line_code", "line_label"],
+ "fields": [
+  {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Cuenta de detalle","options":"Account","reqd":1},
+  {"fieldname":"annex_code","fieldtype":"Select","in_list_view":1,"label":"Anexo","options":"A1\nA2\nA3\nB1\nB2\nB3\nB4","reqd":1},
+  {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Código de partida/casilla","reqd":1},
+  {"fieldname":"line_label","fieldtype":"Data","in_list_view":1,"label":"Descripción oficial de la partida","reqd":1}
+ ],
+ "istable": 1,
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR2 Account Mapping Line",
+ "permissions": []
+}
