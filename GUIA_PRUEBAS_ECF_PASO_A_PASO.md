@@ -147,8 +147,9 @@ Separa los comprobantes generados por tu empresa de los documentos electrónicos
 2. En un sitio con datos de prueba contables, carga un período 606 y 607, revisa registros incluidos/omitidos, clasificación, forma de pago, importes e impuestos.
 3. Genera TXT y PDF de revisión; comprueba el formato y que los adjuntos sean privados. El archivo es para prevalidación interna y no se envía automáticamente a DGII ni a OFV.
 4. Para IR-17, valida que las retenciones provengan de `Tax Withholding Entry`, categorías y pagos contabilizados, y contrasta el PDF de trabajo con los documentos fuente.
+5. Para IR-2, confirma que el catálogo versionado esté sincronizado, crea el mapeo por empresa y revisa cuentas clasificadas/no clasificadas. Verifica Anexo D con importes y soportes aislados: el costo de venta del libro mayor es solo una referencia de conciliación, no reemplaza el cálculo fiscal de D-39/B1-5.
 
-**Pruebas relacionadas:** `test_fiscal_reports.py`, `test_fiscal_report_separation.py`, `test_fiscal_report_migration.py`, `test_payment_entry_reporting.py`, `test_payment_classification_repair.py`, `test_payment_withholding.py`, `test_ir17_workpaper.py` y `test_ir17_tax_withholding_source.py`.
+**Pruebas relacionadas:** `test_fiscal_reports.py`, `test_fiscal_report_separation.py`, `test_fiscal_report_migration.py`, `test_payment_entry_reporting.py`, `test_payment_classification_repair.py`, `test_payment_withholding.py`, `test_ir17_workpaper.py`, `test_ir17_tax_withholding_source.py`, `test_ir2_catalog.py`, `test_ir2_reporting.py` y `test_ir2_doctype_layout.py`.
 
 ## Etapa 11: integración opcional con POSNext
 

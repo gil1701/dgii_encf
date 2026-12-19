@@ -396,13 +396,15 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
         catalog_sync = "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines"
-        self.assertEqual(hook_values["after_install"], [setup_hook, catalog_sync])
+        catalog_verify = "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines"
+        self.assertEqual(hook_values["after_install"], [setup_hook, catalog_sync, catalog_verify])
         self.assertEqual(
             hook_values["after_migrate"],
             [
                 setup_hook,
                 "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
                 catalog_sync,
+                catalog_verify,
             ],
         )
         self.assertEqual(hook_values["after_sync"], "dgii_encf.installation.verify_app_installation")
@@ -421,6 +423,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         manifest = (app_package.parent / "MANIFEST.in").read_text(encoding="utf-8")
         setup = (app_package.parent / "setup.py").read_text(encoding="utf-8")
         self.assertIn("include README.md", manifest)
+        self.assertIn("include GUIA_PRUEBAS_ECF_PASO_A_PASO.md", manifest)
+        self.assertIn("include GUIA_IMPLEMENTACION_FLOW.md", manifest)
         self.assertIn("include ANALISIS_INTEGRACION_ERPNEXT.md", manifest)
         self.assertIn("include scripts/deploy_pos_next_integration.sh", manifest)
         self.assertIn("recursive-include dgii_encf *.py", manifest)
@@ -439,6 +443,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         readme = (app_package.parent / "README.md").read_text(encoding="utf-8")
         self.assertIn("Qué se replica al instalar `dgii_encf` en otro sitio", readme)
+        self.assertIn("GUIA_IR2_PAPEL_TRABAJO.md", readme)
         self.assertIn("experiencia propia de POSNext", readme)
         self.assertIn("apps/dgii_encf/scripts/deploy_pos_next_integration.sh", readme)
         self.assertIn("bench --site <sitio> migrate", readme)

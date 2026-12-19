@@ -9,6 +9,7 @@ from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
 	get_ir2_line,
 	iter_ir2_catalog_lines,
 	sync_ir2_catalog_lines,
+	verify_ir2_catalog_lines,
 	validate_ir2_catalog_line,
 )
 
@@ -93,6 +94,29 @@ class IR2CatalogTests(unittest.TestCase):
 		self.assertEqual(len(frappe.rename_calls), 1)
 		self.assertTrue(frappe.rename_calls[0]["merge"])
 		self.assertTrue(frappe.rename_calls[0]["ignore_permissions"])
+
+	def test_catalog_install_verification_requires_every_unique_current_line(self):
+		rows = list(iter_ir2_catalog_lines())
+		frappe_module = ModuleType("frappe")
+		frappe_module.get_all = lambda *args, **kwargs: rows
+		frappe_module.throw = lambda message: (_ for _ in ()).throw(RuntimeError(message))
+
+		with patch.dict(sys.modules, {"frappe": frappe_module}):
+			result = verify_ir2_catalog_lines()
+
+		self.assertEqual(result, {"version": "IR-2-2026", "lines": 408})
+
+	def test_catalog_install_verification_rejects_missing_or_duplicate_lines(self):
+		rows = list(iter_ir2_catalog_lines())
+		rows.pop()
+		rows.append(rows[0])
+		frappe_module = ModuleType("frappe")
+		frappe_module.get_all = lambda *args, **kwargs: rows
+		frappe_module.throw = lambda message: (_ for _ in ()).throw(RuntimeError(message))
+
+		with patch.dict(sys.modules, {"frappe": frappe_module}):
+			with self.assertRaisesRegex(RuntimeError, "catálogo IR-2"):
+				verify_ir2_catalog_lines()
 
 
 class _FakeFrappe:

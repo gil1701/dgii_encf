@@ -1,5 +1,7 @@
 include README.md
+include GUIA_IMPLEMENTACION_FLOW.md
 include GUIA_IR2_PAPEL_TRABAJO.md
+include GUIA_PRUEBAS_ECF_PASO_A_PASO.md
 include ANALISIS_INTEGRACION_ERPNEXT.md
 include scripts/deploy_pos_next_integration.sh
 recursive-include dgii_encf *.py

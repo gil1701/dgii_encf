@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -143,3 +144,41 @@ def sync_ir2_catalog_lines():
 					},
 					update_modified=False,
 				)
+
+
+def verify_ir2_catalog_lines():
+	import frappe
+
+	catalog = get_ir2_catalog()
+	expected = Counter(
+		(row["form_version"], row["annex_code"], row["line_code"], row["line_label"])
+		for row in iter_ir2_catalog_lines()
+	)
+	rows = frappe.get_all(
+		"DGII IR2 Catalog Line",
+		filters={"form_version": catalog["version"]},
+		fields=["form_version", "annex_code", "line_code", "line_label"],
+		limit_page_length=0,
+	)
+	actual = Counter(
+		(
+			row.get("form_version"),
+			row.get("annex_code"),
+			row.get("line_code"),
+			row.get("line_label"),
+		)
+		for row in rows
+	)
+	if actual != expected:
+		missing = list((expected - actual).elements())
+		unexpected = list((actual - expected).elements())
+		details = [
+			f"faltan {len(missing)} partidas" if missing else "",
+			f"hay {len(unexpected)} partidas duplicadas o no válidas" if unexpected else "",
+		]
+		frappe.throw(
+			f"El catálogo IR-2 {catalog['version']} no quedó sincronizado: "
+			+ "; ".join(detail for detail in details if detail)
+			+ ". Ejecuta migrate y vuelve a verificar la instalación."
+		)
+	return {"version": catalog["version"], "lines": sum(expected.values())}

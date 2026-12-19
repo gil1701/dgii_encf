@@ -20,9 +20,9 @@ La referencia técnica principal es el código de este repositorio y su `README.
 
 ### 1. Instalación, DocTypes y configuración de empresa
 
-La app requiere ERPNext (`setup.py`, `hooks.py`). `hooks.py` registra los scripts de interfaz, eventos de documentos, tareas programadas, fixtures y callbacks de instalación/migración. `installation.py` verifica que los DocTypes, campos y formatos de impresión necesarios estén disponibles; los fixtures versionados viven en `dgii_encf/fixtures/`. Los dos espacios de trabajo y los DocTypes de los módulos también están en el repositorio.
+La app requiere ERPNext (`setup.py`, `hooks.py`). `hooks.py` registra los scripts de interfaz, eventos de documentos, tareas programadas, fixtures y callbacks de instalación/migración. `installation.py` verifica DocTypes, campos y formatos de impresión; los hooks sincronizan y verifican también las 408 filas únicas del catálogo IR-2-2026 incluido en `dgii_fiscal_reports/data/ir2_2026_catalog.json`. Los fixtures versionados viven en `dgii_encf/fixtures/`; los espacios de trabajo y DocTypes de los módulos están en el repositorio.
 
-Al instalar o migrar se sincroniza el modelo de la app; no se deben crear manualmente en Desk campos o formatos que ya están definidos como código/fixtures. El callback posterior a la sincronización valida la instalación. La configuración privada de cada empresa se completa después de instalar.
+Al instalar o migrar se sincroniza el modelo de la app; no se deben crear manualmente en Desk campos, formatos o partidas de catálogo que ya están definidos como código/fixtures. Después de sincronizar el catálogo, la app confirma que cada código/etiqueta de la versión publicada exista exactamente una vez. La configuración privada y los mapeos contables de cada empresa se completan después de instalar; no se copian desde otros sitios.
 
 Preservar `ECF Settings` por empresa, incluyendo carga de endpoints oficiales por ambiente, dirección fiscal del emisor, certificado PKCS#12 y contraseña cifrada, autorización de confianza para remitentes, pausado de facturación y confirmación de producción ligada a empresa/RNC/huella del certificado. La dirección del emisor (`issuer_address`) se obtiene de la dirección vinculada a `Company` o su dirección predeterminada al abrir/validar/guardar, sin sobrescribir un valor manual. Puntos de entrada: `dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json`, `ecf_settings.py`, `certificate_authorization.py` y `dgii_encf/public/js/ecf_settings.js`; cobertura en `tests/test_ecf_company_address.py` y `tests/test_certificate_authorization.py`.
 
@@ -58,7 +58,7 @@ Referencias: `doctype/ecf_received_document/`, `inbound_api.py`, `inbound_servic
 
 ### 6. Representación impresa, contingencias y envío diferido
 
-- **RI normal:** usa datos del XML firmado, incluye código de seguridad, QR, impuestos y referencias; se habilita con aceptación DGII y clasificación concluida del comprador. En ventas multipágina el pie de verificación debe repetirse. Los XSD/firma se vuelven a verificar al imprimir. La versión QR puede crecer para no truncar enlaces largos; DGII documenta versión 8, así que cualquier versión mayor requiere validación oficial antes de producción. No truncar URL.
+- **RI normal:** usa datos del XML firmado, incluye código de seguridad, QR, impuestos y referencias; también representa la descripción del código de modificación, las unidades, la información adicional y los ajustes globales aplicables. Sigue los rangos de `Paginacion` del XML, repite el pie de verificación y no añade una segunda página a un documento de una página. Se vuelve a verificar XSD/firma al imprimir. La versión QR puede crecer para no truncar enlaces largos; DGII documenta versión 8, así que cualquier versión mayor requiere validación oficial antes de producción. No truncar URL.
 - **Caída de conectividad:** cola controlada después de un fallo técnico confirmado antes de transmisión, con verificación de disponibilidad y backoff. La RI de contingencia lleva la leyenda correspondiente. No confundirla con imposibilidad técnica de generar e-CF.
 - **Imposibilidad técnica:** `ECF Technical Contingency` y sus recibos guardan referencias/plazos OFV y comprobantes físicos. La app no declara contingencias en OFV ni emite/notifica comprobantes físicos. El e-CF sustituto incluye referencia del NCF físico/código de modificación 4, se envía solo a DGII, no al comprador, y no ofrece RI.
 - **Envío diferido autorizado:** requiere autorización real de DGII; configura indicador y plazo, conserva la fecha límite y evita el envío inmediato. `ECF Deferred Submission` representa el documento temporal sin validez fiscal cuando no puede generarse/validarse el e-CF; un enlace público solo entrega XML luego de condiciones verificadas. No activar esta modalidad solo porque exista el campo.
@@ -68,9 +68,9 @@ Fuentes principales: `doctype/ecf_document/anecf.py`, `technical_contingency_pol
 
 ### 7. Reportes fiscales y reglas contables
 
-Preservar el submódulo `dgii_fiscal_reports`: formatos 606/607 separados, archivos TXT privados con estructura DGII, conciliación de pagos y reglas de inclusión por período/estado; el 607 mantiene claramente separada la auditoría de e-CF 32/resumen B02 del TXT oficial. El papel de trabajo IR-17 genera PDF privado y obtiene información de pagos/retenciones contabilizados. La app incluye validación y snapshots para retenciones, asignaciones POS, cuentas contables y overrides fiscales; no cambiar el GL ni inferir forma de pago desde nombre de cuenta o estado `Paid`.
+Preservar el submódulo `dgii_fiscal_reports`: formatos 606/607 separados, archivos TXT privados con estructura DGII, conciliación de pagos y reglas de inclusión por período/estado; el 607 mantiene claramente separada la auditoría de e-CF 32/resumen B02 del TXT oficial. El papel de trabajo IR-17 genera PDF privado y obtiene información de pagos/retenciones contabilizados. El papel anual IR-2 clasifica cuentas ERPNext existentes por empresa y versión, genera saldos desde `GL Entry` y señala cuentas sin mapear; no reemplaza el plan contable. Anexo D calcula D-39 desde entradas confirmadas y traslada el resultado a B1-5; las cuentas `Cost of Goods Sold` son solo una referencia de conciliación. La app incluye validación y snapshots para retenciones, asignaciones POS, cuentas contables y overrides fiscales; no cambiar el GL ni inferir forma de pago desde nombre de cuenta o estado `Paid`.
 
-Referencias: `dgii_fiscal_reports/doctype/`, `reporting.py`, `ir17_reporting.py`, `ir17_printing.py`, `payment_entries.py`, `payment_withholding.py`, `purchase_invoice.py`; pruebas `test_fiscal_reports.py`, `test_fiscal_report_separation.py`, `test_fiscal_report_migration.py`, `test_payment_entry_reporting.py`, `test_payment_withholding.py` y `test_ir17_workpaper.py`.
+Referencias: `dgii_fiscal_reports/doctype/`, `reporting.py`, `ir17_reporting.py`, `ir17_printing.py`, `ir2_catalog.py`, `ir2_reporting.py`, `account_mapping.py`, `payment_entries.py`, `payment_withholding.py`, `purchase_invoice.py`; pruebas `test_fiscal_reports.py`, `test_fiscal_report_separation.py`, `test_fiscal_report_migration.py`, `test_payment_entry_reporting.py`, `test_payment_withholding.py`, `test_ir17_workpaper.py`, `test_ir2_catalog.py`, `test_ir2_reporting.py` y `test_ir2_doctype_layout.py`.
 
 ### 8. Diagnóstico de acceso TesteCF
 
@@ -87,7 +87,7 @@ Puntos de entrada: `ecf_settings.py`, `dgii_client.py`, `dgii_endpoints.py`, `pu
 5. **Ejecutar pruebas primero en el entorno Python/Frappe adecuado.** Desde el checkout independiente, usar `python -m unittest discover -s tests -v`; en el bench, usar su Python del entorno virtual (`env/bin/python`) y la misma suite en `apps/dgii_encf/tests`. Ejecutar tests específicos de la fase antes de la suite completa. Para assets modificados, ejecutar `node --check` si Node compatible está disponible.
 6. **Revisar el diff.** Confirmar que solo se cambiaron archivos relacionados, ejecutar `git diff --check`, validar JSON/XSD aplicables y comprobar que no haya secretos, archivos de sitio, archivos temporales ni artefactos de Python en el cambio.
 7. **Desplegar solo con autorización y en el destino confirmado.** Antes de migrar, crear backup con archivos. Migrar el sitio objetivo solo si se cambió esquema/fixtures; compilar `dgii_encf` si cambiaron assets/traducciones. No reiniciar `flow-server`; no desplegar ni compilar POSNext salvo que la tarea solicite integración coordinada y se confirme su repo/branch compatible.
-8. **Verificar sin operación fiscal real.** Confirmar instalación con `dgii_encf.installation.verify_app_installation`, existencia de campos/DocTypes/fixtures esperados y disponibilidad HTTP/ping solo si el despliegue lo requiere. No crear facturas fiscales reales ni llamar a DGII como smoke test.
+8. **Verificar sin operación fiscal real.** Confirmar instalación con `dgii_encf.installation.verify_app_installation` y `dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines`; comprobar campos/DocTypes/fixtures, 408 partidas IR-2 únicas y disponibilidad HTTP/ping solo si el despliegue lo requiere. No crear facturas fiscales reales ni llamar a DGII como smoke test.
 9. **Entregar un reporte preciso.** Enumerar archivos/capacidades, tests y comandos realmente ejecutados, backup/migración/build si aplica, contenedores tocados y pendientes externos. No afirmar certificación DGII.
 
 Comandos de referencia para un bench ya verificado (no ejecutar sin confirmar que el shell está en el bench correcto y que el sitio es el autorizado):
@@ -97,6 +97,7 @@ bench --site ecf.gutitravel.com.do backup --with-files
 bench --site ecf.gutitravel.com.do migrate
 bench build --app dgii_encf
 bench --site ecf.gutitravel.com.do execute dgii_encf.installation.verify_app_installation
+bench --site ecf.gutitravel.com.do execute dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines
 ```
 
 La migración y el build son condicionales a los cambios. La secuencia de arriba no autoriza a reiniciar contenedores o servicios. `flow-server` no debe reiniciarse manualmente; si un hook de migración intenta hacerlo, detenerse en la verificación y reportar el error sin cambiar Supervisor.
@@ -105,7 +106,7 @@ La migración y el build son condicionales a los cambios. La secuencia de arriba
 
 Antes de declarar que la réplica está completa, Flow debe demostrar como mínimo:
 
-- Instalación limpia/migración sincronizan DocTypes y fixtures; el build compila los assets por separado. El verificador de instalación pasa y no se crean datos fiscales ficticios.
+- Instalación limpia/migración sincronizan DocTypes y fixtures, incluido el catálogo versionado con 408 casillas únicas; ambos verificadores pasan y no se crean datos fiscales ficticios ni mapeos de empresa.
 - La dirección de emisor se propone desde `Company` y no reemplaza un valor manual; configuración de certificado y endpoints no expone secretos.
 - XML de cada tipo soportado pasa su XSD y firma; límites de RFCE, impuestos, moneda, notas y secuencias tienen pruebas positivas y negativas.
 - El backoff y la cola solo reintentan fallos pre-transmisión confirmados; una respuesta incierta no produce un segundo POST automático.
@@ -113,7 +114,7 @@ Antes de declarar que la réplica está completa, Flow debe demostrar como míni
 - ARECF es recepción técnica, no aprobación. ACECF requiere estado DGII adecuado y los endpoints entrantes validan Bearer, firma, RNC, certificado y duplicados.
 - Pruebas separan contingencia de conectividad, contingencia técnica y envío diferido; no realizan automáticamente acciones OFV ni reusan e-NCF comprometidos.
 - RI valida XML/firma y muestra los datos de verificación en todas las páginas; límites/versión del QR quedan documentados como pendientes oficiales si corresponden.
-- Reportes 606/607/IR-17 concilian con facturas y pagos reales; TXT/PDF permanecen privados y no se presentan automáticamente en OFV.
+- Reportes 606/607/IR-17/IR-2 concilian con sus fuentes; Anexo D exige entradas y soportes revisados, y los archivos TXT/PDF permanecen privados y no se presentan automáticamente en OFV.
 - Diagnóstico TesteCF distingue autenticación, acceso a consulta y verificación legal pendiente; no guarda códigos de seguridad.
 
 ## Dependencias externas que no debe simular Flow

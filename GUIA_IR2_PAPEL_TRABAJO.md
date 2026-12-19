@@ -6,6 +6,21 @@ La herramienta organiza saldos del libro mayor ERPNext por cuentas y partidas co
 
 El resultado es un papel de trabajo interno para revisión. No es el formulario oficial, no presenta datos a la DGII, no calcula ajustes fiscales, deducciones, créditos ni el impuesto sobre la renta, y no sustituye los demás anexos que pueda requerir el perfil del contribuyente. La actividad y los anexos aplicables deben confirmarse en la documentación vigente y en la Oficina Virtual de la DGII.
 
+## Disponibilidad al instalar la app
+
+En un sitio nuevo con ERPNext instalado, `install-app dgii_encf` sincroniza los DocTypes y campos del IR-2. Los hooks de instalación y migración cargan el catálogo versionado desde `dgii_encf/dgii_fiscal_reports/data/ir2_2026_catalog.json`; luego verifican que las 408 partidas de IR-2-2026 estén presentes una sola vez. Si el catálogo está incompleto o tiene duplicados, la instalación/migración debe reportarlo en lugar de dejar selectores parcialmente disponibles.
+
+Desde la raíz del bench, valida la sincronización con:
+
+```bash
+bench --site <sitio> install-app dgii_encf
+bench --site <sitio> migrate
+bench --site <sitio> execute dgii_encf.installation.verify_app_installation
+bench --site <sitio> execute dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines
+```
+
+La instalación solo distribuye código, esquema y catálogo. No copia mapeos de cuentas, saldos, empresa, año fiscal ni soportes de otro sitio; cada empresa debe crear su propio mapeo y el papel de trabajo.
+
 ## Preparación del mapeo
 
 1. Revisa el plan de cuentas con el contador y confirma la actividad, los anexos requeridos y la versión del formulario IR-2 aplicable al ejercicio.
