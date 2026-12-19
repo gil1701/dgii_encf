@@ -59,3 +59,21 @@ La cobertura confirma que la referencia aparece para ambos tipos de nota sin afe
 - Añadir pruebas de impresión para una nota 33 y para el caso sin `InformacionReferencia`; comprobar también el escape de texto.
 - Mantener las pruebas existentes de generación XML de notas en `tests/test_ecf_generation.py` como verificación del contrato de referencia.
 - Ejecutar `tests.test_ecf_printing` y `tests.test_ecf_generation`; cualquier falta de referencia se diagnostica en el XML/`ECF Document` antes de considerar un fallback.
+
+### ✓ Step 3: Contrastar la RI con requisitos técnicos DGII y el renderer actual
+Determinar qué campos y reglas de impresión están exigidos para cada tipo de comprobante y cuáles ya están implementados.
+- Revisar `printing.py`, su extractor y plantilla, los XSD/documentación DGII local disponible y las pruebas existentes.
+- Distinguir requisitos obligatorios, condicionales y recomendaciones técnicas; no inferir requisitos legales que la fuente no confirme.
+- Definir casos de regresión para descripción del código de modificación, unidad, información/ajustes adicionales y paginación declarada.
+
+### ✓ Step 4: Completar los campos de impresión faltantes con datos del XML firmado
+La RI refleja los datos aplicables del XML firmado, con escape seguro y sin cambiar facturas a las que esos datos no aplican.
+- Implementar las descripciones oficiales de modificación, unidades, información adicional y ajustes globales solo cuando estén presentes y correspondan.
+- Representar los rangos de líneas/páginas declarados en `Paginacion` y manejar XML multipágina sin inventar ni perder líneas.
+- Añadir regresiones HTML para notas, unidades, ajustes, páginas, ausencia de datos y texto escapado.
+
+### ✓ Step 5: Validar HTML/PDF y cerrar la cobertura de impresión
+Las pruebas enfocadas confirman el contenido y estructura de la RI sin transmitir documentos ni modificar datos fiscales.
+- Ejecutar `tests.test_ecf_printing` y las pruebas de generación/XML relevantes; revisar también el diff y la salida HTML.
+- Si existe un entorno de renderizado disponible, generar PDFs solo desde XML sintéticos y verificar visualmente distribución, QR y páginas; no usar comprobantes reales.
+- Documentar limitaciones si no se puede comprobar el PDF o si una fuente normativa requiere validación externa.

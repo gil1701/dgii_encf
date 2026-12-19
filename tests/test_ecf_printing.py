@@ -1,4 +1,5 @@
 import base64
+import struct
 import unittest
 from datetime import date
 from types import ModuleType, SimpleNamespace
@@ -7,7 +8,7 @@ from unittest.mock import Mock, patch
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import (
-    _make_qr_svg_data_uri,
+    _make_qr_png_data_uri,
     _received_print_environment,
     _render_totals,
     build_dgii_qr_url,
@@ -128,7 +129,7 @@ class ECFPrintingTests(unittest.TestCase):
         ), patch(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.build_dgii_qr_url", return_value="https://dgii.test/qr"
         ), patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.printing._make_qr_svg_data_uri", return_value="qr"
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing._make_qr_png_data_uri", return_value="qr"
         ), patch(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.render_ecf_print_html", return_value="RI"
         ):
@@ -205,6 +206,16 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(data["items"][0]["tax_amount"], "18.00")
         self.assertEqual(data["totals"]["MontoTotal"], "118.00")
 
+    def test_rendered_ri_declares_utf8_encoding(self):
+        html = render_ecf_print_html(extract_ecf_print_data(SAMPLE_ECF), "qr")
+
+        self.assertTrue(html.startswith('<meta charset="utf-8">'))
+
+    def test_rendered_ri_does_not_add_margins_to_frappe_print_wrapper(self):
+        html = render_ecf_print_html(extract_ecf_print_data(SAMPLE_ECF), "qr")
+
+        self.assertIn(".print-format { margin: 0 !important; padding: 0 !important; }", html)
+
     def test_credit_note_ri_renders_reference_to_consumer_ecf(self):
         xml = SAMPLE_ECF.replace(b"<TipoeCF>31</TipoeCF>", b"<TipoeCF>34</TipoeCF>").replace(
             b"<eNCF>E310000000001</eNCF>", b"<eNCF>E340000000001</eNCF>"
@@ -224,12 +235,13 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertEqual(data["reference_rows"], [
             {"label": "NCF/e-NCF modificado", "value": "E320000000051"},
             {"label": "Fecha del comprobante modificado", "value": "16-12-2026"},
-            {"label": "Código de modificación", "value": "1"},
+            {"label": "Código de modificación", "value": "Anula el NCF modificado"},
             {"label": "Razón de modificación", "value": "Devolucion de prueba"},
         ])
         self.assertIn("E320000000051", html)
         self.assertIn("16-12-2026", html)
         self.assertIn("Código de modificación", html)
+        self.assertIn("Anula el NCF modificado", html)
         self.assertIn("Devolucion de prueba", html)
 
     def test_debit_note_ri_renders_reference_and_escapes_signed_xml_text(self):
@@ -254,6 +266,28 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn("Código de modificación", html)
         self.assertIn("Correccion &lt;especial&gt; &amp; legal", html)
         self.assertNotIn("Correccion <especial> & legal", html)
+
+    def test_modification_codes_render_their_schema_descriptions(self):
+        expected_descriptions = {
+            "1": "Anula el NCF modificado",
+            "2": "Corrige Texto del Comprobante Fiscal modificado",
+            "3": "Corrige montos del NCF modificado",
+            "4": "Reemplazo NCF emitido en contingencia",
+            "5": "Referencia Factura Consumo Electrónica",
+        }
+        for code, description in expected_descriptions.items():
+            with self.subTest(code=code):
+                xml = SAMPLE_ECF.replace(
+                    b"<FechaHoraFirma>",
+                    f"<InformacionReferencia><CodigoModificacion>{code}</CodigoModificacion>"
+                    "</InformacionReferencia><FechaHoraFirma>".encode(),
+                )
+
+                data = extract_ecf_print_data(xml)
+                html = render_ecf_print_html(data, "qr")
+
+                self.assertEqual(data["reference_rows"][0]["value"], description)
+                self.assertIn(description, html)
 
     def test_invoice_without_reference_does_not_render_empty_reference_section(self):
         data = extract_ecf_print_data(SAMPLE_ECF)
@@ -327,11 +361,15 @@ class ECFPrintingTests(unittest.TestCase):
     def test_rendered_ri_includes_qr_dimensions_footer_and_escaped_xml_values(self):
         data = extract_ecf_print_data(SAMPLE_ECF)
         data["issuer"]["name"] = "Emisor <de prueba>"
-        html = render_ecf_print_html(data, "data:image/svg+xml;base64,PHN2Zy8+", environment="TesteCF")
+        html = render_ecf_print_html(data, "data:image/png;base64,UE5H", environment="TesteCF")
 
         self.assertIn('width: 22mm', html)
         self.assertIn('height: 22mm', html)
-        self.assertIn('padding: 3mm', html)
+        self.assertIn("@page { size: A4; margin: 10mm 20mm 17mm; }", html)
+        self.assertIn(
+            ".qr-block { position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm; padding: 3mm; }",
+            html,
+        )
         self.assertIn("AbCdEf", html)
         self.assertIn("28-11-2026 23:30:45", html)
         self.assertIn("Emisor &lt;de prueba&gt;", html)
@@ -341,13 +379,90 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn("Total ITBIS", html)
         self.assertIn("Servicio", html)
         self.assertNotIn("Trabajo de prueba", html)
-        self.assertIn('<img class="qr" src="data:image/svg+xml;base64,PHN2Zy8+"', html)
+        self.assertIn('<img class="qr" src="data:image/png;base64,UE5H"', html)
         self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
         self.assertIn('<td class="money">50.00</td>', html)
         self.assertIn('<td class="money">100.00</td>', html)
-        self.assertNotIn(">Unidad</td>", html)
-        self.assertNotIn("position: fixed", html)
+        self.assertIn('<div class="muted unit">Unidad</div>', html)
         self.assertIn("counter(page)", html)
+
+    def test_ri_renders_signed_additional_information_and_global_adjustments_safely(self):
+        xml = SAMPLE_ECF.replace(
+            b"</Encabezado>",
+            b"<InformacionesAdicionales><NumeroOrdenCompra>OC &lt;123&gt;</NumeroOrdenCompra>"
+            b"</InformacionesAdicionales></Encabezado>",
+        ).replace(
+            b"<FechaHoraFirma>",
+            b"<DescuentosORecargos>"
+            b"<DescuentoORecargo><NumeroLinea>1</NumeroLinea><TipoAjuste>D</TipoAjuste>"
+            b"<DescripcionDescuentooRecargo>Descuento &lt;especial&gt;</DescripcionDescuentooRecargo>"
+            b"<TipoValor>%</TipoValor><ValorDescuentooRecargo>10.00</ValorDescuentooRecargo>"
+            b"<MontoDescuentooRecargo>15.00</MontoDescuentooRecargo></DescuentoORecargo>"
+            b"<DescuentoORecargo><NumeroLinea>2</NumeroLinea><TipoAjuste>R</TipoAjuste>"
+            b"<DescripcionDescuentooRecargo>Flete</DescripcionDescuentooRecargo>"
+            b"<TipoValor>$</TipoValor><MontoDescuentooRecargo>5.00</MontoDescuentooRecargo>"
+            b"</DescuentoORecargo></DescuentosORecargos><FechaHoraFirma>",
+        )
+
+        html = render_ecf_print_html(extract_ecf_print_data(xml), "qr")
+
+        self.assertIn("Información adicional", html)
+        self.assertIn("Orden de compra", html)
+        self.assertIn("OC &lt;123&gt;", html)
+        self.assertIn("Descuento &lt;especial&gt;", html)
+        self.assertIn("10.00%", html)
+        self.assertIn("RD$ 15.00", html)
+        self.assertIn("Recargo", html)
+        self.assertIn("RD$ 5.00", html)
+        self.assertNotIn("Descuento <especial>", html)
+
+    def test_ri_respects_signed_pagination_ranges_and_page_subtotals(self):
+        extra_items = (
+            b"<Item><NumeroLinea>2</NumeroLinea><IndicadorFacturacion>1</IndicadorFacturacion>"
+            b"<NombreItem>Segundo</NombreItem><CantidadItem>1</CantidadItem><UnidadMedida>43</UnidadMedida>"
+            b"<PrecioUnitarioItem>20.00</PrecioUnitarioItem><MontoItem>20.00</MontoItem></Item>"
+            b"<Item><NumeroLinea>3</NumeroLinea><IndicadorFacturacion>4</IndicadorFacturacion>"
+            b"<NombreItem>Tercero</NombreItem><CantidadItem>1</CantidadItem><UnidadMedida>43</UnidadMedida>"
+            b"<PrecioUnitarioItem>30.00</PrecioUnitarioItem><MontoItem>30.00</MontoItem></Item>"
+        )
+        xml = SAMPLE_ECF.replace(b"</DetallesItems>", extra_items + b"</DetallesItems>").replace(
+            b"<FechaHoraFirma>",
+            b"<Paginacion>"
+            b"<Pagina><PaginaNo>1</PaginaNo><NoLineaDesde>1</NoLineaDesde><NoLineaHasta>2</NoLineaHasta>"
+            b"<SubtotalMontoGravadoPagina>120.00</SubtotalMontoGravadoPagina>"
+            b"<MontoSubtotalPagina>141.60</MontoSubtotalPagina></Pagina>"
+            b"<Pagina><PaginaNo>2</PaginaNo><NoLineaDesde>3</NoLineaDesde><NoLineaHasta>3</NoLineaHasta>"
+            b"<SubtotalExentoPagina>30.00</SubtotalExentoPagina>"
+            b"<MontoSubtotalPagina>30.00</MontoSubtotalPagina></Pagina></Paginacion><FechaHoraFirma>",
+        )
+
+        html = render_ecf_print_html(extract_ecf_print_data(xml), "qr")
+        root = etree.HTML(html)
+        pages = root.xpath("//table[contains(concat(' ', normalize-space(@class), ' '), ' ri-page ')]")
+
+        self.assertEqual(len(pages), 2)
+        qr_blocks = root.xpath("//div[@class='qr-block']")
+        self.assertEqual(len(qr_blocks), 2)
+        self.assertIn("Página 1 de 2", " ".join(pages[0].itertext()))
+        self.assertIn("Líneas 1–2", " ".join(pages[0].itertext()))
+        self.assertIn("Subtotal gravado página", " ".join(pages[0].itertext()))
+        self.assertIn("RD$ 120.00", " ".join(pages[0].itertext()))
+        self.assertIn("Segundo", " ".join(pages[0].itertext()))
+        self.assertNotIn("Página 2 de 2", " ".join(pages[1].itertext()))
+        self.assertNotIn("Líneas 3–3", " ".join(pages[1].itertext()))
+        self.assertIn("Tercero", " ".join(pages[1].itertext()))
+        self.assertIn("Monto total", " ".join(pages[1].itertext()))
+        self.assertNotIn("Subtotal gravado página", " ".join(pages[1].itertext()))
+
+    def test_invalid_signed_pagination_is_rejected_instead_of_omitting_items(self):
+        xml = SAMPLE_ECF.replace(
+            b"<FechaHoraFirma>",
+            b"<Paginacion><Pagina><PaginaNo>1</PaginaNo><NoLineaDesde>2</NoLineaDesde>"
+            b"<NoLineaHasta>2</NoLineaHasta></Pagina></Paginacion><FechaHoraFirma>",
+        )
+
+        with self.assertRaisesRegex(ValueError, "(?i)paginación"):
+            extract_ecf_print_data(xml)
 
     def test_html_item_description_is_normalized_and_not_repeated_with_item_name(self):
         xml = SAMPLE_ECF.replace(
@@ -401,26 +516,26 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertIn("Monto total", html)
         self.assertIn(".totals .grand-total td { font-weight: bold; font-size: 11pt; }", html)
         root = etree.HTML(html)
-        item_footer = root.xpath("//table[@class='ri-items']/tfoot/tr/td[@class='verification']")
-        self.assertEqual(len(item_footer), 1)
-        self.assertTrue(item_footer[0].xpath(".//img[@class='qr']"))
-        self.assertIn(".ri-items tfoot { display: table-footer-group; }", html)
+        qr_block = root.xpath("//div[@class='qr-block']")
+        self.assertEqual(len(qr_block), 1)
+        self.assertTrue(qr_block[0].xpath(".//img[@class='qr']"))
+        self.assertIn("@page { size: A4; margin: 10mm 20mm 17mm; }", html)
         totals_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='totals-row']")
         self.assertEqual(len(totals_rows), 1)
         self.assertTrue(totals_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
         self.assertFalse(totals_rows[0].xpath(".//img[@class='qr']"))
-        self.assertNotIn("position: fixed", html)
+        self.assertEqual(len(root.xpath("//table[@class='ri-page-frame']")), 1)
         self.assertIn(
-            ".qr-block { display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }",
+            ".ri-page-frame { width: 100%; height: 268mm; border-collapse: collapse; table-layout: fixed; }",
             html,
         )
         self.assertIn(
-            ".qr { display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }",
+            ".qr { display: block; margin: 0; width: 22mm; height: 22mm; }",
             html,
         )
         self.assertIn("Ambiente TesteCF: documento de prueba, sin validez fiscal.", html)
 
-    def test_ri_uses_item_name_and_places_compact_totals_before_repeating_qr(self):
+    def test_ri_uses_item_name_and_places_qr_in_per_page_footer(self):
         xml = SAMPLE_ECF.replace(
             b"<NombreItem>Servicio</NombreItem>",
             b"<NombreItem>Servicio profesional</NombreItem>",
@@ -432,21 +547,23 @@ class ECFPrintingTests(unittest.TestCase):
         item_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='item-row']")
         column_headers = root.xpath("//table[@class='ri-items']//tr[@class='columns']/th")
         totals_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='totals-row']")
-        verification_footer = root.xpath("//table[@class='ri-items']/tfoot/tr/td[@class='verification']")
+        qr_block = root.xpath("//div[@class='qr-block']")
 
         self.assertEqual(len(item_rows), 1)
         self.assertEqual(len(item_rows[0].xpath("./td")), 7)
         self.assertEqual(len(column_headers), 7)
         self.assertEqual(len(totals_rows), 1)
-        self.assertEqual(len(verification_footer), 1)
+        self.assertEqual(len(qr_block), 1)
+        self.assertTrue(qr_block[0].xpath(".//img[@class='qr']"))
         self.assertIn("Servicio profesional", " ".join(item_rows[0].itertext()))
         self.assertNotIn("Trabajo de prueba", " ".join(item_rows[0].itertext()))
         self.assertTrue(totals_rows[0].xpath(".//td[@class='totals-cell']//table[@class='totals']"))
         self.assertIn(".ri-items .totals-cell { width: 57.143%; padding-left: 2px !important; }", html)
         self.assertIn(".ri-items .totals-row > td { border: 0; padding: 2mm 0 0; vertical-align: top; }", html)
         self.assertIn(".totals td { border: 1px solid #999; padding: 4px 6px; }", html)
+        self.assertIn(".ri-page-frame + .ri-page-frame { page-break-before: always; break-before: page; }", html)
         self.assertLess(html.index('class="item-row"'), html.index('class="totals-row"'))
-        self.assertLess(html.index('class="totals-row"'), html.index('class="verification"'))
+        self.assertLess(html.index('class="totals-row"'), html.index('class="qr-block"'))
 
     def test_print_omits_test_notice_in_production_environment(self):
         data = extract_ecf_print_data(SAMPLE_ECF)
@@ -566,13 +683,15 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertTrue(data["items"][0]["is_exempt"])
         self.assertIn('<span class="exempt">E</span> Servicio', html)
 
-    def test_qr_generator_returns_a_vector_svg_data_uri(self):
-        data_uri = _make_qr_svg_data_uri("https://ecf.dgii.gov.do/eCF/ConsultaTimbre?ENCF=E310000000001")
+    def test_qr_generator_returns_a_square_high_resolution_png_data_uri(self):
+        data_uri = _make_qr_png_data_uri("https://ecf.dgii.gov.do/eCF/ConsultaTimbre?ENCF=E310000000001")
 
-        self.assertTrue(data_uri.startswith("data:image/svg+xml;base64,"))
-        svg = etree.fromstring(base64.b64decode(data_uri.partition(",")[2]))
-        self.assertEqual(etree.QName(svg).localname, "svg")
-        self.assertTrue(svg.xpath(".//*[local-name()='path']"))
+        self.assertTrue(data_uri.startswith("data:image/png;base64,"))
+        png = base64.b64decode(data_uri.partition(",")[2])
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", png[16:24])
+        self.assertEqual(width, height)
+        self.assertGreaterEqual(width, 392)
 
     def test_full_dgii_timbre_link_produces_a_qr_starting_at_version_eight(self):
         url = build_dgii_qr_url(
@@ -587,7 +706,7 @@ class ECFPrintingTests(unittest.TestCase):
             security_code="AbCdEf",
         )
 
-        self.assertTrue(_make_qr_svg_data_uri(url).startswith("data:image/svg+xml;base64,"))
+        self.assertTrue(_make_qr_png_data_uri(url).startswith("data:image/png;base64,"))
 
     def test_long_dgii_timbre_url_upgrades_from_version_eight_when_needed(self):
         import qrcode

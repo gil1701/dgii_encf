@@ -176,6 +176,20 @@ FIELD_LABELS = {
     "CorreoComprador": "Correo del comprador",
     "Municipio": "Municipio",
     "Provincia": "Provincia",
+    "SubtotalMontoGravadoPagina": "Subtotal gravado página",
+    "SubtotalMontoGravado1Pagina": "Base gravada ITBIS 18% página",
+    "SubtotalMontoGravado2Pagina": "Base gravada ITBIS 16% página",
+    "SubtotalMontoGravado3Pagina": "Base gravada ITBIS 0% página",
+    "SubtotalExentoPagina": "Subtotal exento página",
+    "SubtotalItbisPagina": "ITBIS página",
+    "SubtotalItbis1Pagina": "ITBIS 18% página",
+    "SubtotalItbis2Pagina": "ITBIS 16% página",
+    "SubtotalItbis3Pagina": "ITBIS 0% página",
+    "SubtotalImpuestoAdicionalPagina": "Impuestos adicionales página",
+    "SubtotalImpuestoSelectivoConsumoEspecificoPagina": "ISC específico página",
+    "SubtotalOtrosImpuesto": "Otros impuestos página",
+    "MontoSubtotalPagina": "Monto subtotal página",
+    "SubtotalMontoNoFacturablePagina": "Subtotal no facturable página",
 }
 PAYMENT_TYPES = {"1": "Contado", "2": "Crédito"}
 PAYMENT_FORMS = {
@@ -187,6 +201,30 @@ PAYMENT_FORMS = {
     "6": "Permuta",
     "7": "Nota de crédito",
     "8": "Otras formas de pago",
+}
+MODIFICATION_CODE_LABELS = {
+    "1": "Anula el NCF modificado",
+    "2": "Corrige Texto del Comprobante Fiscal modificado",
+    "3": "Corrige montos del NCF modificado",
+    "4": "Reemplazo NCF emitido en contingencia",
+    "5": "Referencia Factura Consumo Electrónica",
+}
+ADJUSTMENT_TYPE_LABELS = {"D": "Descuento", "R": "Recargo"}
+PAGE_SUBTOTAL_TAGS = {
+    "SubtotalMontoGravadoPagina",
+    "SubtotalMontoGravado1Pagina",
+    "SubtotalMontoGravado2Pagina",
+    "SubtotalMontoGravado3Pagina",
+    "SubtotalExentoPagina",
+    "SubtotalItbisPagina",
+    "SubtotalItbis1Pagina",
+    "SubtotalItbis2Pagina",
+    "SubtotalItbis3Pagina",
+    "SubtotalImpuestoAdicionalPagina",
+    "SubtotalImpuestoSelectivoConsumoEspecificoPagina",
+    "SubtotalOtrosImpuesto",
+    "MontoSubtotalPagina",
+    "SubtotalMontoNoFacturablePagina",
 }
 
 
@@ -353,6 +391,9 @@ def extract_ecf_print_data(xml_content):
                 totals[tag] = _format_decimal(_decimal(totals.get(tag, "0")) + _decimal(value))
     references = _child(root, "InformacionReferencia")
     reference_rows = _labelled_values(references)
+    for row in reference_rows:
+        if row["label"] == FIELD_LABELS["CodigoModificacion"]:
+            row["value"] = MODIFICATION_CODE_LABELS.get(row["value"], row["value"])
     additional_rows = []
     displayed_fields = {
         "IdDoc": {
@@ -379,6 +420,11 @@ def extract_ecf_print_data(xml_content):
     )
     additional_rows.extend(_labelled_values(_child(root, "DescuentosORecargos")))
     additional_rows.extend(_labelled_values(_child(root, "Paginacion")))
+    display_additional_rows = []
+    for section_name in ("InformacionesAdicionales", "Transporte"):
+        display_additional_rows.extend(_labelled_values(_child(header, section_name)))
+    global_adjustments = _extract_global_adjustments(root)
+    pagination = _extract_print_pagination(root, items)
     payment_rows = []
     payment_forms = _child(id_doc, "TablaFormasPago")
     for payment in _children(payment_forms, "FormaDePago"):
@@ -424,6 +470,9 @@ def extract_ecf_print_data(xml_content):
         "totals": totals,
         "reference_rows": reference_rows,
         "additional_rows": additional_rows,
+        "display_additional_rows": display_additional_rows,
+        "global_adjustments": global_adjustments,
+        "pagination": pagination,
         "payment_rows": payment_rows,
         "currency": "DOP",
         "other_currency": {
@@ -432,6 +481,97 @@ def extract_ecf_print_data(xml_content):
             "total": _text(other_currency_element, "MontoTotalOtraMoneda"),
         } if other_currency_element is not None else None,
     }
+
+
+def _extract_global_adjustments(root):
+    adjustments = []
+    section = _child(root, "DescuentosORecargos")
+    for element in _children(section, "DescuentoORecargo"):
+        adjustment_type = _text(element, "TipoAjuste")
+        adjustments.append(
+            {
+                "type": ADJUSTMENT_TYPE_LABELS.get(adjustment_type, "Ajuste"),
+                "description": _text(element, "DescripcionDescuentooRecargo"),
+                "value_type": _text(element, "TipoValor"),
+                "value": _text(element, "ValorDescuentooRecargo"),
+                "amount": _text(element, "MontoDescuentooRecargo"),
+                "foreign_amount": _text(element, "MontoDescuentooRecargoOtraMoneda"),
+            }
+        )
+    return adjustments
+
+
+def _extract_print_pagination(root, items):
+    section = _child(root, "Paginacion")
+    if section is None:
+        return []
+
+    page_elements = _children(section, "Pagina")
+    if not page_elements:
+        raise ValueError("La paginación del XML firmado no contiene páginas.")
+
+    numbered_items = []
+    seen_item_numbers = set()
+    for item in items:
+        try:
+            line_number = int(item.get("line_number"))
+        except (TypeError, ValueError) as error:
+            raise ValueError("La paginación requiere números de línea válidos en los ítems.") from error
+        if line_number < 1 or line_number in seen_item_numbers:
+            raise ValueError("La paginación contiene números de línea duplicados o inválidos.")
+        seen_item_numbers.add(line_number)
+        numbered_items.append((line_number, item))
+
+    pages = []
+    assigned_lines = set()
+    previous_page_end = 0
+    for expected_page_number, page in enumerate(page_elements, start=1):
+        try:
+            page_number = int(_text(page, "PaginaNo"))
+            line_from = int(_text(page, "NoLineaDesde"))
+            line_to = int(_text(page, "NoLineaHasta"))
+        except (TypeError, ValueError) as error:
+            raise ValueError("La paginación requiere número de página y rango de líneas completos.") from error
+
+        if page_number != expected_page_number or line_from < 1 or line_to < line_from:
+            raise ValueError("La paginación del XML firmado tiene páginas o rangos fuera de orden.")
+        if line_from <= previous_page_end:
+            raise ValueError("Los rangos de paginación del XML firmado se solapan.")
+
+        page_items = []
+        for line_number, item in numbered_items:
+            if line_from <= line_number <= line_to:
+                if line_number in assigned_lines:
+                    raise ValueError("Los rangos de paginación repiten una línea del XML firmado.")
+                assigned_lines.add(line_number)
+                page_items.append(item)
+        if not page_items:
+            raise ValueError("Un rango de paginación no contiene líneas del XML firmado.")
+
+        subtotals = []
+        for value_element in page.iterdescendants():
+            tag = _local_name(value_element)
+            if tag in PAGE_SUBTOTAL_TAGS and value_element.text and value_element.text.strip():
+                subtotals.append(
+                    {
+                        "label": FIELD_LABELS[tag],
+                        "value": value_element.text.strip(),
+                    }
+                )
+        pages.append(
+            {
+                "page_number": page_number,
+                "line_from": line_from,
+                "line_to": line_to,
+                "items": page_items,
+                "subtotals": subtotals,
+            }
+        )
+        previous_page_end = line_to
+
+    if assigned_lines != seen_item_numbers:
+        raise ValueError("La paginación del XML firmado no cubre exactamente todas las líneas.")
+    return pages
 
 
 def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Aceptado", contingency=False):
@@ -443,8 +583,8 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     column_count = 7
     quantity_width, description_width = 14, 16
     price_width, tax_width, discount_width, surcharge_width, value_width = 14, 14, 14, 14, 14
-    item_rows = []
-    for item in data["items"]:
+
+    def render_item_row(item):
         detail = _text_value(item.get("name") or item.get("description"))
         if item.get("is_exempt"):
             detail = f'<span class="exempt">E</span> {detail}'
@@ -467,9 +607,12 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
         tax_html = "-" if item.get("is_exempt") else _money(item.get("tax_amount"))
         if withholding:
             tax_html += f'<div class="muted">{" · ".join(withholding)}</div>'
-        item_rows.append(
+        quantity_html = _number(item.get("quantity"), 2)
+        if item.get("unit"):
+            quantity_html += f'<div class="muted unit">{_text_value(item["unit"])}</div>'
+        return (
             '<tr class="item-row">'
-            f'<td class="number">{_number(item.get("quantity"), 2)}</td>'
+            f'<td class="number">{quantity_html}</td>'
             f'<td>{detail}</td>'
             f'<td class="money">{_money(item.get("unit_price"))}</td>'
             f'<td class="money">{tax_html}</td>'
@@ -485,7 +628,14 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
         f'<td class="totals-cell" colspan="4">{totals_html}</td></tr>'
     )
     refs_html = _render_pairs("Referencia del comprobante", data["reference_rows"])
-    additional_html = _render_pairs("Información adicional", data["additional_rows"])
+    additional_html = _render_pairs(
+        "Información adicional", data.get("display_additional_rows", [])
+    )
+    adjustments_html = _render_global_adjustments(
+        data.get("global_adjustments", []),
+        currency,
+        (data.get("other_currency") or {}).get("code"),
+    )
     expiry_html = _field("Vencimiento de secuencia", data.get("sequence_expiry"))
     due_html = _field("Fecha límite de pago", data.get("due_date"))
     buyer_id = buyer.get("tax_id") or buyer.get("foreign_id")
@@ -544,15 +694,99 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             f'tipo de cambio: {_text_value(other_currency.get("exchange_rate"))}; '
             f'total en otra moneda: {other_currency_total}.</div>'
         )
-    return f"""<style>
-@page {{ size: A4; margin: 20mm; }}
+    pagination = data.get("pagination") or []
+    pagination_enabled = len(pagination) > 1
+    page_groups = pagination if pagination_enabled else [{"items": data["items"]}]
+    qr_html = (
+        '<div class="qr-block"><table><tr>'
+        f'<td><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII"></td>'
+        '<td class="qr-captions">'
+        f'<div><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>'
+        f'<div><strong>Fecha de Firma Digital:</strong> {_text_value(data.get("signature_datetime"))}</div>'
+        "</td></tr></table></div>"
+    )
+    page_header = f"""<thead>
+      <tr><td class="head-cell" colspan="{column_count}">
+        <div class="issuer"><h2>{_text_value(issuer.get("name"))}</h2><div>{issuer_extra}</div>
+          <div class="metadata"><strong>RNC/Cédula:</strong> {_text_value(issuer.get("tax_id"))}</div>
+        </div>
+        <div class="doc-title"><h1>{_text_value(data.get("ecf_type_label"))}</h1>
+          <p><strong>e-NCF:</strong> {_text_value(data.get("encf"))}</p>
+          {expiry_html}
+          <p><strong>Fecha de emisión:</strong> {_text_value(data.get("issue_date"))}</p>
+        </div>
+        {test_notice}
+        {contingency_notice}
+        {deferred_notice}
+        {other_currency_notice}
+        {buyer_html}
+        {refs_html}
+        {additional_html}
+        <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
+          <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
+      </td></tr>
+      <tr class="columns">
+        <th style="width:{quantity_width}%">Cantidad</th>
+        <th style="width:{description_width}%">Descripción</th>
+        <th style="width:{price_width}%">Precio {escape(currency_label)}</th>
+        <th style="width:{tax_width}%">ITBIS {escape(currency_label)}</th>
+        <th style="width:{discount_width}%">Descuento {escape(currency_label)}</th>
+        <th style="width:{surcharge_width}%">Recargo {escape(currency_label)}</th>
+        <th style="width:{value_width}%">Valor {escape(currency_label)}</th>
+      </tr>
+    </thead>"""
+    page_tables = []
+    for page_index, page in enumerate(page_groups):
+        is_last_page = page_index == len(page_groups) - 1
+        page_rows = []
+        if pagination_enabled and not is_last_page:
+            page_rows.append(
+                f'<tr class="page-range-row"><td colspan="{column_count}">'
+                f'<strong>Página {_text_value(page["page_number"])} de {_text_value(len(page_groups))}</strong>'
+                f' · Líneas {_text_value(page["line_from"])}–{_text_value(page["line_to"])}'
+                "</td></tr>"
+            )
+        page_rows.extend(render_item_row(item) for item in page["items"])
+        if pagination_enabled and not is_last_page and page.get("subtotals"):
+            subtotal_html = _render_pairs(
+                "Subtotales de la página", page["subtotals"], money=True, currency=currency
+            )
+            page_rows.append(
+                f'<tr class="page-subtotals-row"><td colspan="{column_count}">{subtotal_html}</td></tr>'
+            )
+        if is_last_page:
+            if adjustments_html:
+                page_rows.append(
+                    f'<tr class="global-adjustments-row"><td colspan="{column_count}">'
+                    f"{adjustments_html}</td></tr>"
+                )
+            page_rows.append(totals_row)
+        page_class = ' class="ri-items ri-page"' if pagination_enabled else ' class="ri-items"'
+        if pagination_enabled:
+            page_class += f' data-page-number="{_text_value(page["page_number"])}"'
+        page_tables.append(
+            f'<table class="ri-page-frame"><tbody><tr><td class="ri-page-content">'
+            f'<table{page_class}>{page_header}<tbody>{"".join(page_rows)}</tbody></table>'
+            '</td></tr><tr class="ri-page-spacer"><td></td></tr></tbody>'
+            f'<tfoot><tr><td class="ri-page-footer">{qr_html}</td></tr></tfoot></table>'
+        )
+    return f"""<meta charset="utf-8"><style>
+@page {{ size: A4; margin: 10mm 20mm 17mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
 * {{ box-sizing: border-box; }}
 body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}
+.print-format {{ margin: 0 !important; padding: 0 !important; }}
 .dgii-ri {{ width: 100%; }}
+.ri-page-frame {{ width: 100%; height: 268mm; border-collapse: collapse; table-layout: fixed; }}
+.ri-page-frame + .ri-page-frame {{ page-break-before: always; break-before: page; }}
+.ri-page-frame .ri-page-content, .ri-page-frame .ri-page-spacer td, .ri-page-frame .ri-page-footer {{ border: 0; padding: 0; }}
+.ri-page-frame .ri-page-content {{ vertical-align: top; }}
+.ri-page-frame .ri-page-spacer td {{ height: 100%; }}
+.ri-page-frame > tfoot {{ display: table-footer-group; }}
+.ri-page-frame .ri-page-footer {{ height: 28mm; vertical-align: bottom; }}
 .ri-items {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
+.ri-page + .ri-page {{ page-break-before: always; break-before: page; }}
 .ri-items thead {{ display: table-header-group; }}
-.ri-items tfoot {{ display: table-footer-group; }}
 .ri-items th, .ri-items td {{ border: 1px solid #999; padding: 3px; vertical-align: top; overflow-wrap: anywhere; font-size: 8pt; }}
 .ri-items th {{ background: #e8e8e8; text-align: center; font-size: 7pt; font-weight: normal; color: #555; }}
 .ri-items thead .head-cell {{ border: 0; padding: 0 0 12px; background: #fff; }}
@@ -569,10 +803,11 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .muted {{ color: #555; font-size: 8pt; margin-top: 2px; }}
 .exempt {{ font-weight: bold; }}
 .ri-items .totals-row {{ page-break-inside: avoid; }}
+.ri-items .page-range-row, .ri-items .page-subtotals-row, .ri-items .global-adjustments-row {{ page-break-inside: avoid; }}
+.ri-items .page-range-row td {{ border: 0; font-weight: bold; padding: 5mm 0 2mm; }}
 .ri-items .totals-row > td {{ border: 0; padding: 2mm 0 0; vertical-align: top; }}
 .ri-items .totals-spacer {{ width: 42.857%; }}
 .ri-items .totals-cell {{ width: 57.143%; padding-left: 2px !important; }}
-.ri-items tfoot td {{ border: 0; padding: 6mm 0 0; vertical-align: bottom; }}
 .totals {{ width: 100%; margin: 0; border-collapse: collapse; }}
 .totals td {{ border: 1px solid #999; padding: 4px 6px; }}
 .totals td:last-child {{ text-align: right; white-space: nowrap; }}
@@ -581,50 +816,18 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .extra-section h3 {{ font-size: 9pt; margin: 0 0 5px; }}
 .extra-section table {{ border-collapse: collapse; width: 100%; }}
 .extra-section td {{ border-bottom: 1px solid #ccc; padding: 3px; }}
-.qr-block {{ display: block; width: auto; margin: 0; text-align: left; background: #fff; padding: 3mm; }}
-.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; object-fit: contain; }}
-.qr-caption {{ font-size: 8pt; margin-top: 2px; }}
+.qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm; padding: 3mm; }}
+.qr-block table {{ width: auto; border-collapse: collapse; }}
+.qr-block td {{ border: 0; padding: 0; vertical-align: bottom; }}
+.qr-block .qr-captions {{ padding-left: 3mm; font-size: 8pt; white-space: nowrap; }}
+.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; }}
+.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; }}
 .test-notice {{ border: 1px solid #a33; color: #8a1f11; font-weight: bold; text-align: center; padding: 5px; margin: 8px 0; }}
 .contingency-notice {{ border: 1px solid #a66a00; color: #704700; font-weight: bold; text-align: center; padding: 7px; margin: 8px 0; }}
 .currency-notice {{ border: 1px solid #555; text-align: center; padding: 7px; margin: 8px 0; }}
 </style>
 <main class="dgii-ri">
-  <table class="ri-items">
-    <thead>
-      <tr><td class="head-cell" colspan="{column_count}">
-        <div class="issuer"><h2>{_text_value(issuer.get("name"))}</h2><div>{issuer_extra}</div>
-          <div class="metadata"><strong>RNC/Cédula:</strong> {_text_value(issuer.get("tax_id"))}</div>
-        </div>
-        <div class="doc-title"><h1>{_text_value(data.get("ecf_type_label"))}</h1>
-          <p><strong>e-NCF:</strong> {_text_value(data.get("encf"))}</p>
-          {expiry_html}
-          <p><strong>Fecha de emisión:</strong> {_text_value(data.get("issue_date"))}</p>
-        </div>
-        {test_notice}
-        {contingency_notice}
-        {deferred_notice}
-        {other_currency_notice}
-        {buyer_html}
-        {refs_html}
-        <div class="metadata"><strong>Tipo de pago:</strong> {_text_value(data.get("payment_type"))} {due_html}
-          <strong>Moneda:</strong> {_text_value(data.get("currency") or "DOP")}</div>
-      </td></tr>
-      <tr class="columns">
-        <th style="width:{quantity_width}%">Cantidad</th>
-        <th style="width:{description_width}%">Descripción</th>
-        <th style="width:{price_width}%">Precio {escape(currency_label)}</th>
-        <th style="width:{tax_width}%">ITBIS {escape(currency_label)}</th>
-        <th style="width:{discount_width}%">Descuento {escape(currency_label)}</th>
-        <th style="width:{surcharge_width}%">Recargo {escape(currency_label)}</th>
-        <th style="width:{value_width}%">Valor {escape(currency_label)}</th>
-      </tr>
-    </thead>
-    <tbody>{''.join(item_rows)}{totals_row}</tbody>
-    <tfoot><tr><td class="verification" colspan="{column_count}"><div class="qr-block"><img class="qr" src="{escape(qr_data_uri, quote=True)}" alt="Código QR de consulta DGII">
-      <div class="qr-caption"><strong>Código de Seguridad:</strong> {_text_value(data.get("security_code"))}</div>
-      <div class="qr-caption"><strong>Fecha de Firma Digital:</strong> {_text_value(data.get("signature_datetime"))}</div>
-    </div></td></tr></tfoot>
-  </table>
+  {''.join(page_tables)}
 </main>"""
 
 
@@ -793,13 +996,13 @@ def ecf_print_html(name):
             security_code=data["security_code"],
             currency=document.currency or "DOP",
         )
-        qr_svg = _make_qr_svg_data_uri(qr_url)
+        qr_png = _make_qr_png_data_uri(qr_url)
         data["currency"] = "DOP"
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
     return Markup(
-        render_ecf_print_html(data, qr_svg, environment, document.dgii_status, contingency=is_contingency)
+        render_ecf_print_html(data, qr_png, environment, document.dgii_status, contingency=is_contingency)
     )
 
 
@@ -992,12 +1195,12 @@ def ecf_received_print_html(name):
             security_code=data["security_code"],
             currency=document.currency or "DOP",
         )
-        qr_svg = _make_qr_svg_data_uri(qr_url)
+        qr_png = _make_qr_png_data_uri(qr_url)
         data["currency"] = document.currency or "DOP"
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
-    return Markup(render_ecf_print_html(data, qr_svg, environment, document.dgii_ecf_status))
+    return Markup(render_ecf_print_html(data, qr_png, environment, document.dgii_ecf_status))
 
 
 def _received_print_environment(document):
@@ -1028,24 +1231,24 @@ def validate_dgii_environment_snapshot(recorded_environment, current_environment
         )
 
 
-def _make_qr_svg_data_uri(value):
+def _make_qr_png_data_uri(value):
     try:
         import qrcode
         from qrcode.constants import ERROR_CORRECT_L
-        from qrcode.image.svg import SvgPathImage
+        from qrcode.image.pil import PilImage
     except ImportError as error:
         raise ValueError("Falta instalar la dependencia QR de dgii_encf; actualiza la aplicación.") from error
 
     try:
-        qr = qrcode.QRCode(version=8, error_correction=ERROR_CORRECT_L, box_size=1, border=0)
+        qr = qrcode.QRCode(version=8, error_correction=ERROR_CORRECT_L, box_size=8, border=0)
         qr.add_data(value, optimize=20)
         qr.make(fit=True)
-        image = qr.make_image(image_factory=SvgPathImage, fill_color="black", back_color="white")
+        image = qr.make_image(image_factory=PilImage, fill_color="black", back_color="white")
     except qrcode.exceptions.DataOverflowError as error:
         raise ValueError("No se pudo generar el código QR de consulta DGII para este enlace.") from error
     buffer = BytesIO()
-    image.save(buffer)
-    return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    image.save(buffer, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
 def _render_totals(totals, currency="DOP"):
@@ -1111,6 +1314,42 @@ def _render_pairs(title, pairs, money=False, currency="DOP"):
         if pair.get("value") not in (None, "")
     )
     return f'<section class="extra-section"><h3>{escape(title)}</h3><table>{rows}</table></section>' if rows else ""
+
+
+def _render_global_adjustments(adjustments, currency="DOP", foreign_currency=None):
+    rows = []
+    for adjustment in adjustments:
+        value_type = adjustment.get("value_type")
+        details = []
+        if value_type == "%" and adjustment.get("value") not in (None, ""):
+            details.append(f'Porcentaje: {_number(adjustment["value"], 2)}%')
+
+        amount = adjustment.get("amount")
+        if not amount and value_type == "$":
+            amount = adjustment.get("value")
+        if amount not in (None, ""):
+            details.append(f'Monto: {_money_with_currency(amount, currency)}')
+        if adjustment.get("foreign_amount") not in (None, "") and foreign_currency:
+            details.append(
+                f'Monto en { _text_value(foreign_currency) }: '
+                f'{_money_with_currency(adjustment["foreign_amount"], foreign_currency)}'
+            )
+
+        description = _text_value(adjustment.get("description"))
+        title = _text_value(adjustment.get("type") or "Ajuste")
+        title_html = f"<strong>{title}</strong>"
+        if description:
+            title_html += f"<br>{description}"
+        details_html = "<br>".join(details)
+        rows.append(f"<tr><td>{title_html}</td><td>{details_html}</td></tr>")
+
+    if not rows:
+        return ""
+    return (
+        '<section class="extra-section global-adjustments">'
+        "<h3>Descuentos y recargos globales</h3>"
+        f'<table>{"".join(rows)}</table></section>'
+    )
 
 
 def _labelled_values(element, excluded=None):

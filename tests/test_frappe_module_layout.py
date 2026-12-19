@@ -240,9 +240,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         printing = printing_path.read_text(encoding="utf-8")
         self.assertIn("def ensure_ecf_print_formats():", printing)
         self.assertIn('"html": "{{ ecf_print_html(doc.name) }}"', printing)
-        self.assertIn(".ri-items tfoot td {{ border: 0;", printing)
-        self.assertIn("<tfoot><tr><td class=\"verification\"", printing)
-        self.assertNotIn(".verification {{ position: fixed;", printing)
+        self.assertIn("class=\"qr-block\"", printing)
+        self.assertIn("data:image/png;base64,", printing)
+        self.assertIn(".ri-page-frame {{ width: 100%; height: 268mm;", printing)
+        self.assertIn(".qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm;", printing)
         print_format_path = app_package / "fixtures" / "print_format.json"
         print_formats = json.loads(print_format_path.read_text(encoding="utf-8"))
         print_format_fixture = next(item for item in hook_values["fixtures"] if item["dt"] == "Print Format")

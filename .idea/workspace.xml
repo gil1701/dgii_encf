@@ -12,10 +12,12 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -170,7 +172,7 @@
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
       <workItem from="1797274778569" duration="30058000" />
-      <workItem from="1797580304964" duration="9866000" />
+      <workItem from="1797580304964" duration="15495000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -468,14 +470,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797603001945</updated>
     </task>
-    <option name="localTasksCounter" value="38" />
+    <task id="LOCAL-00038" summary="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797604959535</created>
+      <option name="number" value="00038" />
+      <option name="presentableId" value="LOCAL-00038" />
+      <option name="project" value="LOCAL" />
+      <updated>1797604959535</updated>
+    </task>
+    <option name="localTasksCounter" value="39" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega reportes para facturas con retención ISR y pagos clasificados del período, con resúmenes separados y generación de PDF privado.&#10;&#10;Añade tipos de documento, interfaz y acceso desde Reportes Fiscales; integra el formato de impresión, instalación, traducciones, documentación y pruebas. Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ." />
     <MESSAGE value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
@@ -500,7 +509,8 @@
     <MESSAGE value="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata." />
     <MESSAGE value="feat: add annual IR-2 workpaper&#10;&#10;Add account mapping and annual workpaper DocTypes with ledger balance summaries, account details, and unmapped-account tracking. Link the forms from Fiscal Reports, include them in installation and packaging, and document the workflow with regression coverage.&#10;&#10;Ignore disabled item tax templates when resolving group defaults, and let existing item tax templates with a tax category suppress automatic defaults." />
     <MESSAGE value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
+    <MESSAGE value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
