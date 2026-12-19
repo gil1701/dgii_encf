@@ -32,6 +32,20 @@ def get_ir2_catalog_line_name(form_version, annex_code, line_code):
 	return f"{form_version.replace('IR-2-', '')}-{str(annex_code).upper()}-{str(line_code).replace('.', '-')}"
 
 
+def get_ir2_catalog_line_record_name(form_version, annex_code, line_code):
+	import frappe
+
+	return frappe.db.get_value(
+		"DGII IR2 Catalog Line",
+		{
+			"form_version": form_version,
+			"annex_code": str(annex_code or "").upper(),
+			"line_code": str(line_code or "").strip(),
+		},
+		"name",
+	)
+
+
 def iter_ir2_catalog_lines():
 	catalog = get_ir2_catalog()
 	for annex_code, annex in catalog["annexes"].items():
@@ -59,21 +73,55 @@ def validate_ir2_catalog_line(form_version, annex_code, line_code, line_label=No
 
 def sync_ir2_catalog_lines():
 	import frappe
+	from frappe.model.rename_doc import rename_doc
 
 	catalog = get_ir2_catalog()
 	for row in iter_ir2_catalog_lines():
-		name = get_ir2_catalog_line_name(row["form_version"], row["annex_code"], row["line_code"])
-		if not frappe.db.exists("DGII IR2 Catalog Line", name):
-			frappe.get_doc({"doctype": "DGII IR2 Catalog Line", "name": name, **row}).insert(
-				ignore_permissions=True
-			)
+		existing_rows = frappe.get_all(
+			"DGII IR2 Catalog Line",
+			filters={
+				"form_version": row["form_version"],
+				"annex_code": row["annex_code"],
+				"line_code": row["line_code"],
+			},
+			fields=["name"],
+			order_by="name asc",
+			limit_page_length=0,
+		)
+		if not existing_rows:
+			frappe.get_doc({"doctype": "DGII IR2 Catalog Line", **row}).insert(ignore_permissions=True)
 			continue
 
+		preferred_name = get_ir2_catalog_line_name(
+			row["form_version"], row["annex_code"], row["line_code"]
+		)
+		existing_names = {existing.get("name") for existing in existing_rows}
+		canonical_name = preferred_name if preferred_name in existing_names else existing_rows[0].get("name")
+		if frappe.db.exists("DGII IR2 Catalog Line", preferred_name) and preferred_name not in existing_names:
+			raise ValueError(f"El nombre {preferred_name} ya pertenece a otra partida del catálogo IR-2.")
+
+		for existing in existing_rows:
+			if existing.get("name") == canonical_name:
+				continue
+			rename_doc(
+				"DGII IR2 Catalog Line",
+				existing.get("name"),
+				canonical_name,
+				force=True,
+				merge=True,
+				ignore_permissions=True,
+				show_alert=False,
+				rebuild_search=False,
+			)
+
 		existing = frappe.db.get_value(
-			"DGII IR2 Catalog Line", name, ["form_version", "annex_code", "line_code", "line_label"], as_dict=True
+			"DGII IR2 Catalog Line",
+			canonical_name,
+			["form_version", "annex_code", "line_code", "line_label"],
+			as_dict=True,
 		)
 		if any(existing.get(fieldname) != row[fieldname] for fieldname in row):
-			frappe.db.set_value("DGII IR2 Catalog Line", name, row, update_modified=False)
+			frappe.db.set_value("DGII IR2 Catalog Line", canonical_name, row, update_modified=False)
 
 	if frappe.db.exists("DocType", "DGII IR2 Account Mapping"):
 		for mapping in frappe.get_all(

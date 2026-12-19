@@ -9,6 +9,31 @@ BALANCE_SHEET_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
 INCOME_STATEMENT_ROOT_TYPES = frozenset({"Income", "Expense"})
 IR2_ANNEXES = frozenset({"A1", "A2", "A3", "B1", "B2", "B3", "B4"})
 MONEY_QUANTUM = Decimal("0.01")
+COST_OF_SALES_RECONCILIATION_LABEL = (
+	"Costo de venta según el libro mayor (referencia contable; no es casilla DGII)"
+)
+
+
+def calculate_ir2_cost_of_sales(opening_inventory, local_purchases, import_purchases, itbis_to_cost, ending_inventory):
+	"""Calculate Anexo D, casilla 39, from its five documented source amounts."""
+	values = (opening_inventory, local_purchases, import_purchases, itbis_to_cost, ending_inventory)
+	if any(value in (None, "") for value in values):
+		return None
+
+	amounts = [_decimal(value) for value in values]
+	if any(amount < 0 for amount in amounts):
+		raise ValueError("Los importes de las casillas del Anexo D no pueden ser negativos.")
+
+	opening, local, imports, itbis, ending = amounts
+	return (opening + local + imports + itbis - ending).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def calculate_ir2_cost_of_sales_difference(cost_of_sales, ledger_cost_of_sales):
+	if cost_of_sales in (None, "") or ledger_cost_of_sales in (None, ""):
+		return None
+	return (_decimal(cost_of_sales) - _decimal(ledger_cost_of_sales)).quantize(
+		MONEY_QUANTUM, rounding=ROUND_HALF_UP
+	)
 
 
 def calculate_ir2_account_balances(entries, account_root_types, start_date, end_date):
@@ -132,11 +157,22 @@ def validate_ir2_account_mapping(account, mapping_company=None, mapping_version=
 	allowed_root_types = BALANCE_SHEET_ROOT_TYPES if annex_code.startswith("A") else INCOME_STATEMENT_ROOT_TYPES
 	if root_type not in allowed_root_types:
 		raise ValueError(f"El anexo {annex_code} no corresponde al tipo de cuenta {root_type} de {account_name}.")
+	if annex_code.startswith("B") and _clean(_get(account, "account_type")) == "Cost of Goods Sold":
+		raise ValueError(
+			"Las cuentas Cost of Goods Sold se concilian con el Anexo D; no se asignan a una partida ordinaria del Anexo B."
+		)
 
 
-def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form_version=None):
+def build_ir2_workpaper(
+	mapping_rows,
+	account_balances,
+	account_root_types,
+	form_version=None,
+	cost_of_sales_accounts=None,
+):
 	"""Build mapped line totals and auditable account details from ledger balances."""
 	seen_accounts = set()
+	cost_of_sales_accounts = set(cost_of_sales_accounts or ())
 	line_labels = {}
 	line_totals = defaultdict(Decimal)
 	line_account_counts = defaultdict(int)
@@ -153,6 +189,10 @@ def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form
 			validate_ir2_catalog_line(form_version, annex_code, line_code, line_label)
 		if account in seen_accounts:
 			raise ValueError(f"La cuenta {account} no puede asignarse a más de una partida.")
+		if account in cost_of_sales_accounts:
+			raise ValueError(
+				f"La cuenta {account} de Cost of Goods Sold se usa solo como referencia contable del Anexo D."
+			)
 		seen_accounts.add(account)
 
 		root_type = account_root_types.get(account)
@@ -187,7 +227,30 @@ def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form
 			}
 		)
 
-	annex_order = {annex: index for index, annex in enumerate(("A1", "A2", "A3", "B1", "B2", "B3", "B4"))}
+	annex_d_ledger_cost_of_sales = Decimal("0.00")
+	for account in sorted(cost_of_sales_accounts):
+		if account not in account_root_types:
+			raise ValueError(f"La cuenta de costo de venta {account} no existe o no pertenece a la empresa del reporte.")
+		if account_root_types[account] != "Expense":
+			raise ValueError(f"La cuenta de costo de venta {account} debe ser de tipo Expense.")
+		amount = _decimal(account_balances.get(account, 0)).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+		annex_d_ledger_cost_of_sales += amount
+		if amount:
+			account_rows.append(
+				{
+					"account": account,
+					"root_type": "Expense",
+					"annex_code": "D (contable)",
+					"line_code": "GL",
+					"line_label": COST_OF_SALES_RECONCILIATION_LABEL,
+					"amount": amount,
+				}
+			)
+
+	annex_order = {
+		annex: index
+		for index, annex in enumerate(("A1", "A2", "A3", "B1", "B2", "B3", "B4", "D (contable)"))
+	}
 	line_rows = [
 		{
 			"annex_code": annex_code,
@@ -211,7 +274,7 @@ def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form
 			"amount": amount.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP),
 		}
 		for account, amount in sorted(account_balances.items())
-		if account not in seen_accounts and _decimal(amount) != 0
+		if account not in seen_accounts and account not in cost_of_sales_accounts and _decimal(amount) != 0
 	]
 	account_rows.sort(
 		key=lambda row: (
@@ -225,8 +288,12 @@ def build_ir2_workpaper(mapping_rows, account_balances, account_root_types, form
 		"line_rows": line_rows,
 		"account_rows": account_rows,
 		"unmapped_rows": unmapped_rows,
-		"mapped_account_count": len(account_rows),
+		"mapped_account_count": len(seen_accounts),
 		"unmapped_account_count": len(unmapped_rows),
+		"annex_d_ledger_cost_of_sales": annex_d_ledger_cost_of_sales.quantize(
+			MONEY_QUANTUM, rounding=ROUND_HALF_UP
+		),
+		"annex_d_ledger_account_count": len(cost_of_sales_accounts),
 	}
 
 

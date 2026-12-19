@@ -5,6 +5,8 @@ from frappe.model.document import Document
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
 	build_ir2_workpaper,
 	calculate_ir2_account_balances,
+	calculate_ir2_cost_of_sales,
+	calculate_ir2_cost_of_sales_difference,
 	get_ir2_mapping_rows,
 )
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import get_supported_ir2_versions
@@ -22,15 +24,51 @@ DERIVED_FIELDS = (
     "generation_status",
     "mapped_account_count",
     "unmapped_account_count",
+    "annex_d_ledger_cost_of_sales",
+    "annex_d_ledger_account_count",
 )
 
 
 class DGIIIR2Workpaper(Document):
     def validate(self):
         mapping, fiscal_year = self._get_sources()
+        if not self.name or not frappe.db.exists(self.doctype, self.name):
+            self.annex_d_ledger_cost_of_sales = None
+            self.annex_d_ledger_account_count = 0
+        self._set_annex_d_calculations()
         self._validate_snapshot_changes()
         if self.is_new() or self.flags.get("allow_ir2_recalculation"):
             self._set_header_snapshot(mapping, fiscal_year)
+
+    def _set_annex_d_calculations(self):
+        if not self.annex_d_inputs_confirmed:
+            self.annex_d_cost_of_sales = None
+            self.annex_b1_cost_of_sales = None
+            self.annex_d_reconciliation_difference = None
+            return
+
+        try:
+            cost_of_sales = calculate_ir2_cost_of_sales(
+                self.annex_d_opening_inventory,
+                self.annex_d_local_purchases,
+                self.annex_d_import_purchases,
+                self.annex_d_itbis_to_cost,
+                self.annex_d_ending_inventory,
+            )
+        except ValueError as error:
+            frappe.throw(_(str(error)))
+
+        if cost_of_sales is None:
+            frappe.throw(_("Completa las casillas 34 a 38 antes de confirmar el cálculo del Anexo D."))
+
+        self.annex_d_cost_of_sales = cost_of_sales
+        self.annex_b1_cost_of_sales = cost_of_sales
+        self.annex_d_reconciliation_difference = calculate_ir2_cost_of_sales_difference(
+            cost_of_sales,
+            self.annex_d_ledger_cost_of_sales,
+        )
+        if not self.annex_d_source_references:
+            frappe.throw(_("Indica las referencias de soporte utilizadas para completar el Anexo D."))
 
     def _get_sources(self):
         if not self.company or not self.fiscal_year or not self.account_mapping:
@@ -92,6 +130,7 @@ class DGIIIR2Workpaper(Document):
                 "name",
                 "account_name",
                 "root_type",
+                "account_type",
                 "dgii_ir2_account_mapping",
                 "dgii_ir2_annex_code",
                 "dgii_ir2_line_code",
@@ -101,6 +140,11 @@ class DGIIIR2Workpaper(Document):
             limit_page_length=0,
         )
         account_root_types = {row.name: row.root_type for row in account_rows}
+        cost_of_sales_accounts = {
+            row.name
+            for row in account_rows
+            if row.root_type == "Expense" and row.account_type == "Cost of Goods Sold"
+        }
         gl_entries = _get_grouped_ledger_entries(self)
         account_balances = calculate_ir2_account_balances(
             gl_entries,
@@ -119,6 +163,7 @@ class DGIIIR2Workpaper(Document):
                 account_balances,
                 account_root_types,
                 form_version=(mapping.form_version if mapping.form_version in get_supported_ir2_versions() else None),
+                cost_of_sales_accounts=cost_of_sales_accounts,
             )
         except ValueError as error:
             frappe.throw(_(str(error)))
@@ -139,6 +184,8 @@ class DGIIIR2Workpaper(Document):
         self.generated_at = frappe.utils.now_datetime()
         self.mapped_account_count = workpaper["mapped_account_count"]
         self.unmapped_account_count = workpaper["unmapped_account_count"]
+        self.annex_d_ledger_cost_of_sales = workpaper["annex_d_ledger_cost_of_sales"]
+        self.annex_d_ledger_account_count = workpaper["annex_d_ledger_account_count"]
         self.generation_status = "Datos cargados"
         self.flags.allow_ir2_recalculation = True
         self.save()

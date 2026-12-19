@@ -7,8 +7,11 @@
  "field_order": [
   "company", "fiscal_year", "account_mapping", "finance_book", "currency", "activity_profile", "form_version",
   "start_date", "end_date", "section_break_status", "generation_status", "generated_at", "mapping_revision",
-  "mapped_account_count", "unmapped_account_count", "section_break_lines", "line_rows", "section_break_accounts",
-  "account_rows", "section_break_unmapped", "unmapped_rows"
+  "mapped_account_count", "unmapped_account_count", "section_break_annex_d", "annex_d_opening_inventory",
+  "annex_d_local_purchases", "annex_d_import_purchases", "annex_d_itbis_to_cost", "annex_d_ending_inventory",
+  "annex_d_inputs_confirmed", "annex_d_source_references", "annex_d_cost_of_sales", "annex_b1_cost_of_sales", "annex_d_ledger_cost_of_sales",
+  "annex_d_ledger_account_count", "annex_d_reconciliation_difference", "section_break_lines", "line_rows",
+  "section_break_accounts", "account_rows", "section_break_unmapped", "unmapped_rows"
  ],
  "fields": [
   {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
@@ -26,6 +29,19 @@
   {"fieldname":"mapping_revision","fieldtype":"Data","label":"Última modificación del mapeo utilizado","read_only":1},
   {"fieldname":"mapped_account_count","fieldtype":"Int","label":"Cuentas incluidas en el mapeo","read_only":1},
   {"fieldname":"unmapped_account_count","fieldtype":"Int","label":"Cuentas con saldo sin clasificar","read_only":1},
+  {"fieldname":"section_break_annex_d","fieldtype":"Section Break","label":"Anexo D — determinación del costo de venta","description":"Completa los importes con los soportes del ejercicio. La aplicación no los estima a partir de cuentas contables."},
+  {"fieldname":"annex_d_opening_inventory","fieldtype":"Currency","label":"34 — Inventario inicial","options":"currency","description":"Saldo final del inventario del ejercicio anterior."},
+  {"fieldname":"annex_d_local_purchases","fieldtype":"Currency","label":"35 — Compras locales del ejercicio","options":"currency","description":"Compras locales que forman parte del costo de ventas, reportadas en el 606."},
+  {"fieldname":"annex_d_import_purchases","fieldtype":"Currency","label":"36 — Compras en el exterior del ejercicio","options":"currency","description":"Importaciones que forman parte del costo de ventas y cuentan con sus documentos de soporte."},
+  {"fieldname":"annex_d_itbis_to_cost","fieldtype":"Currency","label":"37 — ITBIS llevado al costo","options":"currency","description":"Importe de ITBIS asignado al costo conforme al cálculo de proporcionalidad aplicable."},
+  {"fieldname":"annex_d_ending_inventory","fieldtype":"Currency","label":"38 — Inventario final","options":"currency","description":"Balance del inventario al cierre del ejercicio fiscal."},
+  {"fieldname":"annex_d_inputs_confirmed","fieldtype":"Check","label":"Confirmo que revisé y completé las casillas 34 a 38","default":"0","description":"Activa el cálculo solo después de comprobar todos los importes, incluidos los valores cero."},
+  {"fieldname":"annex_d_source_references","fieldtype":"Small Text","label":"Soportes y referencias del Anexo D","description":"Indica los reportes 606, documentos de importación, inventarios y cálculos revisados. Obligatorio al confirmar el cálculo."},
+  {"fieldname":"annex_d_cost_of_sales","fieldtype":"Currency","label":"39 — Costo de venta calculado (Anexo D)","options":"currency","read_only":1},
+  {"fieldname":"annex_b1_cost_of_sales","fieldtype":"Currency","label":"Anexo B1, casilla 5 — trasladado de D-39","options":"currency","read_only":1},
+  {"fieldname":"annex_d_ledger_cost_of_sales","fieldtype":"Currency","label":"Costo de venta registrado en el libro mayor (referencia)","options":"currency","read_only":1,"description":"Saldo de cuentas ERPNext con tipo Cost of Goods Sold. Se muestra solo para conciliación; no sustituye ni se suma al cálculo oficial del Anexo D."},
+  {"fieldname":"annex_d_ledger_account_count","fieldtype":"Int","label":"Cuentas Cost of Goods Sold consultadas","read_only":1},
+  {"fieldname":"annex_d_reconciliation_difference","fieldtype":"Currency","label":"Diferencia entre D-39 y el libro mayor","options":"currency","read_only":1,"description":"Anexo D-39 menos el costo registrado en las cuentas Cost of Goods Sold."},
   {"fieldname":"section_break_lines","fieldtype":"Section Break","label":"Totales por partida mapeada","description":"Suma de saldos contables por anexo y partida. Contrasta cada código y descripción con el formulario DGII vigente."},
   {"fieldname":"line_rows","fieldtype":"Table","label":"Partidas IR-2","options":"DGII IR2 Workpaper Line","read_only":1},
   {"fieldname":"section_break_accounts","fieldtype":"Section Break","label":"Detalle de cuentas incluidas"},

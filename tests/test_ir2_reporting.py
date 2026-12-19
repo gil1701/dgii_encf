@@ -5,12 +5,28 @@ from decimal import Decimal
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
 	build_ir2_workpaper,
 	calculate_ir2_account_balances,
+	calculate_ir2_cost_of_sales,
+	calculate_ir2_cost_of_sales_difference,
 	get_ir2_mapping_rows,
 	validate_ir2_account_mapping,
 )
 
 
 class IR2ReportingTests(unittest.TestCase):
+	def test_annex_d_cost_of_sales_uses_official_formula_and_requires_all_inputs(self):
+		self.assertEqual(
+			calculate_ir2_cost_of_sales(Decimal("1500"), Decimal("8000"), Decimal("500"), Decimal("100"), Decimal("2000")),
+			Decimal("8100.00"),
+		)
+		self.assertIsNone(calculate_ir2_cost_of_sales(Decimal("1500"), None, 0, 0, 0))
+		self.assertEqual(
+			calculate_ir2_cost_of_sales_difference(Decimal("8100.00"), 7999.99),
+			Decimal("100.01"),
+		)
+		self.assertIsNone(calculate_ir2_cost_of_sales_difference(Decimal("8100.00"), None))
+		with self.assertRaisesRegex(ValueError, "no pueden ser negativos"):
+			calculate_ir2_cost_of_sales(0, -1, 0, 0, 0)
+
 	def test_account_balances_use_year_to_date_for_balance_sheet_and_period_for_results(self):
 		entries = [
 			{"account": "Cash", "posting_date": "2025-12-31", "debit": 100, "credit": 0},
@@ -74,6 +90,37 @@ class IR2ReportingTests(unittest.TestCase):
 		self.assertEqual(workpaper["unmapped_account_count"], 1)
 		self.assertEqual(workpaper["unmapped_rows"][0]["account"], "Unmapped Expense")
 		self.assertEqual(workpaper["unmapped_rows"][0]["amount"], Decimal("-5.00"))
+
+	def test_cost_of_goods_sold_accounts_are_reconciliation_only_not_a_b1_partida(self):
+		workpaper = build_ir2_workpaper(
+			[{"account": "Sales", "annex_code": "B1", "line_code": "1.1", "line_label": "Ventas"}],
+			{"Sales": Decimal("500"), "COGS": Decimal("200"), "Other Expense": Decimal("50")},
+			{"Sales": "Income", "COGS": "Expense", "Other Expense": "Expense"},
+			cost_of_sales_accounts={"COGS"},
+		)
+
+		self.assertEqual([(row["annex_code"], row["line_code"]) for row in workpaper["line_rows"]], [("B1", "1.1")])
+		self.assertEqual(workpaper["annex_d_ledger_cost_of_sales"], Decimal("200.00"))
+		self.assertEqual([row["account"] for row in workpaper["unmapped_rows"]], ["Other Expense"])
+		cogs_row = next(row for row in workpaper["account_rows"] if row["account"] == "COGS")
+		self.assertEqual(cogs_row["annex_code"], "D (contable)")
+		self.assertIn("no es casilla DGII", cogs_row["line_label"])
+
+	def test_cost_of_goods_sold_account_cannot_be_mapped_to_b1(self):
+		with self.assertRaisesRegex(ValueError, "se concilian con el Anexo D"):
+			validate_ir2_account_mapping(
+				{
+					"name": "COGS",
+					"company": "Company",
+					"root_type": "Expense",
+					"account_type": "Cost of Goods Sold",
+					"dgii_ir2_account_mapping": "MAP",
+					"dgii_ir2_annex_code": "B1",
+					"dgii_ir2_line_code": "7.7",
+					"dgii_ir2_line_label": "OTROS GASTOS",
+				},
+				mapping_company="Company",
+			)
 
 	def test_mapping_rejects_repeated_accounts_and_incompatible_annex_root_types(self):
 		with self.assertRaisesRegex(ValueError, "más de una partida"):

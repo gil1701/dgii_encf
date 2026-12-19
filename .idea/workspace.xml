@@ -8,16 +8,23 @@
     }
   ]
 }</component>
+  <component name="AgentSessionsTreeProjectOrder"><![CDATA[{}]]></component>
   <component name="AutoImportSettings">
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_account_mapping/dgii_ir2_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_account_mapping/dgii_ir2_account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_catalog.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_catalog.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir2_catalog.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_catalog.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir2_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_reporting.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -46,23 +53,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000018361127527" />
-      <entry key="MS500" value="1.104608407632548" />
-      <entry key="S2" value="2.873195678429936" />
-      <entry key="S5" value="6.519466305772851" />
-      <entry key="S10" value="12.156349495613535" />
-      <entry key="S30" value="30.883335234054325" />
-      <entry key="S60" value="47.09669774013612" />
-      <entry key="M2" value="61.02018800230479" />
-      <entry key="M5" value="72.52804870546098" />
-      <entry key="M10" value="77.05964820548789" />
-      <entry key="M15" value="78.65899538086096" />
-      <entry key="M30" value="80.30525151002398" />
-      <entry key="H1" value="81.14656168720579" />
-      <entry key="H2" value="81.74091083789747" />
-      <entry key="H4" value="89.42318668990117" />
-      <entry key="D1" value="816.3004121833162" />
-      <entry key="W1" value="7249.739280637799" />
+      <entry key="MS100" value="1.0871738165119922" />
+      <entry key="MS500" value="1.7809179837056457" />
+      <entry key="S2" value="4.281301133717484" />
+      <entry key="S5" value="8.486926444896842" />
+      <entry key="S10" value="14.530232304917376" />
+      <entry key="S30" value="31.654033596021783" />
+      <entry key="S60" value="43.67853411384161" />
+      <entry key="M2" value="56.48181555208762" />
+      <entry key="M5" value="90.36855021165758" />
+      <entry key="M10" value="140.99280176707478" />
+      <entry key="M15" value="184.40325583658552" />
+      <entry key="M30" value="277.66717640025166" />
+      <entry key="H1" value="378.5407016220795" />
+      <entry key="H2" value="463.4777098781934" />
+      <entry key="H4" value="526.3892152957823" />
+      <entry key="D1" value="1273.537248923025" />
+      <entry key="W1" value="7700.821599417511" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -75,32 +82,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="1.0706502928344427E-227" />
-      <entry key="M30" value="4.627411515323174E-114" />
-      <entry key="H1" value="3.042172846246927E-57" />
-      <entry key="H2" value="7.800220814544895E-29" />
-      <entry key="H4" value="1.2490172476401683E-14" />
-      <entry key="D1" value="0.008582617031840517" />
-      <entry key="W1" value="0.9179700874145776" />
+      <entry key="M15" value="4.5524976736823095E-230" />
+      <entry key="M30" value="3.017443654840305E-115" />
+      <entry key="H1" value="7.768450605844886E-58" />
+      <entry key="H2" value="3.94168721541418E-29" />
+      <entry key="H4" value="8.878836656138285E-15" />
+      <entry key="D1" value="0.008108073419136122" />
+      <entry key="W1" value="0.9105413306378336" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9460594080424103" />
-      <entry key="MS500" value="1.0926890593454985" />
-      <entry key="S2" value="2.866093976553444" />
-      <entry key="S5" value="6.512797887959782" />
-      <entry key="S10" value="12.14957097014493" />
-      <entry key="S30" value="30.8769236201776" />
-      <entry key="S60" value="47.091614593508766" />
-      <entry key="M2" value="61.01681758703799" />
-      <entry key="M5" value="72.52642142141346" />
-      <entry key="M10" value="77.05877906122386" />
-      <entry key="M15" value="78.65840284703822" />
-      <entry key="M30" value="80.30494848685227" />
-      <entry key="H1" value="81.14640844703113" />
-      <entry key="H2" value="81.74083367757743" />
-      <entry key="H4" value="89.4231457289706" />
-      <entry key="D1" value="816.308947959235" />
-      <entry key="W1" value="7250.657189542007" />
+      <entry key="MS100" value="1.0279594458914312" />
+      <entry key="MS500" value="1.7604758480168312" />
+      <entry key="S2" value="4.269420752502668" />
+      <entry key="S5" value="8.477795402023245" />
+      <entry key="S10" value="14.522456070338345" />
+      <entry key="S30" value="31.648246510842768" />
+      <entry key="S60" value="43.67449433031862" />
+      <entry key="M2" value="56.47919595485673" />
+      <entry key="M5" value="90.36688267160045" />
+      <entry key="M10" value="140.99149357359906" />
+      <entry key="M15" value="184.40210677767442" />
+      <entry key="M30" value="277.6662977800638" />
+      <entry key="H1" value="378.54009305764237" />
+      <entry key="H2" value="463.4773328677885" />
+      <entry key="H4" value="526.3890002299689" />
+      <entry key="D1" value="1273.5452789958479" />
+      <entry key="W1" value="7701.732075165058" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -172,7 +179,7 @@
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
       <workItem from="1797274778569" duration="30058000" />
-      <workItem from="1797580304964" duration="15495000" />
+      <workItem from="1797580304964" duration="25075000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -478,14 +485,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797604959535</updated>
     </task>
-    <option name="localTasksCounter" value="39" />
+    <task id="LOCAL-00039" summary="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
+      <option name="closed" value="true" />
+      <created>1797639701234</created>
+      <option name="number" value="00039" />
+      <option name="presentableId" value="LOCAL-00039" />
+      <option name="project" value="LOCAL" />
+      <updated>1797639701234</updated>
+    </task>
+    <option name="localTasksCounter" value="40" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Implementa papel de trabajo mensual IR-17&#10;&#10;Agrega la consolidación de facturas con retención ISR y pagos clasificados del período, con resúmenes separados, generación de PDF privado y detalle para auditoría.&#10;&#10;Añade DocTypes, interfaz y acceso desde Reportes Fiscales; integra impresión, validaciones de pagos, instalación, traducciones, documentación, empaquetado y pruebas. Actualiza `.idea/workspace.xml`." />
     <MESSAGE value="Autocompleta la dirección fiscal del emisor&#10;&#10;Carga la dirección predeterminada de Company en ECF Settings y reutilízala al generar el e-CF, preservando las direcciones configuradas manualmente. Añade el endpoint de consulta y pruebas para la carga automática.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ." />
     <MESSAGE value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
     <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -510,7 +524,8 @@
     <MESSAGE value="feat: add annual IR-2 workpaper&#10;&#10;Add account mapping and annual workpaper DocTypes with ledger balance summaries, account details, and unmapped-account tracking. Link the forms from Fiscal Reports, include them in installation and packaging, and document the workflow with regression coverage.&#10;&#10;Ignore disabled item tax templates when resolving group defaults, and let existing item tax templates with a tax category suppress automatic defaults." />
     <MESSAGE value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
     <MESSAGE value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

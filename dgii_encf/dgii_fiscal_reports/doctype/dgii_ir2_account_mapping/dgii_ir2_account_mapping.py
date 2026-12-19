@@ -4,7 +4,7 @@ from frappe.model.document import Document
 
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
 	get_ir2_catalog,
-	get_ir2_catalog_line_name,
+	get_ir2_catalog_line_record_name,
 	get_supported_ir2_versions,
 	validate_ir2_catalog_line,
 )
@@ -49,7 +49,7 @@ class DGIIIR2AccountMapping(Document):
                     "company": self.company,
                     "is_group": 0,
                 },
-                fields=["company", "root_type", "is_group"],
+                fields=["company", "root_type", "account_type", "is_group"],
                 limit_page_length=1,
             )
             if not account_rows:
@@ -57,6 +57,10 @@ class DGIIIR2AccountMapping(Document):
             account = account_rows[0]
             if account.is_group:
                 frappe.throw(_("Mapea únicamente cuentas contables de detalle, no cuentas agrupadoras."))
+            if row.annex_code.startswith("B") and account.account_type == "Cost of Goods Sold":
+                frappe.throw(
+                    _("Las cuentas Cost of Goods Sold se concilian con el Anexo D, no con una partida ordinaria del Anexo B.")
+                )
             account_root_types[row.account] = account.root_type
 
         try:
@@ -90,10 +94,10 @@ class DGIIIR2AccountMapping(Document):
             except ValueError as error:
                 frappe.throw(_(str(error)))
 
-            expected_name = get_ir2_catalog_line_name(catalog_version, row.annex_code, line_code)
-            if not frappe.db.exists("DGII IR2 Catalog Line", expected_name):
+            catalog_line_name = get_ir2_catalog_line_record_name(catalog_version, row.annex_code, line_code)
+            if not catalog_line_name:
                 frappe.throw(_("El catálogo IR-2 no está sincronizado; ejecuta migrate antes de crear el mapeo."))
-            row.line_catalog = expected_name
+            row.line_catalog = catalog_line_name
             row.line_code = official_line["code"]
             row.line_label = official_line["label"]
 

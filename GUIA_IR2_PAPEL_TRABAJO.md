@@ -30,6 +30,13 @@ El resultado es un papel de trabajo interno para revisión. No es el formulario 
 - Se utiliza el saldo normal del tipo de cuenta: débito menos crédito para activos y gastos; crédito menos débito para pasivos, patrimonio e ingresos. Saldos contrarios conservan signo negativo para facilitar su revisión.
 - El reporte no reparte una cuenta entre partidas, no genera ajustes fiscales y no determina si una partida contable es deducible o gravable. La conciliación fiscal debe documentarse fuera de esta primera entrega.
 
+## Costo de venta: Anexo D y B1
+
+- El Anexo D se completa con los importes de soporte del ejercicio: casilla 34 (inventario inicial), 35 (compras locales que forman parte del costo y reportadas en el 606), 36 (importaciones con sus documentos), 37 (ITBIS llevado al costo conforme a la proporcionalidad aplicable) y 38 (inventario final).
+- La aplicación calcula la casilla 39 con la fórmula oficial `34 + 35 + 36 + 37 - 38` y presenta el mismo resultado como Anexo B1, casilla 5. No completa automáticamente las casillas de entrada porque los documentos necesarios y la calificación fiscal de las compras/importaciones no se pueden inferir de una cuenta contable.
+- Las cuentas ERPNext con `Account Type = Cost of Goods Sold` aparecen en el detalle como referencia contable del Anexo D y se excluyen del mapeo ordinario del Anexo B y del listado genérico de cuentas sin clasificar. Su saldo no se suma al costo fiscal: se muestra para conciliación con el importe D-39. La diferencia se presenta para revisión.
+- Completa las casillas 34–38, registra **Soportes y referencias del Anexo D** y marca la confirmación solo después de revisar todos los importes, incluidos los ceros. Así se evita interpretar campos vacíos como montos cero. La aplicación conserva el valor y las referencias en el papel de trabajo, pero no presenta la declaración ni certifica la deducibilidad.
+
 ## Referencias oficiales
 
 El catálogo de casillas se extrajo de la hoja de cálculo oficial [IR-2-2026 (modificada el 01/09/2026)](https://dgii.gov.do/herramientas/formularios/formularioDeclaraciones/ISR/Personas%20Jur%C3%ADdicas/IR-2-2026.zip). Usa siempre la versión y los anexos publicados por la DGII para el ejercicio que se revisa; consulta también el [Instructivo IR-2 y sus anexos](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/contribuyentes/isr/ISR%20Persona%20Jurdica/9-Instructivo-IR-2-y-ANEXOS.pdf) y confirma los formularios vigentes en la [sección oficial de ISR para personas jurídicas](https://dgii.gov.do/herramientas/formularios/formularioDeclaraciones/Paginas/ISR.aspx).

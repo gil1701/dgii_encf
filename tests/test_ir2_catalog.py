@@ -1,10 +1,14 @@
+import sys
 import unittest
+from types import ModuleType
+from unittest.mock import patch
 
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
 	get_ir2_catalog,
 	get_ir2_catalog_line_name,
 	get_ir2_line,
 	iter_ir2_catalog_lines,
+	sync_ir2_catalog_lines,
 	validate_ir2_catalog_line,
 )
 
@@ -41,6 +45,108 @@ class IR2CatalogTests(unittest.TestCase):
 			validate_ir2_catalog_line("IR-2-2026", "B1", "1.1", "Ventas")
 		with self.assertRaisesRegex(ValueError, "No hay un catálogo oficial instalado"):
 			validate_ir2_catalog_line("IR-2-2025", "B1", "1.1")
+
+	def test_catalog_sync_is_idempotent_and_merges_existing_duplicates(self):
+		frappe = _FakeFrappe(
+			[
+				{
+					"name": "hash-a",
+					"form_version": "IR-2-2026",
+					"annex_code": "B1",
+					"line_code": "1.1",
+					"line_label": "INGRESOS VENTAS LOCALES",
+				},
+				{
+					"name": "hash-b",
+					"form_version": "IR-2-2026",
+					"annex_code": "B1",
+					"line_code": "1.1",
+					"line_label": "INGRESOS VENTAS LOCALES",
+				},
+			]
+		)
+		frappe_module = ModuleType("frappe")
+		frappe_module.__path__ = []
+		frappe_module.db = frappe.db
+		frappe_module.get_all = frappe.get_all
+		frappe_module.get_doc = frappe.get_doc
+		frappe_module.model = ModuleType("frappe.model")
+		frappe_module.model.__path__ = []
+		rename_module = ModuleType("frappe.model.rename_doc")
+		rename_module.rename_doc = frappe.rename_doc
+		frappe_module.model.rename_doc = rename_module
+
+		with patch.dict(
+			sys.modules,
+			{
+				"frappe": frappe_module,
+				"frappe.model": frappe_module.model,
+				"frappe.model.rename_doc": rename_module,
+			},
+		):
+			sync_ir2_catalog_lines()
+			first_count = len(frappe.catalog)
+			sync_ir2_catalog_lines()
+
+		self.assertEqual(first_count, 408)
+		self.assertEqual(len(frappe.catalog), 408)
+		self.assertEqual(len(frappe.rename_calls), 1)
+		self.assertTrue(frappe.rename_calls[0]["merge"])
+		self.assertTrue(frappe.rename_calls[0]["ignore_permissions"])
+
+
+class _FakeFrappe:
+	def __init__(self, rows):
+		self.catalog = {row["name"]: dict(row) for row in rows}
+		self.rename_calls = []
+		self.next_name = 0
+		self.db = _FakeDB(self)
+
+	def get_all(self, doctype, filters=None, fields=None, **kwargs):
+		if doctype != "DGII IR2 Catalog Line":
+			return []
+		filters = filters or {}
+		results = []
+		for row in self.catalog.values():
+			if all(row.get(fieldname) == value for fieldname, value in filters.items()):
+				results.append({fieldname: row.get(fieldname) for fieldname in fields or row})
+		return sorted(results, key=lambda row: row["name"])
+
+	def get_doc(self, values):
+		return _FakeDocument(self, values)
+
+	def rename_doc(self, doctype, old_name, new_name, **kwargs):
+		self.rename_calls.append({"doctype": doctype, "old": old_name, "new": new_name, **kwargs})
+		self.catalog.pop(old_name)
+
+
+class _FakeDB:
+	def __init__(self, frappe):
+		self.frappe = frappe
+
+	def exists(self, doctype, name):
+		return doctype != "DocType" and name in self.frappe.catalog
+
+	def get_value(self, doctype, name, fields, as_dict=False):
+		row = self.frappe.catalog.get(name)
+		if not row:
+			return None
+		values = {fieldname: row.get(fieldname) for fieldname in fields}
+		return values if as_dict else tuple(values.values())
+
+	def set_value(self, doctype, name, values, update_modified=False):
+		self.frappe.catalog[name].update(values)
+
+
+class _FakeDocument:
+	def __init__(self, frappe, values):
+		self.frappe = frappe
+		self.values = values
+
+	def insert(self, ignore_permissions=False):
+		self.frappe.next_name += 1
+		name = f"hash-new-{self.frappe.next_name}"
+		self.frappe.catalog[name] = {"name": name, **self.values}
 
 
 if __name__ == "__main__":
