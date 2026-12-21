@@ -90,6 +90,70 @@ class WithholdingOriginTests(unittest.TestCase):
             Decimal("236.00"),
         )
 
+    def test_purchase_mapping_tolerates_missing_base_outstanding_amount(self):
+        supplier = Row(
+            supplier_primary_address=None,
+            supplier_name="Supplier",
+            tax_id="00123456789",
+        )
+        functions = load_production_functions(
+            "dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py",
+            {"_purchase_invoice_mapping"},
+            {
+                "frappe": SimpleNamespace(get_cached_doc=lambda *_: supplier),
+                "_issuer_mapping": lambda *_: (
+                    SimpleNamespace(
+                        tax_id="00112226261",
+                        company_name="Company",
+                        name="Company",
+                        default_currency="DOP",
+                    ),
+                    "",
+                ),
+                "_address_text": lambda *_: "",
+                "_address_country": lambda *_: "",
+                "_tax_rows_mapping": lambda *_: [],
+                "_item_wise_tax_details_mapping": lambda *_: [],
+            },
+        )
+        invoice = Invoice(
+            company="Company",
+            supplier="Supplier",
+            posting_date="2026-12-20",
+            due_date="2027-01-19",
+            currency="USD",
+            conversion_rate="2",
+            grand_total="50",
+            base_grand_total="100",
+            total_taxes_and_charges="0",
+            base_total_taxes_and_charges="0",
+            outstanding_amount="50",
+            taxes=[],
+            items=[],
+        )
+        document = SimpleNamespace(
+            ecf_type="41",
+            encf="E410000000005",
+            sequence_expiry_date=None,
+            buyer_foreign_id=None,
+            buyer_country=None,
+        )
+
+        with (
+            patch.object(tax_integration, "native_withholding_account_types_for_invoice", return_value={}),
+            patch.object(
+                tax_integration,
+                "purchase_ecf_gross_totals",
+                return_value={"grand_total": Decimal("50.00"), "base_grand_total": Decimal("100.00")},
+            ),
+            patch.object(tax_integration, "map_native_withholding_allocations", return_value={}),
+        ):
+            mapped = functions["_purchase_invoice_mapping"](invoice, document, None)
+
+        self.assertFalse(hasattr(invoice, "base_outstanding_amount"))
+        self.assertEqual(mapped["outstanding_amount"], "50")
+        self.assertIsNone(mapped["base_outstanding_amount"])
+
     def test_source_total_uses_parent_origin_when_child_metadata_is_missing(self):
         functions = load_production_functions(
             "dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py", {"_source_total"}

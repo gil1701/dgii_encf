@@ -8,24 +8,27 @@
     }
   ]
 }</component>
-  <component name="AgentSessionsTreeProjectOrder"><![CDATA[{}]]></component>
+  <component name="AgentSessionsTreeProjectOrder">{}</component>
   <component name="AutoImportSettings">
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata.">
-      <change beforePath="$PROJECT_DIR$/.idea/dgii_encf.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dgii_encf.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/MANIFEST.in" beforeDir="false" afterPath="$PROJECT_DIR$/MANIFEST.in" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_catalog.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir2_catalog.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir2_catalog.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_catalog.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_withholding_origin.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_withholding_origin.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -54,23 +57,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000399662900339" />
-      <entry key="MS500" value="1.2349054483575002" />
-      <entry key="S2" value="2.914916172366269" />
-      <entry key="S5" value="4.8575931781329516" />
-      <entry key="S10" value="6.833354610853826" />
-      <entry key="S30" value="9.973360349760403" />
-      <entry key="S60" value="11.301084063955926" />
-      <entry key="M2" value="12.097006063122157" />
-      <entry key="M5" value="12.624903628296666" />
-      <entry key="M10" value="12.829286959203886" />
-      <entry key="M15" value="13.315840591146161" />
-      <entry key="M30" value="23.34051038196364" />
-      <entry key="H1" value="64.73698899122272" />
-      <entry key="H2" value="148.60874229631784" />
-      <entry key="H4" value="297.97826532364047" />
-      <entry key="D1" value="1238.3989329672004" />
-      <entry key="W1" value="7690.908924629605" />
+      <entry key="MS100" value="1.0257372193026362" />
+      <entry key="MS500" value="1.4883746695736206" />
+      <entry key="S2" value="2.552279126274107" />
+      <entry key="S5" value="5.481801330415595" />
+      <entry key="S10" value="10.906261497985815" />
+      <entry key="S30" value="31.518850688779406" />
+      <entry key="S60" value="52.712885563349566" />
+      <entry key="M2" value="73.49587076672155" />
+      <entry key="M5" value="92.38450840437552" />
+      <entry key="M10" value="101.00342307057853" />
+      <entry key="M15" value="106.53453490979378" />
+      <entry key="M30" value="121.63778141876584" />
+      <entry key="H1" value="140.7780541133827" />
+      <entry key="H2" value="156.9028289085815" />
+      <entry key="H4" value="173.3256396206005" />
+      <entry key="D1" value="825.0444322634039" />
+      <entry key="W1" value="7191.109155179202" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -83,32 +86,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="1.6616761400335686E-240" />
-      <entry key="M30" value="1.8230034681497423E-120" />
-      <entry key="H1" value="1.9094512351347566E-60" />
-      <entry key="H2" value="1.9542010404388144E-30" />
-      <entry key="H4" value="1.9769678513944006E-15" />
-      <entry key="D1" value="0.006312357629572032" />
-      <entry key="W1" value="0.8785517883340107" />
+      <entry key="M15" value="5.900417323901568E-268" />
+      <entry key="M30" value="3.435228796386156E-134" />
+      <entry key="H1" value="2.6211547257171635E-67" />
+      <entry key="H2" value="7.2403787213942435E-34" />
+      <entry key="H4" value="3.805358947420262E-17" />
+      <entry key="D1" value="0.00326781603614568" />
+      <entry key="W1" value="0.7996862953407721" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9395605595851819" />
-      <entry key="MS500" value="1.2198506671983584" />
-      <entry key="S2" value="2.9058849048483695" />
-      <entry key="S5" value="4.851272047282074" />
-      <entry key="S10" value="6.8286453053912926" />
-      <entry key="S30" value="9.97088694457605" />
-      <entry key="S60" value="11.299647156614945" />
-      <entry key="M2" value="12.09622671480675" />
-      <entry key="M5" value="12.624575608891572" />
-      <entry key="M10" value="12.829119930367105" />
-      <entry key="M15" value="13.315726283818586" />
-      <entry key="M30" value="23.340425077445477" />
-      <entry key="H1" value="64.73688731283707" />
-      <entry key="H2" value="148.60862913089395" />
-      <entry key="H4" value="297.9781502959223" />
-      <entry key="D1" value="1238.4051694150394" />
-      <entry key="W1" value="7691.787410851178" />
+      <entry key="MS100" value="0.9635364239339588" />
+      <entry key="MS500" value="1.4692730920440056" />
+      <entry key="S2" value="2.5443203962647867" />
+      <entry key="S5" value="5.475233184868367" />
+      <entry key="S10" value="10.89981142859212" />
+      <entry key="S30" value="31.51257194341413" />
+      <entry key="S60" value="52.707549724583316" />
+      <entry key="M2" value="73.49210347719466" />
+      <entry key="M5" value="92.38259650485975" />
+      <entry key="M10" value="101.00237172223832" />
+      <entry key="M15" value="106.5337876097605" />
+      <entry key="M30" value="121.63733648315397" />
+      <entry key="H1" value="140.77778381833772" />
+      <entry key="H2" value="156.90267317842566" />
+      <entry key="H4" value="173.32555262918365" />
+      <entry key="D1" value="825.0476449053219" />
+      <entry key="W1" value="7191.908779425122" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -120,24 +123,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/pos_next",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu/home/odalis/pos_next&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.air.settings.ai.providers&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
@@ -180,7 +183,9 @@
       <workItem from="1797099565721" duration="84000" />
       <workItem from="1797166329018" duration="28854000" />
       <workItem from="1797274778569" duration="30058000" />
-      <workItem from="1797580304964" duration="28715000" />
+      <workItem from="1797580304964" duration="29465000" />
+      <workItem from="1797703431876" duration="1214000" />
+      <workItem from="1797733962817" duration="8395000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -502,14 +507,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797670889721</updated>
     </task>
-    <option name="localTasksCounter" value="41" />
+    <task id="LOCAL-00041" summary="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata.">
+      <option name="closed" value="true" />
+      <created>1797680195466</created>
+      <option name="number" value="00041" />
+      <option name="presentableId" value="LOCAL-00041" />
+      <option name="project" value="LOCAL" />
+      <updated>1797680195466</updated>
+    </task>
+    <option name="localTasksCounter" value="42" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados." />
     <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -534,7 +546,8 @@
     <MESSAGE value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata." />
+    <MESSAGE value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

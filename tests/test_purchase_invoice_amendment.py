@@ -1,5 +1,6 @@
+import sys
 import unittest
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 from dgii_encf.dgii_encf.doctype.ecf_document import purchase_invoice
@@ -66,6 +67,215 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
             exists_filters[0]["name"],
             ["not in", ["PINV-AMENDED", "PINV-ORIGINAL"]],
         )
+
+    def test_purchase_e_cf_types_generate_xml_when_company_settings_exist(self):
+        fake_ecf_document_module = ModuleType(
+            "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document"
+        )
+        fake_ecf_document_module.generate_ecf_xml_for_document = Mock()
+        fake_frappe = _frappe_stub(SimpleNamespace(exists=Mock(return_value=True)))
+
+        with (
+            patch.object(generation, "frappe", fake_frappe),
+            patch.dict(
+                sys.modules,
+                {fake_ecf_document_module.__name__: fake_ecf_document_module},
+            ),
+        ):
+            for ecf_type in ("41", "47"):
+                with self.subTest(ecf_type=ecf_type):
+                    generation._generate_xml_if_configured(
+                        SimpleNamespace(name=f"ECF-{ecf_type}"), ecf_type, "Company A"
+                    )
+
+        self.assertEqual(fake_ecf_document_module.generate_ecf_xml_for_document.call_count, 2)
+
+    def test_purchase_invoice_submit_signs_and_enqueues_signed_e_cf_after_commit(self):
+        for ecf_type in ("41", "47"):
+            with self.subTest(ecf_type=ecf_type):
+                invoice = SimpleNamespace(
+                    name=f"PINV-{ecf_type}",
+                    company="Company A",
+                    get=lambda fieldname: ecf_type if fieldname == "dgii_generate_ecf_type" else None,
+                )
+                ecf_document = SimpleNamespace(
+                    name=f"ECF-{ecf_type}",
+                    generated_xml="private/generated.xml",
+                    signed_xml=None,
+                    ecf_type=ecf_type,
+                    dgii_status="No enviado",
+                    reload=Mock(),
+                )
+                sign_xml = Mock(
+                    side_effect=lambda _name: setattr(ecf_document, "signed_xml", "private/signed.xml")
+                )
+                ecf_document_module = ModuleType(
+                    "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document"
+                )
+                ecf_document_module.generate_ecf_xml_for_document = Mock()
+                ecf_document_module.sign_ecf_xml = sign_xml
+                fake_frappe = SimpleNamespace(
+                    session=SimpleNamespace(user="cashier@example.com"),
+                    set_user=Mock(),
+                    db=SimpleNamespace(get_value=Mock(return_value=ecf_document.name)),
+                    get_doc=Mock(return_value=ecf_document),
+                    enqueue=Mock(),
+                )
+
+                with (
+                    patch.object(generation, "frappe", fake_frappe),
+                    patch.object(generation, "is_electronic_invoicing_enabled", return_value=True),
+                    patch.object(generation, "_generate_ecf_for_source") as generate,
+                    patch.dict(sys.modules, {ecf_document_module.__name__: ecf_document_module}),
+                ):
+                    generation.generate_ecf_for_purchase_invoice(invoice)
+
+                generate.assert_called_once()
+                sign_xml.assert_called_once_with(ecf_document.name)
+                fake_frappe.enqueue.assert_called_once_with(
+                    "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_purchase_invoice_ecf_submission",
+                    queue="long",
+                    timeout=300,
+                    enqueue_after_commit=True,
+                    name=ecf_document.name,
+                )
+                fake_frappe.set_user.assert_any_call("Administrator")
+                fake_frappe.set_user.assert_any_call("cashier@example.com")
+
+    def test_purchase_invoice_with_received_ecf_does_not_start_outbound_issuance(self):
+        invoice = SimpleNamespace(
+            name="PINV-RECEIVED",
+            company="Company A",
+            get=lambda fieldname: None,
+        )
+
+        with (
+            patch.object(generation, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(generation, "_generate_ecf_for_source") as generate,
+        ):
+            generation.generate_ecf_for_purchase_invoice(invoice)
+
+        generate.assert_not_called()
+
+    def test_purchase_invoice_ecf_state_exposes_print_only_after_accepted_signed_match(self):
+        cases = (
+            ("Aceptado", "private/signed.xml", "No solicitada", True),
+            ("En proceso", "private/signed.xml", "No solicitada", False),
+            ("Aceptado", None, "No solicitada", False),
+            ("Aceptado", "private/signed.xml", "Anulando", False),
+        )
+        for status, signed_xml, anecf_status, expected_printable in cases:
+            with self.subTest(status=status, signed_xml=signed_xml, anecf_status=anecf_status):
+                invoice = Document(
+                    name="PINV-41",
+                    docstatus=1,
+                    dgii_generate_ecf_type="41",
+                    dgii_generated_encf="E410000000041",
+                )
+                invoice.check_permission = Mock()
+                record = Document(
+                    name="ECF-41",
+                    dgii_status=status,
+                    dgii_environment="TesteCF",
+                    anecf_status=anecf_status,
+                    signed_xml=signed_xml,
+                    track_id="TRACK-41",
+                    ecf_type="41",
+                    encf="E410000000041",
+                    contingency_replacement=0,
+                )
+                fake_frappe = SimpleNamespace(
+                    get_doc=Mock(return_value=invoice),
+                    db=SimpleNamespace(get_value=Mock(return_value=record)),
+                )
+
+                with patch.object(purchase_invoice, "frappe", fake_frappe):
+                    state = purchase_invoice.get_purchase_invoice_ecf_state("PINV-41")
+
+                self.assertEqual(state.printable, expected_printable)
+                self.assertNotIn("signed_xml", state)
+                self.assertNotIn("encf", state)
+                invoice.check_permission.assert_called_once_with("read")
+
+    def test_purchase_invoice_ecf_print_endpoint_uses_verified_server_renderer(self):
+        invoice = Document(
+            name="PINV-41",
+            docstatus=1,
+            dgii_generate_ecf_type="41",
+            dgii_generated_encf="E410000000041",
+        )
+        invoice.check_permission = Mock()
+        document = Document(
+            name="ECF-41",
+            purchase_invoice="PINV-41",
+            ecf_type="41",
+            encf="E410000000041",
+            signed_xml="private/signed.xml",
+            dgii_status="Aceptado",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="accounts@example.com"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[invoice, document]),
+            db=SimpleNamespace(get_value=Mock(return_value="ECF-41")),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+        printing_module = ModuleType("dgii_encf.dgii_encf.doctype.ecf_document.printing")
+        printing_module.ecf_print_html = Mock(return_value="<main>RI validada</main>")
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.dict(sys.modules, {printing_module.__name__: printing_module}),
+        ):
+            html = purchase_invoice.get_purchase_invoice_ecf_print_html("PINV-41")
+
+        self.assertEqual(html, "<main>RI validada</main>")
+        invoice.check_permission.assert_called_once_with("read")
+        printing_module.ecf_print_html.assert_called_once_with("ECF-41")
+        fake_frappe.set_user.assert_any_call("Administrator")
+        fake_frappe.set_user.assert_any_call("accounts@example.com")
+
+    def test_purchase_invoice_ecf_print_endpoint_rejects_nonaccepted_state(self):
+        invoice = Document(
+            name="PINV-41",
+            docstatus=1,
+            dgii_generate_ecf_type="41",
+            dgii_generated_encf="E410000000041",
+        )
+        invoice.check_permission = Mock()
+        document = Document(
+            name="ECF-41",
+            purchase_invoice="PINV-41",
+            ecf_type="41",
+            encf="E410000000041",
+            signed_xml="private/signed.xml",
+            dgii_status="En proceso",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="accounts@example.com"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[invoice, document]),
+            db=SimpleNamespace(get_value=Mock(return_value="ECF-41")),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+        printing_module = ModuleType("dgii_encf.dgii_encf.doctype.ecf_document.printing")
+        printing_module.ecf_print_html = Mock(return_value="<main>RI</main>")
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.dict(sys.modules, {printing_module.__name__: printing_module}),
+        ):
+            with self.assertRaisesRegex(ValueError, "después de la aceptación"):
+                purchase_invoice.get_purchase_invoice_ecf_print_html("PINV-41")
+
+        printing_module.ecf_print_html.assert_not_called()
 
     def test_purchase_invoice_validation_reads_totals_from_linked_received_ecf(self):
         invoice = self._invoice(currency="DOP", grand_total="118.00", dgii_received_document="ECF-RECEIVED-001")

@@ -16,6 +16,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     recovery_deadline_status,
     submission_retry_backoff_minutes,
     is_sales_invoice_auto_submission_ready,
+    is_purchase_invoice_auto_submission_ready,
     is_submission_allowed,
     status_check_backoff_minutes,
     validate_submission_payload_hash,
@@ -171,6 +172,20 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         self.assertFalse(is_sales_invoice_auto_submission_ready("34", "No enviado", False))
         self.assertFalse(is_sales_invoice_auto_submission_ready("41", "No enviado", True))
         self.assertFalse(is_sales_invoice_auto_submission_ready("31", "No enviado", True, True))
+
+    def test_auto_submission_covers_only_signed_unsent_purchase_ecfs(self):
+        for ecf_type in ("41", "47"):
+            with self.subTest(ecf_type=ecf_type):
+                self.assertTrue(is_purchase_invoice_auto_submission_ready(ecf_type, "No enviado", True))
+
+        for values in (
+            ("41", "Aceptado", True),
+            ("47", "Envío incierto", True),
+            ("41", "No enviado", False),
+            ("31", "No enviado", True),
+        ):
+            with self.subTest(values=values):
+                self.assertFalse(is_purchase_invoice_auto_submission_ready(*values))
 
 
 if __name__ == "__main__":

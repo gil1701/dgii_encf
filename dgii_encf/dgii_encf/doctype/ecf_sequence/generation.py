@@ -17,6 +17,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     deferred_submission_deadline,
     deferred_submission_deadline_status,
+    is_purchase_invoice_auto_submission_ready,
     is_sales_invoice_auto_submission_ready,
     validate_deferred_submission,
 )
@@ -489,14 +490,54 @@ def _generate_and_sign_sales_invoice_ecf(invoice):
 def generate_ecf_for_purchase_invoice(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
-    return _generate_ecf_for_source(
-        invoice,
-        source_doctype="Purchase Invoice",
-        type_field="dgii_generate_ecf_type",
-        encf_field="dgii_generated_encf",
-        source_field="purchase_invoice",
-        allowed_types={"41", "47"},
-    )
+    ecf_type = str(invoice.get("dgii_generate_ecf_type") or "")
+    if not ecf_type:
+        return
+
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        _generate_ecf_for_source(
+            invoice,
+            source_doctype="Purchase Invoice",
+            type_field="dgii_generate_ecf_type",
+            encf_field="dgii_generated_encf",
+            source_field="purchase_invoice",
+            allowed_types={"41", "47"},
+        )
+        ecf_document_name = frappe.db.get_value(
+            "ECF Document", {"purchase_invoice": invoice.name}, "name"
+        )
+        if not ecf_document_name:
+            return
+
+        from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
+            generate_ecf_xml_for_document,
+            sign_ecf_xml,
+        )
+
+        ecf_document = frappe.get_doc("ECF Document", ecf_document_name)
+        if not ecf_document.generated_xml:
+            generate_ecf_xml_for_document(ecf_document_name)
+        ecf_document.reload()
+        if not ecf_document.signed_xml:
+            sign_ecf_xml(ecf_document_name)
+        ecf_document.reload()
+
+        if is_purchase_invoice_auto_submission_ready(
+            ecf_document.ecf_type,
+            ecf_document.dgii_status,
+            ecf_document.signed_xml,
+        ):
+            frappe.enqueue(
+                "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_purchase_invoice_ecf_submission",
+                queue="long",
+                timeout=300,
+                enqueue_after_commit=True,
+                name=ecf_document_name,
+            )
+    finally:
+        frappe.set_user(original_user)
 
 
 def generate_ecf_for_minor_expense(expense, method=None):
@@ -836,7 +877,7 @@ def _sales_invoice_note_reference(source):
 
 
 def _generate_xml_if_configured(ecf_document, ecf_type, company):
-    if ecf_type in {"31", "32", "33", "34", "44", "45", "46"}:
+    if ecf_type in {"31", "32", "33", "34", "41", "44", "45", "46", "47"}:
         if not frappe.db.exists("ECF Settings", company):
             frappe.throw(
                 _("Configura la ficha Configuración e-CF de la empresa antes de emitir un e-CF de venta."),

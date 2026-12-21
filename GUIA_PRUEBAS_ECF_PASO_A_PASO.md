@@ -93,7 +93,7 @@ bench --site <sitio_pruebas> run-tests --app dgii_encf
 
 1. Crea primero una `Sales Invoice` nativa en borrador con cliente, artículos, impuestos y pagos ERPNext; asigna el tipo e-CF solo para un caso de prueba aprobado.
 2. Antes de enviarla, revisa empresa, identificación, moneda, totales, impuestos, pagos y secuencia. El envío nativo activa el hook de `dgii_encf` y puede encolar una transmisión real si el sitio tiene activa la conexión; no envíes manualmente hasta haber aislado/verificado el transporte de prueba o seleccionado `TesteCF` con datos de certificación autorizados. No llames a una ruta paralela para generar XML.
-3. En modo automatizado, usa el transporte simulado y confirma que se crea un único `ECF Document`, se registra el XML/estado esperado y las consultas/reintentos respetan la máquina de estados. El simulador local no debe alcanzar servicios DGII.
+3. En modo automatizado, usa el transporte simulado y confirma que se crea un único `ECF Document`, se registra el XML/estado esperado y las consultas/reintentos respetan la máquina de estados. Revisa en la factura fuente el estado que devolvió DGII simulado y que la acción RI aparezca únicamente después de aceptación; el simulador local no debe alcanzar servicios DGII.
 4. Prueba resultados distintos: aceptación/rechazo, error confirmado antes de transmitir, solicitud en curso y resultado incierto. El último caso no debe disparar un reenvío automático.
 5. Valida aparte el camino RFCE de e-CF 32 cuando aplique: en DOP por debajo de RD$250,000 el flujo es síncrono y usa código de seguridad, no `TrackId`; desde RD$250,000 se sigue el flujo de e-CF completo.
 
@@ -120,9 +120,9 @@ Separa los comprobantes generados por tu empresa de los documentos electrónicos
 2. Asocia el documento recibido con un proveedor y prepara una `Purchase Invoice` en borrador. Revisa manualmente artículos, impuestos y montos; la app no debe importar líneas ni contabilizar la factura automáticamente.
 3. Prueba la consulta de estado y confirma que solo un estado aceptado o aceptado condicional habilita las acciones dependientes de aceptación.
 4. **Aprobación comercial:** prueba ACECF solo después de revisar el documento y obtener el estado DGII requerido. Comprueba respuesta explícita, duplicados y manejo de resultado incierto; no generes una segunda aprobación ante una confirmación ambigua.
-5. **e-CF 41/47 propio:** prueba la clasificación y generación desde `Purchase Invoice` solo con datos de certificación aislados; no lo confundas con el e-NCF del proveedor.
+5. **e-CF 41/47 propio:** configura **Tipo de e-CF a generar** en `Purchase Invoice` y, usando solo XML/certificado/transporte simulados, confirma que al enviar la factura se genera y firma el e-CF y se encola la transmisión después del commit. Comprueba la consulta de estado, el estado mostrado en el formulario fuente y la habilitación de la RI solo cuando DGII devuelve `Aceptado` o `Aceptado condicional`; verifica también que un estado pendiente/rechazado no habilita la impresión. No lo confundas con `dgii_ecf_type`/`dgii_encf` del e-CF recibido del proveedor: una compra que solo asocia un documento recibido no debe iniciar una emisión saliente. No envíes documentos de prueba a DGII real ni retransmitas un resultado incierto.
 
-**Pruebas relacionadas:** `test_inbound_services.py`, `test_inbound_provider_mock.py`, `test_supplier_approval_endpoint.py`, `test_commercial_approval_retry.py`, `test_purchase_invoice_totals.py`, `test_purchase_invoice_fiscal_classification.py` y `test_purchase_invoice_amendment.py`.
+**Pruebas relacionadas:** `test_inbound_services.py`, `test_inbound_provider_mock.py`, `test_supplier_approval_endpoint.py`, `test_commercial_approval_retry.py`, `test_purchase_invoice_totals.py`, `test_purchase_invoice_fiscal_classification.py`, `test_purchase_invoice_amendment.py`, `test_ecf_submission_policy.py` y `test_ecf_workflow.py`.
 
 ## Etapa 8: gastos menores y contabilidad nativa
 
@@ -134,7 +134,7 @@ Separa los comprobantes generados por tu empresa de los documentos electrónicos
 
 ## Etapa 9: representación impresa y contingencias
 
-1. Genera la RI a partir del e-CF firmado y valida QR, código de seguridad, fecha de firma, totales, impuestos y referencias frente al XML.
+1. Genera la RI desde `ECF Document` y, cuando el e-CF emitido esté aceptado, desde la `Sales Invoice` o `Purchase Invoice` fuente; valida QR, código de seguridad, fecha de firma, totales, impuestos y referencias frente al XML firmado.
 2. Verifica que una aceptación de `TesteCF` se identifique como prueba y no como documento fiscal válido en producción.
 3. Prueba contingencia de conectividad únicamente con escenarios automatizados de fallo confirmado antes de transmisión. Distingue ese caso de rechazo, envío en curso y timeout incierto.
 4. Prueba contingencia técnica, envío diferido y ANECF solo con sus fixtures/tests y referencias autorizadas; no marques un caso manual como válido sin cumplir el trámite DGII correspondiente.

@@ -360,6 +360,9 @@ function add_ecf_print_and_retry_actions(frm, allow_retry = true) {
 	const pollGeneration = (frm._dgii_ecf_poll_generation || 0) + 1;
 	frm._dgii_ecf_poll_generation = pollGeneration;
 	clearTimeout(frm._dgii_ecf_poll_timer);
+	if (frm._dgii_ecf_status_button_label) {
+		frm.remove_custom_button(frm._dgii_ecf_status_button_label, __("e-CF"));
+	}
 	const startedAt = Date.now();
 
 	const pollStatus = () => {
@@ -382,6 +385,16 @@ function add_ecf_print_and_retry_actions(frm, allow_retry = true) {
 				if (!document) {
 					return;
 				}
+				const statusButtonLabel = __("Estado DGII: {0}", [document.dgii_status || __("Pendiente")]);
+				if (frm._dgii_ecf_status_button_label) {
+					frm.remove_custom_button(frm._dgii_ecf_status_button_label, __("e-CF"));
+				}
+				frm._dgii_ecf_status_button_label = statusButtonLabel;
+				frm.add_custom_button(
+					statusButtonLabel,
+					() => frappe.set_route("Form", "ECF Document", document.name),
+					__("e-CF")
+				);
 
 				if (document.printable) {
 					frm.add_custom_button(

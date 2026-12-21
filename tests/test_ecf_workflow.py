@@ -374,6 +374,93 @@ class ECFValidationWorkflowTests(unittest.TestCase):
             ],
         )
 
+    def test_purchase_invoice_submission_worker_sends_and_checks_status(self):
+        document = SimpleNamespace(
+            name="ECF-PINV-1",
+            company="Company A",
+            purchase_invoice="PINV-1",
+            ecf_type="41",
+            encf="E410000000001",
+            anecf_status="No solicitada",
+            dgii_status="No enviado",
+        )
+        source = SimpleNamespace(
+            docstatus=1,
+            dgii_generate_ecf_type="41",
+            dgii_generated_encf="E410000000001",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="worker"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[document, source]),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+        sent_result = {"status": "Enviado", "track_id": "TRACK-1"}
+        accepted_result = {"status": "Aceptado", "track_id": "TRACK-1"}
+
+        def poll_status(result, query_status, wait):
+            self.assertEqual(result, sent_result)
+            return query_status()
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "is_submission_allowed", return_value=True),
+            patch.object(ecf_document_controller, "validate_sign_and_send_ecf", return_value=sent_result) as send,
+            patch.object(
+                ecf_document_controller, "poll_dgii_status_until_terminal", side_effect=poll_status
+            ) as poll,
+            patch.object(ecf_document_controller, "query_dgii_status", return_value=accepted_result) as query,
+        ):
+            actual = ecf_document_controller.process_purchase_invoice_ecf_submission("ECF-PINV-1")
+
+        self.assertEqual(actual, accepted_result)
+        send.assert_called_once_with("ECF-PINV-1")
+        poll.assert_called_once()
+        query.assert_called_once_with("ECF-PINV-1")
+        fake_frappe.set_user.assert_any_call("Administrator")
+        fake_frappe.set_user.assert_any_call("worker")
+
+    def test_purchase_invoice_submission_worker_rejects_source_mismatch(self):
+        document = SimpleNamespace(
+            name="ECF-PINV-2",
+            company="Company A",
+            purchase_invoice="PINV-2",
+            ecf_type="41",
+            encf="E410000000002",
+            anecf_status="No solicitada",
+            dgii_status="No enviado",
+        )
+        source = SimpleNamespace(
+            docstatus=1,
+            dgii_generate_ecf_type="47",
+            dgii_generated_encf="E470000000002",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="worker"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[document, source]),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "_", lambda message: message),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "is_submission_allowed", return_value=True),
+            patch.object(ecf_document_controller, "validate_sign_and_send_ecf") as send,
+        ):
+            with self.assertRaisesRegex(ValueError, "no coinciden"):
+                ecf_document_controller.process_purchase_invoice_ecf_submission("ECF-PINV-2")
+
+        send.assert_not_called()
+
     def test_pending_status_batch_records_schedule_for_success_and_failure(self):
         actions = []
 

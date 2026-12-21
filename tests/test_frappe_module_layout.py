@@ -1462,6 +1462,37 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(ecf_print_format["doc_type"], "ECF Document")
         self.assertIn("ecf_print_html(doc.name)", ecf_print_format["html"])
 
+    def test_purchase_invoice_submission_and_source_print_use_guarded_ecf_flow(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        module_package = app_package / "dgii_encf"
+        generation = (module_package / "doctype" / "ecf_sequence" / "generation.py").read_text(
+            encoding="utf-8"
+        )
+        purchase_controller = (
+            module_package / "doctype" / "ecf_document" / "purchase_invoice.py"
+        ).read_text(encoding="utf-8")
+        purchase_script = (app_package / "public" / "js" / "purchase_invoice.js").read_text(
+            encoding="utf-8"
+        )
+        sales_script = (app_package / "public" / "js" / "sales_invoice.js").read_text(
+            encoding="utf-8"
+        )
+        hooks = (app_package / "hooks.py").read_text(encoding="utf-8")
+
+        ast.parse(generation)
+        ast.parse(purchase_controller)
+        self.assertIn('"on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_purchase_invoice"', hooks)
+        self.assertIn('allowed_types={"41", "47"}', generation)
+        self.assertIn("is_purchase_invoice_auto_submission_ready", generation)
+        self.assertIn("process_purchase_invoice_ecf_submission", generation)
+        self.assertIn('"purchase_invoice": invoice.name', purchase_controller)
+        self.assertIn('document.dgii_status in {"Aceptado", "Aceptado condicional"}', purchase_controller)
+        self.assertIn("get_purchase_invoice_ecf_state", purchase_script)
+        self.assertIn("get_purchase_invoice_ecf_print_html", purchase_script)
+        self.assertIn("open_purchase_invoice_ecf_print", purchase_script)
+        self.assertIn('__("Estado DGII: {0}"', purchase_script)
+        self.assertIn('__("Estado DGII: {0}"', sales_script)
+
         custom_fields = json.loads(
             (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
         )

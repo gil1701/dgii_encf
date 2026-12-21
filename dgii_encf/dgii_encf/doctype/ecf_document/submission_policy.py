@@ -9,6 +9,7 @@ import requests
 RETRYABLE_SUBMISSION_STATUSES = frozenset({"No enviado", "Fallo de red"})
 BULK_ECF_ACTIONS = frozenset({"sign_and_send", "send_signed", "sign_only"})
 SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
+PURCHASE_INVOICE_ECF_TYPES = frozenset({"41", "47"})
 STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 DEFERRED_SUBMISSION_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
@@ -42,6 +43,14 @@ def is_sales_invoice_auto_submission_ready(ecf_type, status, has_signed_xml, def
     return (
         not deferred_submission
         and str(ecf_type or "") in SALES_INVOICE_ECF_TYPES
+        and status == "No enviado"
+        and bool(has_signed_xml)
+    )
+
+
+def is_purchase_invoice_auto_submission_ready(ecf_type, status, has_signed_xml):
+    return (
+        str(ecf_type or "") in PURCHASE_INVOICE_ECF_TYPES
         and status == "No enviado"
         and bool(has_signed_xml)
     )

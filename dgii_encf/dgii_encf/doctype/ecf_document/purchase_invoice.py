@@ -26,6 +26,8 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import (
     ensure_electronic_invoicing_enabled,
     is_electronic_invoicing_enabled,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import is_anecf_state_blocking
+from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import is_contingency_replacement
 
 
 def validate_purchase_invoice_ecf(invoice, method=None):
@@ -61,6 +63,79 @@ def validate_purchase_invoice_ecf(invoice, method=None):
                 _("Este e-NCF ya está registrado para el mismo proveedor en otra factura de compra."),
                 frappe.ValidationError,
             )
+
+
+@frappe.whitelist()
+def get_purchase_invoice_ecf_state(name):
+    invoice = frappe.get_doc("Purchase Invoice", name)
+    invoice.check_permission("read")
+    if invoice.docstatus != 1:
+        return None
+
+    document = frappe.db.get_value(
+        "ECF Document",
+        {"purchase_invoice": invoice.name},
+        [
+            "name",
+            "dgii_status",
+            "dgii_environment",
+            "anecf_status",
+            "signed_xml",
+            "track_id",
+            "ecf_type",
+            "encf",
+            "contingency_replacement",
+        ],
+        as_dict=True,
+    )
+    if not document or str(document.ecf_type) not in {"41", "47"}:
+        return None
+    if (
+        str(invoice.get("dgii_generate_ecf_type") or "") != str(document.ecf_type)
+        or invoice.get("dgii_generated_encf") != document.encf
+    ):
+        return None
+
+    document.printable = bool(
+        document.signed_xml
+        and not is_anecf_state_blocking(document.anecf_status)
+        and not is_contingency_replacement(document.contingency_replacement)
+        and document.dgii_status in {"Aceptado", "Aceptado condicional"}
+    )
+    document.pop("signed_xml", None)
+    document.pop("encf", None)
+    document.pop("contingency_replacement", None)
+    return document
+
+
+@frappe.whitelist()
+def get_purchase_invoice_ecf_print_html(name):
+    invoice = frappe.get_doc("Purchase Invoice", name)
+    invoice.check_permission("read")
+    if invoice.docstatus != 1:
+        frappe.throw(_("Solo se puede imprimir el e-CF de una factura de compra enviada."), frappe.ValidationError)
+
+    document_name = frappe.db.get_value("ECF Document", {"purchase_invoice": invoice.name}, "name")
+    if not document_name:
+        frappe.throw(_("La factura de compra no tiene un e-CF saliente asociado."), frappe.ValidationError)
+    document = frappe.get_doc("ECF Document", document_name)
+    if (
+        str(document.ecf_type) not in {"41", "47"}
+        or str(invoice.get("dgii_generate_ecf_type") or "") != str(document.ecf_type)
+        or invoice.get("dgii_generated_encf") != document.encf
+    ):
+        frappe.throw(_("El e-CF no coincide con los datos fiscales de la factura de compra."), frappe.ValidationError)
+    if not document.signed_xml or document.dgii_status not in {"Aceptado", "Aceptado condicional"}:
+        frappe.throw(_("La RI estará disponible después de la aceptación del e-CF por DGII."), frappe.ValidationError)
+
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        from dgii_encf.dgii_encf.doctype.ecf_document.printing import ecf_print_html
+
+        return str(ecf_print_html(document_name))
+    finally:
+        frappe.set_user(original_user)
 
 
 def _get_matching_amended_purchase_invoice_chain(invoice, ecf_type, encf):

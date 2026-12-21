@@ -14,6 +14,17 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
 	const invoiceName = frm.doc.name;
 	refresh_purchase_invoice_received_ecf_print_button(frm);
+	if (frm.doc.docstatus === 1 && frm.doc.dgii_generated_encf) {
+		refresh_purchase_invoice_ecf_state(frm);
+	} else {
+		frm._dgii_purchase_ecf_poll_generation = (frm._dgii_purchase_ecf_poll_generation || 0) + 1;
+		clearTimeout(frm._dgii_purchase_ecf_poll_timer);
+		frm.remove_custom_button(__("Representación impresa e-CF"), __("Imprimir"));
+		if (frm._dgii_purchase_ecf_status_button_label) {
+			frm.remove_custom_button(frm._dgii_purchase_ecf_status_button_label, __("e-CF"));
+			frm._dgii_purchase_ecf_status_button_label = null;
+		}
+	}
 	const has_ecf_record = Boolean(frm.doc.dgii_received_document || frm.doc.dgii_generated_encf || frm.doc.dgii_encf);
 	const fields = [
 		"dgii_ecf_type",
@@ -106,6 +117,102 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 					});
 			}, __("e-CF"));
 		}
+	});
+}
+
+function refresh_purchase_invoice_ecf_state(frm) {
+	const invoiceName = frm.doc.name;
+	const pollGeneration = (frm._dgii_purchase_ecf_poll_generation || 0) + 1;
+	frm._dgii_purchase_ecf_poll_generation = pollGeneration;
+	clearTimeout(frm._dgii_purchase_ecf_poll_timer);
+	frm.remove_custom_button(__("Representación impresa e-CF"), __("Imprimir"));
+	if (frm._dgii_purchase_ecf_status_button_label) {
+		frm.remove_custom_button(frm._dgii_purchase_ecf_status_button_label, __("e-CF"));
+	}
+	const startedAt = Date.now();
+
+	const pollStatus = () => {
+		if (
+			frm._dgii_purchase_ecf_poll_generation !== pollGeneration ||
+			!frm.doc ||
+			frm.doc.name !== invoiceName
+		) {
+			return;
+		}
+
+		frappe.call({
+			method: "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.get_purchase_invoice_ecf_state",
+			args: { name: invoiceName },
+			callback(response) {
+				if (frm._dgii_purchase_ecf_poll_generation !== pollGeneration) return;
+				const document = response.message;
+				if (document) {
+					const statusButtonLabel = __("Estado DGII: {0}", [document.dgii_status || __("Pendiente")]);
+					if (frm._dgii_purchase_ecf_status_button_label) {
+						frm.remove_custom_button(frm._dgii_purchase_ecf_status_button_label, __("e-CF"));
+					}
+					frm._dgii_purchase_ecf_status_button_label = statusButtonLabel;
+					frm.add_custom_button(
+						statusButtonLabel,
+						() => frappe.set_route("Form", "ECF Document", document.name),
+						__("e-CF")
+					);
+				}
+				if (document?.printable) {
+					frm.add_custom_button(
+						__("Representación impresa e-CF"),
+						() => open_purchase_invoice_ecf_print(invoiceName),
+						__("Imprimir")
+					);
+					return;
+				}
+
+				const pendingStatuses = ["No enviado", "Envío en curso", "Enviado", "En proceso", "No encontrado", "Envío incierto"];
+				if ((!document || pendingStatuses.includes(document.dgii_status)) && Date.now() - startedAt < 1800000) {
+					frm._dgii_purchase_ecf_poll_timer = setTimeout(pollStatus, 10000);
+				}
+			},
+			error() {
+				if (
+					frm._dgii_purchase_ecf_poll_generation === pollGeneration &&
+					Date.now() - startedAt < 1800000
+				) {
+					frm._dgii_purchase_ecf_poll_timer = setTimeout(pollStatus, 15000);
+				}
+			},
+		});
+	};
+
+	pollStatus();
+}
+
+function open_purchase_invoice_ecf_print(invoiceName) {
+	const printWindow = window.open("", "_blank");
+	if (!printWindow) {
+		frappe.msgprint(__("Permite las ventanas emergentes para imprimir el e-CF."));
+		return;
+	}
+	printWindow.opener = null;
+	printWindow.document.write("<!doctype html><html><head><title>Representación impresa e-CF</title></head><body></body></html>");
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice.get_purchase_invoice_ecf_print_html",
+		args: { name: invoiceName },
+		callback(response) {
+			if (!response.message || printWindow.closed) {
+				printWindow.close();
+				return;
+			}
+			printWindow.document.open();
+			printWindow.document.write(
+				`<!doctype html><html><head><meta charset="utf-8"><title>Representación impresa e-CF</title></head><body>${response.message}</body></html>`
+			);
+			printWindow.onload = () => printWindow.print();
+			printWindow.document.close();
+			printWindow.focus();
+		},
+		error() {
+			if (!printWindow.closed) printWindow.close();
+		},
 	});
 }
 

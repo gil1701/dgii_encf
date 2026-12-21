@@ -816,6 +816,49 @@ def process_sales_invoice_ecf_submission(name):
         frappe.set_user(original_user)
 
 
+def process_purchase_invoice_ecf_submission(name):
+    """Send and immediately check a submitted outbound purchase e-CF in the background."""
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        document = frappe.get_doc("ECF Document", name)
+        if not is_electronic_invoicing_enabled(document.company):
+            return {"status": "Pausado", "message": "La facturación electrónica está pausada para esta empresa."}
+        if not document.purchase_invoice or str(document.ecf_type) not in {"41", "47"}:
+            frappe.throw(
+                _("El proceso automático solo admite e-CF 41/47 generados desde una factura de compra."),
+                frappe.ValidationError,
+            )
+        if document.anecf_status not in {None, "", "No solicitada"}:
+            return {"status": document.anecf_status, "message": "El proceso automático se detuvo por el estado ANECF."}
+        if not is_submission_allowed(document.dgii_status):
+            return {"status": document.dgii_status, "message": "El comprobante no está habilitado para envío."}
+
+        source = frappe.get_doc("Purchase Invoice", document.purchase_invoice)
+        if source.docstatus != 1:
+            frappe.throw(
+                _("La factura de compra fuente debe estar enviada antes de transmitir su e-CF."),
+                frappe.ValidationError,
+            )
+        if (
+            str(source.dgii_generate_ecf_type or "") != str(document.ecf_type)
+            or source.dgii_generated_encf != document.encf
+        ):
+            frappe.throw(
+                _("El tipo y e-NCF de la factura fuente no coinciden con el e-CF que se va a transmitir."),
+                frappe.ValidationError,
+            )
+
+        result = validate_sign_and_send_ecf(name)
+        return poll_dgii_status_until_terminal(
+            result,
+            query_status=lambda: query_dgii_status(name),
+            wait=time.sleep,
+        )
+    finally:
+        frappe.set_user(original_user)
+
+
 def poll_pending_sales_invoice_ecf_statuses():
     """Keep checking submitted e-CFs until DGII returns a terminal result."""
     original_user = frappe.session.user
@@ -1989,7 +2032,7 @@ def _purchase_invoice_mapping(invoice, document, settings):
         "taxes": tax_rows,
         "item_wise_tax_details": item_wise_tax_details,
         "outstanding_amount": invoice.outstanding_amount,
-        "base_outstanding_amount": invoice.base_outstanding_amount,
+        "base_outstanding_amount": invoice.get("base_outstanding_amount"),
         "items": items,
     }
 

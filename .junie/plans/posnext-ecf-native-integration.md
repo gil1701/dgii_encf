@@ -46,6 +46,35 @@ Insertar el bloque `refs_html` ya generado en el HTML de `render_ecf_print_html`
 - Verificar que una factura sin referencia no imprime el encabezado/bloque vacío y que los valores de referencia se escapan como el resto del contenido.
 - Ejecutar las pruebas focalizadas `tests.test_ecf_printing` y `tests.test_ecf_generation`; no usar el sitio ni transmitir documentos.
 
+### Alcance actualizado (2026-12-20)
+La solicitud vigente amplía el alcance anterior: automatizar el ciclo de emisión y estado desde el envío de las facturas fuente, además de habilitar su RI desde ERPNext. Este alcance nuevo prevalece sobre la exclusión previa de cambios a generación/emisión.
+
+- Al enviar una `Sales Invoice` con tipo de venta DGII, mantener generación/firma local y encolar envío/consulta después del commit; respetar pausas, envío diferido, contingencias, los flujos RFCE de tipo 32 y los controles de resultado incierto.
+- Al enviar una `Purchase Invoice` con tipo saliente e-CF `41` o `47`, generar, firmar, encolar transmisión y consultar su estado con el mismo flujo seguro. No tratar facturas vinculadas a e-CF recibidos como comprobantes salientes.
+- Exponer la RI desde la factura fuente únicamente si el `ECF Document` permite imprimirla; el renderer servidor conserva la verificación de XML, firma, ambiente y estado DGII.
+- No modificar POSNext ni transmitir comprobantes reales durante pruebas.
+
+# Ampliación de entrega
+
+### ✓ Step 6: Automatizar la emisión de e-CF desde compras
+Las facturas de compra que emiten tipos 41/47 se firman y transmiten desde el ciclo nativo de envío, sin afectar e-CF recibidos de proveedores.
+- Extender el hook de `Purchase Invoice.on_submit` para completar firma y encolar la transmisión luego del commit, usando la secuencia ya asociada y sin crear números adicionales.
+- Reutilizar la rutina protegida de envío y consulta del `ECF Document`; validar empresa activa, tipo esperado, documento fuente enviado y estado habilitado.
+- Mantener el comportamiento de ventas, RFCE tipo 32, pausa, envíos diferidos y reintentos inciertos sin cambios regresivos.
+- Añadir regresiones para autoenvío de compras y exclusión de factura de compra que solo tenga e-CF recibido.
+
+### ✓ Step 7: Habilitar la RI y el seguimiento desde las facturas fuente
+La factura fuente muestra el estado DGII y permite imprimir la RI cuando el documento fiscal cumpla las condiciones ya definidas por `dgii_encf`.
+- Añadir consulta de estado y acción de RI a `Purchase Invoice`, siguiendo el patrón de permisos/validación existente en `Sales Invoice`.
+- La impresión se deriva del `ECF Document` firmado; nunca confiar en estado/URL editable enviado por el navegador ni permitirla antes de aceptación o de una excepción legal ya controlada.
+- Añadir pruebas para estados aceptados/no aceptados, XML ausente, permisos y accesos desde ambos tipos de documento fuente.
+
+### ✓ Step 8: Validar el flujo automático completo y documentarlo
+Las regresiones confirman el flujo asíncrono y la salida impresa sin enviar documentos fiscales de prueba.
+- Ejecutar suites focalizadas de generación, workflow, políticas de envío, impresión y layout; validar sintaxis frontend.
+- Actualizar README y guía paso a paso para explicar el envío asíncrono, estados terminales, RI en fuente y límites de error/resultado incierto.
+- No ejecutar `migrate`, `build`, reinicios ni llamadas DGII en un sitio sin autorización explícita para ese bench y sitio.
+
 # Delivery Steps
 
 ### ✓ Step 1: Renderizar la referencia fiscal en la RI
