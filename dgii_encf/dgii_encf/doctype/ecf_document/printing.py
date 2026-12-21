@@ -579,6 +579,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
     issuer = data["issuer"]
     buyer = data["buyer"]
     currency = data.get("currency") or "DOP"
+    totals = data.get("totals") or {}
     currency_label = _currency_label(currency)
     column_count = 7
     quantity_width, description_width = 14, 16
@@ -600,9 +601,9 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
                 f'{_money_with_currency(item.get("foreign_amount"), other_currency["code"])}</div>'
             )
         withholding = []
-        if item.get("itbis_withheld"):
+        if item.get("itbis_withheld") and "TotalITBISRetenido" not in totals:
             withholding.append(f'ITBIS retenido: {_money(item["itbis_withheld"])}')
-        if item.get("isr_withheld"):
+        if item.get("isr_withheld") and "TotalISRRetencion" not in totals:
             withholding.append(f'ISR retenido: {_money(item["isr_withheld"])}')
         tax_html = "-" if item.get("is_exempt") else _money(item.get("tax_amount"))
         if withholding:
@@ -622,7 +623,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             "</tr>"
         )
 
-    totals_html = _render_totals(data["totals"], currency)
+    totals_html = _render_totals(totals, currency)
     totals_row = (
         f'<tr class="totals-row"><td class="totals-spacer" colspan="3"></td>'
         f'<td class="totals-cell" colspan="4">{totals_html}</td></tr>'
@@ -777,7 +778,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
 body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}
 .print-format {{ margin: 0 !important; padding: 0 !important; }}
 .dgii-ri {{ width: 100%; }}
-.ri-page-frame {{ width: 100%; height: 268mm; border-collapse: collapse; table-layout: fixed; }}
+.ri-page-frame {{ width: 100%; height: 240mm; border-collapse: collapse; table-layout: fixed; }}
 .ri-page-frame + .ri-page-frame {{ page-break-before: always; break-before: page; }}
 .ri-page-frame .ri-page-content, .ri-page-frame .ri-page-spacer td, .ri-page-frame .ri-page-footer {{ border: 0; padding: 0; }}
 .ri-page-frame .ri-page-content {{ vertical-align: top; }}

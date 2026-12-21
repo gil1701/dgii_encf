@@ -106,3 +106,9 @@ Las pruebas enfocadas confirman el contenido y estructura de la RI sin transmiti
 - Ejecutar `tests.test_ecf_printing` y las pruebas de generación/XML relevantes; revisar también el diff y la salida HTML.
 - Si existe un entorno de renderizado disponible, generar PDFs solo desde XML sintéticos y verificar visualmente distribución, QR y páginas; no usar comprobantes reales.
 - Documentar limitaciones si no se puede comprobar el PDF o si una fuente normativa requiere validación externa.
+
+### ✓ Step 9: Corregir y validar la retención de ITBIS en la RI de e-CF 41
+La retención de ITBIS del comprobante de compras se representa una sola vez en el lugar técnicamente correcto, y la RI se contrasta con las reglas de impresión DGII aplicables.
+- Revisar el XML/XSD y documentación técnica DGII aplicable al e-CF 41, además del extractor y plantilla actuales; separar los impuestos atribuibles a líneas de los montos de retención informados en totales.
+- Ajustar la RI para no repetir como detalle de artículo la retención que ya figura en el resumen de totales, sin ocultar ITBIS propio de la línea ni alterar bases o montos firmados.
+- Añadir regresiones HTML/PDF sintéticas para retención con y sin ITBIS de línea y validar que importes y totales se mantienen coherentes; ejecutar pruebas focalizadas y documentar cualquier límite de conformidad.

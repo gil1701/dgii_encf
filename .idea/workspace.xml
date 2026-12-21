@@ -13,22 +13,11 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_withholding_origin.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_withholding_origin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -57,23 +46,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0257372193026362" />
-      <entry key="MS500" value="1.4883746695736206" />
-      <entry key="S2" value="2.552279126274107" />
-      <entry key="S5" value="5.481801330415595" />
-      <entry key="S10" value="10.906261497985815" />
-      <entry key="S30" value="31.518850688779406" />
-      <entry key="S60" value="52.712885563349566" />
-      <entry key="M2" value="73.49587076672155" />
-      <entry key="M5" value="92.38450840437552" />
-      <entry key="M10" value="101.00342307057853" />
-      <entry key="M15" value="106.53453490979378" />
-      <entry key="M30" value="121.63778141876584" />
-      <entry key="H1" value="140.7780541133827" />
-      <entry key="H2" value="156.9028289085815" />
-      <entry key="H4" value="173.3256396206005" />
-      <entry key="D1" value="825.0444322634039" />
-      <entry key="W1" value="7191.109155179202" />
+      <entry key="MS100" value="1.0000000114162182" />
+      <entry key="MS500" value="1.0384279000178138" />
+      <entry key="S2" value="2.298736367898771" />
+      <entry key="S5" value="5.53666332097283" />
+      <entry key="S10" value="10.213802526542642" />
+      <entry key="S30" value="18.289137514585523" />
+      <entry key="S60" value="21.701883577098183" />
+      <entry key="M2" value="24.390339052568596" />
+      <entry key="M5" value="36.016136473933926" />
+      <entry key="M10" value="53.40380904768461" />
+      <entry key="M15" value="63.750005041513816" />
+      <entry key="M30" value="77.82639939598819" />
+      <entry key="H1" value="86.73310169227642" />
+      <entry key="H2" value="95.35843924685315" />
+      <entry key="H4" value="124.90069179902409" />
+      <entry key="D1" value="725.221558124921" />
+      <entry key="W1" value="7000.063282345414" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -86,32 +75,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="5.900417323901568E-268" />
-      <entry key="M30" value="3.435228796386156E-134" />
-      <entry key="H1" value="2.6211547257171635E-67" />
-      <entry key="H2" value="7.2403787213942435E-34" />
-      <entry key="H4" value="3.805358947420262E-17" />
-      <entry key="D1" value="0.00326781603614568" />
-      <entry key="W1" value="0.7996862953407721" />
+      <entry key="M15" value="1.7695677423919116E-282" />
+      <entry key="M30" value="1.8812560057224926E-141" />
+      <entry key="H1" value="6.1339294104959505E-71" />
+      <entry key="H2" value="1.1076035557590925E-35" />
+      <entry key="H4" value="4.7065985602681566E-18" />
+      <entry key="D1" value="0.002306620714207307" />
+      <entry key="W1" value="0.7608657291356181" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9635364239339588" />
-      <entry key="MS500" value="1.4692730920440056" />
-      <entry key="S2" value="2.5443203962647867" />
-      <entry key="S5" value="5.475233184868367" />
-      <entry key="S10" value="10.89981142859212" />
-      <entry key="S30" value="31.51257194341413" />
-      <entry key="S60" value="52.707549724583316" />
-      <entry key="M2" value="73.49210347719466" />
-      <entry key="M5" value="92.38259650485975" />
-      <entry key="M10" value="101.00237172223832" />
-      <entry key="M15" value="106.5337876097605" />
-      <entry key="M30" value="121.63733648315397" />
-      <entry key="H1" value="140.77778381833772" />
-      <entry key="H2" value="156.90267317842566" />
-      <entry key="H4" value="173.32555262918365" />
-      <entry key="D1" value="825.0476449053219" />
-      <entry key="W1" value="7191.908779425122" />
+      <entry key="MS100" value="0.9330330021155132" />
+      <entry key="MS500" value="1.0241072371773272" />
+      <entry key="S2" value="2.2907585378732285" />
+      <entry key="S5" value="5.529084570265717" />
+      <entry key="S10" value="10.206772019115808" />
+      <entry key="S30" value="18.284869702340856" />
+      <entry key="S60" value="21.699335995258263" />
+      <entry key="M2" value="24.388904267154764" />
+      <entry key="M5" value="36.015295069018336" />
+      <entry key="M10" value="53.40318873828084" />
+      <entry key="M15" value="63.74951224225975" />
+      <entry key="M30" value="77.82609903852139" />
+      <entry key="H1" value="86.73293443515514" />
+      <entry key="H2" value="95.35834732305068" />
+      <entry key="H4" value="124.90063140657097" />
+      <entry key="D1" value="725.2238145174914" />
+      <entry key="W1" value="7000.824087259858" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -185,7 +174,7 @@
       <workItem from="1797274778569" duration="30058000" />
       <workItem from="1797580304964" duration="29465000" />
       <workItem from="1797703431876" duration="1214000" />
-      <workItem from="1797733962817" duration="8395000" />
+      <workItem from="1797733962817" duration="13377000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -515,14 +504,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797680195466</updated>
     </task>
-    <option name="localTasksCounter" value="42" />
+    <task id="LOCAL-00042" summary="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata.">
+      <option name="closed" value="true" />
+      <created>1797820145767</created>
+      <option name="number" value="00042" />
+      <option name="presentableId" value="LOCAL-00042" />
+      <option name="project" value="LOCAL" />
+      <updated>1797820145767</updated>
+    </task>
+    <option name="localTasksCounter" value="43" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -547,7 +543,8 @@
     <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
+    <MESSAGE value="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

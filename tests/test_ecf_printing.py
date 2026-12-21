@@ -526,7 +526,7 @@ class ECFPrintingTests(unittest.TestCase):
         self.assertFalse(totals_rows[0].xpath(".//img[@class='qr']"))
         self.assertEqual(len(root.xpath("//table[@class='ri-page-frame']")), 1)
         self.assertIn(
-            ".ri-page-frame { width: 100%; height: 268mm; border-collapse: collapse; table-layout: fixed; }",
+            ".ri-page-frame { width: 100%; height: 240mm; border-collapse: collapse; table-layout: fixed; }",
             html,
         )
         self.assertIn(
@@ -633,6 +633,35 @@ class ECFPrintingTests(unittest.TestCase):
         )
         self.assertNotIn("Descuento: ", html)
         self.assertIn("RD$ 118.00", html)
+
+    def test_purchase_ecf_prints_itbis_withheld_once_in_totals_not_item_details(self):
+        xml = SAMPLE_ECF.replace(b"<TipoeCF>31</TipoeCF>", b"<TipoeCF>41</TipoeCF>").replace(
+            b"<eNCF>E310000000001</eNCF>", b"<eNCF>E410000000001</eNCF>"
+        ).replace(
+            b"<IndicadorFacturacion>1</IndicadorFacturacion>",
+            b"<IndicadorFacturacion>1</IndicadorFacturacion>"
+            b"<Retencion><IndicadorAgenteRetencionoPercepcion>1</IndicadorAgenteRetencionoPercepcion>"
+            b"<MontoITBISRetenido>18.00</MontoITBISRetenido></Retencion>",
+        ).replace(
+            b"<MontoTotal>118.00</MontoTotal>",
+            b"<MontoTotal>118.00</MontoTotal><ValorPagar>100.00</ValorPagar>"
+            b"<TotalITBISRetenido>18.00</TotalITBISRetenido>",
+        )
+
+        data = extract_ecf_print_data(xml)
+        html = render_ecf_print_html(data, "qr")
+
+        self.assertEqual(data["items"][0]["tax_amount"], "18.00")
+        self.assertEqual(data["items"][0]["itbis_withheld"], "18.00")
+        self.assertIn('<td class="money">18.00', html)
+        self.assertIn("Total ITBIS retenido", html)
+        self.assertEqual(html.count("ITBIS retenido"), 1)
+
+        xml_without_total = xml.replace(
+            b"<TotalITBISRetenido>18.00</TotalITBISRetenido>", b""
+        )
+        html_without_total = render_ecf_print_html(extract_ecf_print_data(xml_without_total), "qr")
+        self.assertIn("ITBIS retenido: 18.00", html_without_total)
 
     def test_totals_show_aggregate_subtotals_and_applicable_taxes_without_duplicate_bases(self):
         html = _render_totals(
