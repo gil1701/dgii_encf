@@ -14,22 +14,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height.">
+      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Descripcion Tecnica Emisores Electronicos.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Estandares de Comportamiento Esperado en la Integracion.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Informe Técnico e-CF v1.0.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Instructivo de Contingencia de FE.pdf" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/ecf_sequence.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -58,23 +47,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0551978086634428" />
-      <entry key="MS500" value="1.694547617420719" />
-      <entry key="S2" value="3.5264542284946523" />
-      <entry key="S5" value="6.243836570071012" />
-      <entry key="S10" value="8.336274816125556" />
-      <entry key="S30" value="10.522619797568662" />
-      <entry key="S60" value="11.221708441586356" />
-      <entry key="M2" value="11.600277742008172" />
-      <entry key="M5" value="12.081805962167175" />
-      <entry key="M10" value="17.40691003242266" />
-      <entry key="M15" value="28.84825011511143" />
-      <entry key="M30" value="72.1033993431952" />
-      <entry key="H1" value="136.41621245168648" />
-      <entry key="H2" value="198.53301818290623" />
-      <entry key="H4" value="261.7136528646109" />
-      <entry key="D1" value="882.9807283686041" />
-      <entry key="W1" value="7149.548506212728" />
+      <entry key="MS100" value="1.065155459218906" />
+      <entry key="MS500" value="1.6750375171627128" />
+      <entry key="S2" value="3.6359895315752917" />
+      <entry key="S5" value="6.928774567732524" />
+      <entry key="S10" value="11.394166485757268" />
+      <entry key="S30" value="21.869108769984557" />
+      <entry key="S60" value="27.861095545086133" />
+      <entry key="M2" value="31.934207829842123" />
+      <entry key="M5" value="35.00155195655038" />
+      <entry key="M10" value="37.9213727696103" />
+      <entry key="M15" value="43.13615489912948" />
+      <entry key="M30" value="71.83422545687425" />
+      <entry key="H1" value="132.1380107621702" />
+      <entry key="H2" value="202.86648464128453" />
+      <entry key="H4" value="276.2362403280988" />
+      <entry key="D1" value="906.8845947103578" />
+      <entry key="W1" value="7171.310796889279" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -87,32 +76,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="2.6115483319087957E-284" />
-      <entry key="M30" value="2.2854058609347724E-142" />
-      <entry key="H1" value="2.1379448227326333E-71" />
-      <entry key="H2" value="6.539028054876446E-36" />
-      <entry key="H4" value="3.61635942016478E-18" />
-      <entry key="D1" value="0.0022075146415679804" />
-      <entry key="W1" value="0.7561071878265154" />
+      <entry key="M15" value="6.226930929328388E-285" />
+      <entry key="M30" value="1.11596693520006E-142" />
+      <entry key="H1" value="1.4939652220749885E-71" />
+      <entry key="H2" value="5.466195977583584E-36" />
+      <entry key="H4" value="3.30641670218952E-18" />
+      <entry key="D1" value="0.002174792997120095" />
+      <entry key="W1" value="0.7544958282169291" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.010765683237235" />
-      <entry key="MS500" value="1.6769019997541574" />
-      <entry key="S2" value="3.5164732009807786" />
-      <entry key="S5" value="6.23667041567957" />
-      <entry key="S10" value="8.331476468989507" />
-      <entry key="S30" value="10.520596488778306" />
-      <entry key="S60" value="11.2206288842425" />
-      <entry key="M2" value="11.599719561736865" />
-      <entry key="M5" value="12.081573089153677" />
-      <entry key="M10" value="17.406739191670226" />
-      <entry key="M15" value="28.8480575854662" />
-      <entry key="M30" value="72.10315177233717" />
-      <entry key="H1" value="136.41597423789045" />
-      <entry key="H2" value="198.53284312285368" />
-      <entry key="H4" value="261.71353600617095" />
-      <entry key="D1" value="882.9828744171687" />
-      <entry key="W1" value="7150.304551008188" />
+      <entry key="MS100" value="1.0003149510019507" />
+      <entry key="MS500" value="1.6534913560014606" />
+      <entry key="S2" value="3.6246347213583694" />
+      <entry key="S5" value="6.920431287167185" />
+      <entry key="S10" value="11.387382916031692" />
+      <entry key="S30" value="21.86475164277355" />
+      <entry key="S60" value="27.858311995366417" />
+      <entry key="M2" value="31.93261006330661" />
+      <entry key="M5" value="35.00085091598931" />
+      <entry key="M10" value="37.920993236423115" />
+      <entry key="M15" value="43.135866781404275" />
+      <entry key="M30" value="71.8339822186334" />
+      <entry key="H1" value="132.1377828128957" />
+      <entry key="H2" value="202.86630747915333" />
+      <entry key="H4" value="276.2361180535426" />
+      <entry key="D1" value="906.8867063736976" />
+      <entry key="W1" value="7172.0652300902175" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -124,26 +113,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu/home/odalis/dgii_606&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.air.settings.ai.providers&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "master",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/dgii_encf",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="\\wsl.localhost\Ubuntu\home\odalis\dgii_encf" />
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
       <recent name="C:\Users\Odalis\PycharmProjects\dgii_encf" />
     </key>
@@ -190,7 +180,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="12273000" />
+      <workItem from="1797937325071" duration="13485000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -536,14 +526,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797867680704</updated>
     </task>
-    <option name="localTasksCounter" value="44" />
+    <task id="LOCAL-00044" summary="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height.">
+      <option name="closed" value="true" />
+      <created>1797955380304</created>
+      <option name="number" value="00044" />
+      <option name="presentableId" value="LOCAL-00044" />
+      <option name="project" value="LOCAL" />
+      <updated>1797955380304</updated>
+    </task>
+    <option name="localTasksCounter" value="45" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add 606 and 607 review PDFs&#10;&#10;Generate private review PDFs with report details, consumer summaries, and audit" />
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -568,7 +565,8 @@
     <MESSAGE value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
     <MESSAGE value="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata." />
     <MESSAGE value="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata." />
+    <MESSAGE value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
