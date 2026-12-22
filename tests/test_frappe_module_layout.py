@@ -242,7 +242,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('"html": "{{ ecf_print_html(doc.name) }}"', printing)
         self.assertIn("class=\"qr-block\"", printing)
         self.assertIn("data:image/png;base64,", printing)
-        self.assertIn(".ri-page-frame {{ width: 100%; height: 268mm;", printing)
+        self.assertIn(".ri-page-frame {{ width: 100%; height: 240mm;", printing)
         self.assertIn(".qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm;", printing)
         print_format_path = app_package / "fixtures" / "print_format.json"
         print_formats = json.loads(print_format_path.read_text(encoding="utf-8"))
@@ -403,6 +403,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             [
                 setup_hook,
                 "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
+                "dgii_encf.installation.backfill_ecf_type_descriptions",
                 catalog_sync,
                 catalog_verify,
             ],
@@ -753,7 +754,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             and any(isinstance(target, ast.Name) and target.id == "app_include_js" for target in node.targets)
         )
         labels_script_path = app_package / "public/js/ecf_type_labels.js"
-        self.assertEqual(app_include_js, "/assets/dgii_encf/js/ecf_type_labels.js")
+        app_include_js_paths = app_include_js if isinstance(app_include_js, list) else [app_include_js]
+        self.assertIn("/assets/dgii_encf/js/ecf_type_labels.js", app_include_js_paths)
         self.assertTrue(labels_script_path.is_file())
 
         expected_labels = {

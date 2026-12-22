@@ -27,6 +27,7 @@ after_install = [
 after_migrate = [
     "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration",
     "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
+    "dgii_encf.installation.backfill_ecf_type_descriptions",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines",
 ]
@@ -42,7 +43,10 @@ jinja = {
     ],
 }
 
-app_include_js = "/assets/dgii_encf/js/ecf_type_labels.js"
+app_include_js = [
+    "/assets/dgii_encf/js/ecf_type_labels.js",
+    "/assets/dgii_encf/js/ecf_sequence_list.js",
+]
 
 doctype_js = {
     "ECF Document": "public/js/ecf_document.js",
@@ -233,6 +237,7 @@ fixtures = [
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
                     "DGII IR-17 Papel de Trabajo",
+                    "DGII e-CF Secuencia autorizada",
                 ],
             ]
         ],

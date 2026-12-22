@@ -16,7 +16,10 @@ class InstallationVerificationTests(unittest.TestCase):
         self.app_path = Path(__file__).resolve().parents[1] / "dgii_encf"
 
     def test_verifies_all_app_doctypes_custom_fields_and_print_formats(self):
-        database = SimpleNamespace(exists=Mock(return_value=True))
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+        )
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
             get_all=Mock(return_value=[]),
@@ -29,8 +32,8 @@ class InstallationVerificationTests(unittest.TestCase):
         self.assertEqual(result["verified"], True)
         self.assertEqual(result["doctypes"], 26)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 4)
-        self.assertGreaterEqual(database.exists.call_count, 26 + result["custom_fields"] + 4)
+        self.assertEqual(result["print_formats"], 5)
+        self.assertGreaterEqual(database.exists.call_count, 26 + result["custom_fields"] + 5)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -57,9 +60,11 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Print Format", "DGII e-CF RI"),
             ("Print Format", "DGII e-CF envío diferido temporal"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
+            ("Print Format", "DGII e-CF Secuencia autorizada"),
         }
         database = SimpleNamespace(
-            exists=Mock(side_effect=lambda doctype, name: (doctype, name) not in missing)
+            exists=Mock(side_effect=lambda doctype, name: (doctype, name) not in missing),
+            has_column=Mock(return_value=True),
         )
 
         def throw(message, title=None):
@@ -90,6 +95,7 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII e-CF RI",
             "DGII e-CF envío diferido temporal",
             "DGII IR-17 Papel de Trabajo",
+            "DGII e-CF Secuencia autorizada",
             "DGII IR2 Account Mapping",
             "DGII IR2 Account Mapping Line",
             "DGII IR2 Catalog Line",
@@ -100,6 +106,30 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII IR2 Unmapped Account",
         ):
             self.assertIn(name, str(error.exception))
+
+    def test_reports_missing_ecf_type_description_fields(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(
+                side_effect=lambda doctype, fieldname: not (
+                    doctype == "ECF Document" and fieldname == "ecf_type_description"
+                )
+            ),
+        )
+
+        def throw(message, title=None):
+            raise RuntimeError(message)
+
+        fake_frappe = SimpleNamespace(
+            get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[]),
+            db=database,
+            throw=throw,
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            with self.assertRaisesRegex(RuntimeError, "ECF Document.ecf_type_description"):
+                installation.verify_app_installation()
 
     def test_ecf_settings_does_not_duplicate_erpnext_account_mappings(self):
         settings_path = self.app_path / "dgii_encf" / "doctype" / "ecf_settings" / "ecf_settings.json"

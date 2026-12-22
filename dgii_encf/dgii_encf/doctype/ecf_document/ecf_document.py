@@ -39,6 +39,9 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     validate_encf,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
+    get_ecf_type_description,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import validate_dgii_environment_snapshot
 from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import (
     PHYSICAL_RECEIPT_ECF_TYPES,
@@ -203,6 +206,14 @@ class ECFDocument(Document):
             self.encf = validate_encf(self.encf, self.ecf_type)
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
+
+        type_description = get_ecf_type_description(self.ecf_type)
+        if previous and _ecf_fiscal_payload_is_committed(previous):
+            self.ecf_type_description = (
+                _document_field_value(previous, "ecf_type_description") or type_description
+            )
+        else:
+            self.ecf_type_description = type_description
 
         source_fields = {
             "Sales Invoice": self.sales_invoice,

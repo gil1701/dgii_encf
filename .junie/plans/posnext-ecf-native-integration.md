@@ -112,3 +112,10 @@ La retención de ITBIS del comprobante de compras se representa una sola vez en 
 - Revisar el XML/XSD y documentación técnica DGII aplicable al e-CF 41, además del extractor y plantilla actuales; separar los impuestos atribuibles a líneas de los montos de retención informados en totales.
 - Ajustar la RI para no repetir como detalle de artículo la retención que ya figura en el resumen de totales, sin ocultar ITBIS propio de la línea ni alterar bases o montos firmados.
 - Añadir regresiones HTML/PDF sintéticas para retención con y sin ITBIS de línea y validar que importes y totales se mantienen coherentes; ejecutar pruebas focalizadas y documentar cualquier límite de conformidad.
+
+### ✓ Step 10: Derivar y conservar la descripción oficial del tipo e-CF
+La secuencia muestra el nombre oficial del tipo de comprobante sin edición manual, y cada `ECF Document` guarda una instantánea para consultas e impresiones históricas.
+- Definir las descripciones oficiales por tipo e-CF según el catálogo/documentación DGII ya disponible; usar el tipo como fuente única y no sobrescribir la descripción histórica de documentos existentes con valores editables.
+- Hacer que la descripción de `ECF Sequence` sea derivada y de solo lectura; guardar en `ECF Document` una descripción fiscal instantánea al crear el registro.
+- Incluir la descripción en las impresiones de secuencia y de `ECF Document`/RI donde corresponda, con valor de respaldo derivado solo para registros históricos sin instantánea.
+- Añadir regresiones para tipos con y sin secuencia activa, persistencia histórica, ediciones manipuladas y salida de impresión; ejecutar pruebas focalizadas sin emitir ni transmitir comprobantes reales.

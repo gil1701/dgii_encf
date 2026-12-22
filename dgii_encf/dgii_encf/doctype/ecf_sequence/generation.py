@@ -14,6 +14,9 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     validate_sales_invoice_ecf_type,
     validate_traditional_ncf,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
+    get_ecf_type_description,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     deferred_submission_deadline,
     deferred_submission_deadline_status,
@@ -670,6 +673,7 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
         "company": source.company,
         source_field: source.name,
         "ecf_type": ecf_type,
+        "ecf_type_description": get_ecf_type_description(ecf_type),
         "encf": encf,
         "ecf_sequence": sequence.name,
         "sequence_expiry_date": sequence.expiry_date,

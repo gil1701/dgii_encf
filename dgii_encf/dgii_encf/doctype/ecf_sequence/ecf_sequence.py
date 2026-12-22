@@ -6,20 +6,69 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     normalize_sequence_number,
     validate_ecf_type,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
+    get_ecf_type_description,
+)
 
 
 class ECFSequence(Document):
     def on_trash(self):
-        frappe.throw(
-            _("Las secuencias e-CF se conservan para evitar reutilizar números fiscales y no se pueden eliminar."),
-            frappe.ValidationError,
+        if str(self.ecf_type) != "43":
+            frappe.throw(
+                _("Solo se permite eliminar secuencias e-CF tipo 43; las demás se conservan."),
+                frappe.ValidationError,
+            )
+
+        if not self.disabled:
+            frappe.throw(
+                _("Deshabilite la secuencia e-CF 43 antes de eliminarla."),
+                frappe.ValidationError,
+            )
+
+        try:
+            number_was_reserved = (
+                self.next_number is None
+                or int(self.next_number) != int(self.first_number)
+            )
+        except (TypeError, ValueError):
+            number_was_reserved = True
+
+        if number_was_reserved:
+            frappe.throw(
+                _("No se puede eliminar una secuencia 43 que pudo haber reservado números e-CF."),
+                frappe.ValidationError,
+            )
+
+        anecf_status = self.anecf_status
+        has_anecf_history = anecf_status not in (None, "", "No solicitada") or any(
+            getattr(self, fieldname, None)
+            for fieldname in (
+                "anecf_cancelled_from",
+                "anecf_cancelled_through",
+                "anecf_last_attempt_at",
+                "anecf_signed_xml",
+                "anecf_payload_hash",
+                "anecf_response",
+            )
         )
+        if has_anecf_history:
+            frappe.throw(
+                _("No se puede eliminar una secuencia 43 con historial o solicitud ANECF."),
+                frappe.ValidationError,
+            )
+
+        if frappe.db.exists("ECF Document", {"ecf_sequence": self.name}):
+            frappe.throw(
+                _("No se puede eliminar una secuencia 43 vinculada a comprobantes e-CF."),
+                frappe.ValidationError,
+            )
 
     def validate(self):
         try:
             self.ecf_type = validate_ecf_type(self.ecf_type)
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
+        self.description = get_ecf_type_description(self.ecf_type)
 
         try:
             first_number = normalize_sequence_number(self.first_number)

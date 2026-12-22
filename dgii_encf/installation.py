@@ -9,6 +9,9 @@ from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     DEFAULT_ITEM_TAX_TEMPLATES,
     indicator_for_rate,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
+    ECF_TYPE_LABELS,
+)
 from dgii_encf.uninstall_audit import create_uninstall_audit_archive
 
 
@@ -17,6 +20,7 @@ PRINT_FORMATS = (
     "DGII e-CF recibido RI",
     "DGII e-CF envío diferido temporal",
     "DGII IR-17 Papel de Trabajo",
+    "DGII e-CF Secuencia autorizada",
 )
 REQUIRED_DOCTYPES = {
     "ECF Document",
@@ -46,6 +50,10 @@ REQUIRED_DOCTYPES = {
     "DGII IR2 Workpaper Account",
     "DGII IR2 Unmapped Account",
 }
+REQUIRED_DOCTYPE_FIELDS = {
+    "ECF Sequence": {"description"},
+    "ECF Document": {"ecf_type_description"},
+}
 REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Mode of Payment-dgii_encf_payment_method",
     "Sales Invoice Payment-dgii_encf_payment_method",
@@ -56,6 +64,32 @@ UNINSTALL_AUDIT_ARCHIVE_FLAG = "dgii_encf_uninstall_audit_archive"
 INBOUND_SERVICE_USER = "dgii-encf-service@example.com"
 INBOUND_SERVICE_USER_FIRST_NAME = "DGII Incoming API"
 NUMERIC_FIELD_TYPES = {"Check", "Currency", "Float", "Int", "Percent"}
+
+
+def backfill_ecf_type_descriptions():
+    """Populate the official type label on existing sequences and e-CF records."""
+    updated_doctypes = []
+    for doctype, fieldname in (
+        ("ECF Sequence", "description"),
+        ("ECF Document", "ecf_type_description"),
+    ):
+        if not frappe.db.has_column(doctype, fieldname):
+            continue
+
+        table_name = f"tab{doctype}"
+        for ecf_type, description in ECF_TYPE_LABELS.items():
+            frappe.db.sql(
+                f"""
+                UPDATE `{table_name}`
+                SET `{fieldname}` = %s
+                WHERE ecf_type = %s
+                  AND COALESCE(`{fieldname}`, '') != %s
+                """,
+                (description, ecf_type, description),
+            )
+        updated_doctypes.append(doctype)
+
+    return updated_doctypes
 
 
 def ensure_dgii_item_tax_templates():
@@ -609,6 +643,13 @@ def verify_app_installation():
     missing_doctypes = sorted(
         name for name in REQUIRED_DOCTYPES | doctype_names if not frappe.db.exists("DocType", name)
     )
+    missing_doctype_fields = sorted(
+        f"{doctype}.{fieldname}"
+        for doctype, fieldnames in REQUIRED_DOCTYPE_FIELDS.items()
+        if frappe.db.exists("DocType", doctype)
+        for fieldname in fieldnames
+        if not frappe.db.has_column(doctype, fieldname)
+    )
     missing_custom_fields = sorted(
         name for name in required_custom_field_names if not frappe.db.exists("Custom Field", name)
     )
@@ -626,6 +667,8 @@ def verify_app_installation():
         )
     if missing_doctypes:
         missing.append("DocTypes: " + ", ".join(missing_doctypes))
+    if missing_doctype_fields:
+        missing.append("Campos de DocType: " + ", ".join(missing_doctype_fields))
     if missing_custom_fields:
         missing.append("Custom Fields: " + ", ".join(missing_custom_fields))
     if missing_print_formats:

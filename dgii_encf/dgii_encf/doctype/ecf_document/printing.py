@@ -8,19 +8,12 @@ from urllib.parse import quote, urlencode
 
 from lxml import etree
 
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
+    ECF_TYPE_LABELS,
+    get_ecf_type_description,
+)
 
-ECF_TYPE_LABELS = {
-    "31": "Factura de Crédito Fiscal Electrónica",
-    "32": "Factura de Consumo Electrónica",
-    "33": "Nota de Débito Electrónica",
-    "34": "Nota de Crédito Electrónica",
-    "41": "Comprobante Electrónico de Compras",
-    "43": "Comprobante Electrónico para Gastos Menores",
-    "44": "Comprobante Electrónico para Regímenes Especiales",
-    "45": "Comprobante Electrónico Gubernamental",
-    "46": "Comprobante Electrónico para Exportaciones",
-    "47": "Comprobante Electrónico para Pagos al Exterior",
-}
+
 DGII_ENVIRONMENTS = {
     "TesteCF": ("ecf.dgii.gov.do", "testecf"),
     "CerteCF": ("ecf.dgii.gov.do", "certecf"),
@@ -974,6 +967,10 @@ def ecf_print_html(name):
         data["deferred_submission_deadline_hours"] = document.deferred_submission_deadline_hours
         if data["ecf_type"] != str(document.ecf_type):
             raise ValueError("El tipo de e-CF del XML no coincide con el documento.")
+        data["ecf_type_label"] = (
+            str(getattr(document, "ecf_type_description", None) or "").strip()
+            or get_ecf_type_description(data["ecf_type"])
+        )
         is_deferred_submission = is_deferred_submission_ri_allowed(
             document.dgii_status,
             bool(document.signed_xml),
@@ -1126,7 +1123,31 @@ def ensure_ecf_print_formats():
             "html": "{{ ir17_workpaper_print_html(doc.name) }}",
             "css": "",
         },
+        {
+            "name": "DGII e-CF Secuencia autorizada",
+            "doc_type": "ECF Sequence",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "<style>\n.sequence-print { color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; }\n.sequence-print h1 { font-size: 18pt; margin-bottom: 4mm; }\n.sequence-print table { border-collapse: collapse; width: 100%; }\n.sequence-print th, .sequence-print td { border: 1px solid #999; padding: 2.5mm; text-align: left; }\n.sequence-print th { background: #f2f2f2; width: 38%; }\n.sequence-print .notice { margin-top: 6mm; font-size: 8pt; }\n</style>\n<div class=\"sequence-print\">\n<h1>Secuencia autorizada de e-CF</h1>\n<p><strong>Registro:</strong> {{ doc.name | e }}</p>\n<table>\n<tr><th>Empresa</th><td>{{ doc.company | e }}</td></tr>\n<tr><th>Tipo de comprobante</th><td>e-CF {{ doc.ecf_type | e }}</td></tr>\n<tr><th>Rango autorizado desde</th><td>E{{ doc.ecf_type | e }}{{ doc.first_number | e }}</td></tr>\n<tr><th>Rango autorizado hasta</th><td>E{{ doc.ecf_type | e }}{{ doc.last_number | e }}</td></tr>\n<tr><th>Siguiente e-NCF disponible</th><td>{% if doc.next_number %}E{{ doc.ecf_type | e }}{{ doc.next_number | e }}{% else %}No disponible{% endif %}</td></tr>\n<tr><th>Vencimiento de autorización</th><td>{% if doc.expiry_date %}{{ doc.expiry_date | e }}{% else %}Sin fecha registrada{% endif %}</td></tr>\n<tr><th>Estado de la secuencia</th><td>{% if doc.disabled %}Deshabilitada{% else %}Activa{% endif %}</td></tr>\n<tr><th>Estado de anulación ANECF</th><td>{{ doc.anecf_status | e }}</td></tr>\n{% if doc.anecf_cancelled_from or doc.anecf_cancelled_through %}<tr><th>Rango indicado para ANECF</th><td>{{ doc.anecf_cancelled_from | e }} – {{ doc.anecf_cancelled_through | e }}</td></tr>{% endif %}\n</table>\n<p class=\"notice\">Documento de control interno. Esta impresión no modifica ni autoriza la secuencia, ni sustituye la verificación de su estado actual en ERPNext o ante la DGII.</p>\n</div>",
+            "css": "",
+        },
     )
+    sequence_format = next(
+        item for item in formats if item["name"] == "DGII e-CF Secuencia autorizada"
+    )
+    type_row = '<tr><th>Tipo de comprobante</th><td>e-CF {{ doc.ecf_type | e }}</td></tr>'
+    sequence_format["html"] = sequence_format["html"].replace(
+        type_row,
+        type_row
+        + '\n{% if doc.description %}<tr><th>Descripción</th><td>{{ doc.description | e }}</td></tr>{% endif %}',
+        1,
+    )
+
     for fields in formats:
         name = fields["name"]
         if frappe.db.exists("Print Format", name):

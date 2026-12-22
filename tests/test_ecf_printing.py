@@ -80,6 +80,7 @@ class ECFPrintingTests(unittest.TestCase):
             dgii_environment="TesteCF",
             dgii_status="Aceptado",
             ecf_type="31",
+            ecf_type_description="Factura de Crédito Fiscal Electrónica (instantánea)",
             encf="E310000000001",
             issue_date="2026-11-28",
             recipient_directory_status="No consultado",
@@ -124,6 +125,7 @@ class ECFPrintingTests(unittest.TestCase):
             "dgii_encf.dgii_encf.doctype.ecf_document.signing": signing,
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document": ecf_document_controller,
         }
+        render = Mock(return_value="RI")
         with patch.dict("sys.modules", replacements), patch(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.extract_ecf_print_data", return_value=data
         ), patch(
@@ -131,9 +133,14 @@ class ECFPrintingTests(unittest.TestCase):
         ), patch(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing._make_qr_png_data_uri", return_value="qr"
         ), patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.printing.render_ecf_print_html", return_value="RI"
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.render_ecf_print_html", render
         ):
             self.assertEqual(ecf_print_html("ECF-1"), "RI")
+
+        self.assertEqual(
+            render.call_args.args[0]["ecf_type_label"],
+            document.ecf_type_description,
+        )
 
     def test_standard_ecf_qr_uses_official_timbre_parameters_and_test_environment(self):
         url = build_dgii_qr_url(
