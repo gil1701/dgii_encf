@@ -315,7 +315,7 @@ Para un e-CF recibido, `ECF Received Document` permite registrar una decisión c
 
 La ruta de aprobación comercial valida el ACECF firmado y lo compara con un e-CF de la empresa previamente aceptado por DGII. Guarda la respuesta, actualiza el estado comercial de `ECF Document` y responde HTTP 200 al procesarla; ante una solicitud no válida devuelve un error HTTP. El endpoint de la empresa (`/fe/aprobacioncomercial/api/ecf`) es distinto del endpoint saliente de DGII (`/api/aprobacioncomercial`), que devuelve `RespuestaAprobacionComercial`. El envío de la aprobación a DGII corresponde al receptor que la emite; esta ruta recibe la copia destinada al emisor.
 
-La app crea durante instalación/migración el usuario técnico `dgii-encf-service@example.com`, sin roles, para que Frappe permita pasar el Bearer personalizado por su autenticación global antes de enrutar la petición. El hook solo lo usa en las cuatro rutas entrantes cuando el token está en caché; el servicio vuelve a validar el token, la huella y el RNC.
+La app no crea un usuario de Frappe para autenticar solicitudes entrantes. Para que la autenticación global de Frappe permita enrutar una solicitud `Bearer` válida, el hook usa una identidad de sesión interna no persistida solo cuando el token está en caché; el servicio vuelve a validar el token, la huella y el RNC. Esta identidad no crea una fila en `User`, contraseña ni correo de bienvenida. Al instalar o migrar, se elimina `dgii-encf-service@example.com` si conserva el nombre `DGII Incoming API`, el tipo `Website User` y no tiene roles; si se personalizó, se conserva. Si Frappe impide borrarlo, la app intenta deshabilitarlo y registra el resultado.
 
 #### Publicar `ecf.gutitravel.com.do` con Cloudflare Tunnel
 

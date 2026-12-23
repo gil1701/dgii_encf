@@ -61,8 +61,8 @@ Usa esta Skill al continuar, revisar, probar o desplegar las funciones de `dgii_
 
 ### Instalación, actualización y desinstalación
 
-- `hooks.py` sincroniza/verifica configuración, catálogo IR-2, campos, descripciones, controles de reintento y formatos. `installation.verify_app_installation` comprueba DocTypes/campos/formatos; `ir2_catalog.verify_ir2_catalog_lines` comprueba la integridad del catálogo.
-- Antes de desinstalar, `uninstall_audit.py` archiva registros fiscales, snapshots y adjuntos privados con hashes; la desinstalación se cancela si no se puede crear/verificar el archivo. Después solo limpia columnas `dgii_*` vacías/no reclamadas y el usuario técnico dedicado según sus guardas. Las columnas con datos se conservan para no perder historial.
+- `hooks.py` sincroniza/verifica configuración, catálogo IR-2, campos, descripciones, controles de reintento y formatos. La app no crea un usuario de Frappe para la autenticación entrante: para un Bearer válido usa una identidad de sesión no persistida. Al instalar o migrar, `installation.remove_legacy_inbound_service_user` elimina solo `dgii-encf-service@example.com` con nombre `DGII Incoming API`, tipo `Website User` y sin roles; conserva cuentas personalizadas y, si el borrado falla, intenta deshabilitar la cuenta. `installation.verify_app_installation` comprueba DocTypes/campos/formatos; `ir2_catalog.verify_ir2_catalog_lines` comprueba la integridad del catálogo.
+- Antes de desinstalar, `uninstall_audit.py` archiva registros fiscales, snapshots y adjuntos privados con hashes; la desinstalación se cancela si no se puede crear/verificar el archivo. Después solo limpia columnas `dgii_*` vacías/no reclamadas y, si existe, la cuenta técnica heredada dedicada según sus guardas. Las columnas con datos se conservan para no perder historial.
 - `scripts/deploy_pos_next_integration.sh` es un flujo coordinado opcional que requiere las dos apps y dependencias frontend. No lo uses para una instalación independiente de `dgii_encf`.
 - La Skill no se instala como app: está en `.junie/skills/` para sesiones del agente. No agregarla a `MANIFEST.in` como si fuera runtime Frappe.
 

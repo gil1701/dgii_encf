@@ -855,7 +855,7 @@ def cleanup_uninstalled_app_residuals():
 
     fields = frappe.flags.get(UNINSTALL_CUSTOM_FIELDS_FLAG, [])
     result = _cleanup_uninstalled_custom_field_columns(fields)
-    result["service_user"] = _remove_inbound_service_user()
+    result["service_user"] = remove_legacy_inbound_service_user()
     archive_path = frappe.flags.get(UNINSTALL_AUDIT_ARCHIVE_FLAG)
     if archive_path:
         result["audit_archive"] = archive_path
@@ -929,7 +929,8 @@ def _custom_field_has_data(doctype, fieldname, fieldtype=None):
     return bool(frappe.qb.from_(table).select(table.name).where(condition).limit(1).run())
 
 
-def _remove_inbound_service_user():
+def remove_legacy_inbound_service_user():
+    """Remove only the unchanged, role-free inbound API user from older versions."""
     if not frappe.db.exists("User", INBOUND_SERVICE_USER):
         return "absent"
 

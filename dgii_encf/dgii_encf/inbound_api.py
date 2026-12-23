@@ -38,7 +38,7 @@ SEED_TTL_SECONDS = 300
 TOKEN_TTL_SECONDS = 3600
 SEED_CACHE_PREFIX = "dgii-inbound-seed:"
 TOKEN_CACHE_PREFIX = "dgii-inbound-token:"
-INBOUND_SERVICE_USER = "dgii-encf-service@example.com"
+INBOUND_AUTH_USER = "dgii_encf_inbound_api"
 
 
 class InboundHTTPError(Exception):
@@ -98,38 +98,18 @@ class InboundServiceRenderer(BaseRenderer):
 
 
 def validate_inbound_auth_for_frappe():
-    """Let Frappe's pre-router auth layer pass only cached service Bearer tokens."""
+    """Let Frappe pass cached service Bearer tokens without a persisted User."""
     request = frappe.local.request
     if normalize_endpoint_path(request.path) not in INBOUND_ENDPOINTS:
         return
     scheme, separator, token = request.headers.get("Authorization", "").strip().partition(" ")
     if separator and scheme.casefold() == "bearer" and token.strip():
         if frappe.cache.get_value(_token_key(token.strip())):
-            if frappe.db.exists("User", INBOUND_SERVICE_USER):
-                frappe.set_user(INBOUND_SERVICE_USER)
-
-
-def ensure_inbound_service_user():
-    """Create the no-role identity required by Frappe's pre-router auth layer."""
-    if frappe.db.exists("User", INBOUND_SERVICE_USER):
-        return
-    user = frappe.get_doc(
-        {
-            "doctype": "User",
-            "email": INBOUND_SERVICE_USER,
-            "first_name": "DGII Incoming API",
-            "user_type": "Website User",
-            "enabled": 1,
-            "send_welcome_email": 0,
-            "roles": [],
-        }
-    )
-    user.insert(ignore_permissions=True)
+            frappe.set_user(INBOUND_AUTH_USER)
 
 
 def ensure_app_configuration():
     """Ensure app configuration and migrate legacy fiscal reports after migration."""
-    ensure_inbound_service_user()
     from dgii_encf.dgii_encf.doctype.ecf_document.printing import ensure_ecf_print_formats
     from dgii_encf.dgii_fiscal_reports.migration import migrate_legacy_fiscal_reports
     from dgii_encf.installation import (

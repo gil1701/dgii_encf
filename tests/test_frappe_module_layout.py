@@ -402,13 +402,18 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
+        legacy_user_cleanup = "dgii_encf.installation.remove_legacy_inbound_service_user"
         catalog_sync = "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines"
         catalog_verify = "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines"
-        self.assertEqual(hook_values["after_install"], [setup_hook, catalog_sync, catalog_verify])
+        self.assertEqual(
+            hook_values["after_install"],
+            [setup_hook, legacy_user_cleanup, catalog_sync, catalog_verify],
+        )
         self.assertEqual(
             hook_values["after_migrate"],
             [
                 setup_hook,
+                legacy_user_cleanup,
                 "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
                 "dgii_encf.installation.backfill_ecf_type_descriptions",
                 "dgii_encf.installation.backfill_ecf_retry_escalations",
@@ -1283,7 +1288,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertTrue(inbound_api.is_file())
         inbound_api_source = inbound_api.read_text(encoding="utf-8")
         self.assertIn("self.build_response(response.get_data())", inbound_api_source)
-        self.assertIn("ensure_inbound_service_user()", inbound_api_source)
+        self.assertNotIn("ensure_inbound_service_user", inbound_api_source)
         self.assertTrue((app_package / "dgii_encf" / "inbound_services.py").is_file())
 
     def test_ecf_list_filter_covers_all_doctype_types(self):

@@ -108,7 +108,7 @@ class TestUninstallCleanup(unittest.TestCase):
 		with (
 			patch.object(installation, "frappe", fake_frappe),
 			patch.object(installation, "_custom_field_has_data", side_effect=[False, True]),
-			patch.object(installation, "_remove_inbound_service_user", return_value="absent"),
+			patch.object(installation, "remove_legacy_inbound_service_user", return_value="absent"),
 		):
 			result = installation.cleanup_uninstalled_app_residuals()
 
@@ -136,7 +136,7 @@ class TestUninstallCleanup(unittest.TestCase):
 		)
 
 		with patch.object(installation, "frappe", fake_frappe):
-			result = installation._remove_inbound_service_user()
+			result = installation.remove_legacy_inbound_service_user()
 
 		self.assertEqual(result, "deleted")
 		fake_frappe.delete_doc.assert_called_once_with(
@@ -159,12 +159,11 @@ class TestUninstallCleanup(unittest.TestCase):
 		)
 
 		with patch.object(installation, "frappe", fake_frappe):
-			result = installation._remove_inbound_service_user()
+			result = installation.remove_legacy_inbound_service_user()
 
 		self.assertEqual(result, "retained")
 		fake_frappe.delete_doc.assert_not_called()
 		database.set_value.assert_not_called()
-
 
 if __name__ == "__main__":
 	unittest.main()
