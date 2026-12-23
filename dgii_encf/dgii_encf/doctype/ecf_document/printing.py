@@ -20,6 +20,10 @@ DGII_ENVIRONMENTS = {
     "CerteCF": ("ecf.dgii.gov.do", "certecf"),
     "eCF": ("ecf.dgii.gov.do", "ecf"),
 }
+QR_BASE_VERSION = 8
+QR_PNG_BOX_SIZE = 8
+QR_PRINT_SIZE_MM = 22
+QR_QUIET_ZONE_MM = 3
 ITBIS_RATES = {"1": Decimal("18"), "2": Decimal("16"), "3": Decimal("0"), "4": Decimal("0")}
 ITBIS_LABELS = {"1": "ITBIS 18%", "2": "ITBIS 16%", "3": "ITBIS 0%", "4": "Exento"}
 UNIT_LABELS = {
@@ -812,12 +816,11 @@ body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; 
 .extra-section h3 {{ font-size: 9pt; margin: 0 0 5px; }}
 .extra-section table {{ border-collapse: collapse; width: 100%; }}
 .extra-section td {{ border-bottom: 1px solid #ccc; padding: 3px; }}
-.qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm; padding: 3mm; }}
+.qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -{QR_QUIET_ZONE_MM}mm; padding: {QR_QUIET_ZONE_MM}mm; }}
 .qr-block table {{ width: auto; border-collapse: collapse; }}
 .qr-block td {{ border: 0; padding: 0; vertical-align: bottom; }}
 .qr-block .qr-captions {{ padding-left: 3mm; font-size: 8pt; white-space: nowrap; }}
-.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; }}
-.qr {{ display: block; margin: 0; width: 22mm; height: 22mm; }}
+.qr {{ display: block; margin: 0; width: {QR_PRINT_SIZE_MM}mm; height: {QR_PRINT_SIZE_MM}mm; }}
 .test-notice {{ border: 1px solid #a33; color: #8a1f11; font-weight: bold; text-align: center; padding: 5px; margin: 8px 0; }}
 .contingency-notice {{ border: 1px solid #a66a00; color: #704700; font-weight: bold; text-align: center; padding: 7px; margin: 8px 0; }}
 .currency-notice {{ border: 1px solid #555; text-align: center; padding: 7px; margin: 8px 0; }}
@@ -1264,7 +1267,12 @@ def _make_qr_png_data_uri(value):
         raise ValueError("Falta instalar la dependencia QR de dgii_encf; actualiza la aplicación.") from error
 
     try:
-        qr = qrcode.QRCode(version=8, error_correction=ERROR_CORRECT_L, box_size=8, border=0)
+        qr = qrcode.QRCode(
+            version=QR_BASE_VERSION,
+            error_correction=ERROR_CORRECT_L,
+            box_size=QR_PNG_BOX_SIZE,
+            border=0,
+        )
         qr.add_data(value, optimize=20)
         qr.make(fit=True)
         image = qr.make_image(image_factory=PilImage, fill_color="black", back_color="white")

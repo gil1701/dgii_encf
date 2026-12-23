@@ -1,5 +1,7 @@
 import base64
+import shutil
 import struct
+import subprocess
 import unittest
 from datetime import date
 from types import ModuleType, SimpleNamespace
@@ -8,6 +10,10 @@ from unittest.mock import Mock, patch
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.printing import (
+    QR_BASE_VERSION,
+    QR_PNG_BOX_SIZE,
+    QR_PRINT_SIZE_MM,
+    QR_QUIET_ZONE_MM,
     _make_qr_png_data_uri,
     _received_print_environment,
     _render_totals,
@@ -759,10 +765,91 @@ class ECFPrintingTests(unittest.TestCase):
             signature_datetime="28-11-2026 23:30:45",
             security_code="AbCdEf",
         )
-        qr = qrcode.QRCode(version=8, error_correction=ERROR_CORRECT_L, box_size=1, border=0)
+        qr = qrcode.QRCode(version=QR_BASE_VERSION, error_correction=ERROR_CORRECT_L, box_size=1, border=0)
         qr.add_data(url, optimize=20)
         qr.make(fit=True)
-        self.assertIn(qr.version, {9, 10})
+        self.assertGreater(qr.version, QR_BASE_VERSION)
+
+    def test_long_qr_is_decodable_at_print_size_and_position_on_each_synthetic_pdf_page(self):
+        try:
+            import fitz
+            import zxingcpp
+            from PIL import Image
+        except ImportError as error:
+            self.skipTest(f"La validación PDF del QR requiere dependencias opcionales: {error}")
+        wkhtmltopdf = shutil.which("wkhtmltopdf")
+        if not wkhtmltopdf:
+            self.skipTest("La validación PDF del QR requiere wkhtmltopdf disponible en el Bench.")
+
+        url = build_dgii_qr_url(
+            ecf_type="31",
+            environment="TesteCF",
+            issuer_rnc="101010101",
+            buyer_rnc="131313131",
+            encf="E310000000001",
+            issue_date="28-11-2026",
+            total="249999.99",
+            signature_datetime="28-11-2026 23:30:45",
+            security_code="AbCdEf",
+        )
+        qr_data_uri = _make_qr_png_data_uri(url)
+        png = base64.b64decode(qr_data_uri.partition(",")[2])
+        png_width, png_height = struct.unpack(">II", png[16:24])
+        self.assertEqual(png_width, png_height)
+        self.assertEqual(png_width % QR_PNG_BOX_SIZE, 0)
+        module_count = png_width // QR_PNG_BOX_SIZE
+        qr_version = (module_count - 17) // 4
+        self.assertEqual(module_count, qr_version * 4 + 17)
+        self.assertGreater(qr_version, QR_BASE_VERSION)
+
+        data = extract_ecf_print_data(SAMPLE_ECF)
+        data["pagination"] = [
+            {
+                "page_number": page_number,
+                "line_from": 1,
+                "line_to": 1,
+                "items": data["items"],
+                "subtotals": [],
+            }
+            for page_number in (1, 2)
+        ]
+        html = render_ecf_print_html(data, qr_data_uri, environment="TesteCF")
+        pdf = subprocess.run(
+            [wkhtmltopdf, "--quiet", "-", "-"],
+            input=html.encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+            timeout=60,
+        ).stdout
+
+        with fitz.open(stream=pdf, filetype="pdf") as document:
+            self.assertEqual(document.page_count, 2)
+            for page_number, page in enumerate(document, start=1):
+                with self.subTest(page=page_number):
+                    qr_rects = [
+                        rect
+                        for image in page.get_images(full=True)
+                        for rect in page.get_image_rects(image[0])
+                        if abs(rect.width * 25.4 / 72 - QR_PRINT_SIZE_MM) <= 1
+                        and abs(rect.height * 25.4 / 72 - QR_PRINT_SIZE_MM) <= 1
+                    ]
+                    self.assertEqual(len(qr_rects), 1)
+                    qr_rect = qr_rects[0]
+                    self.assertAlmostEqual(qr_rect.x0 * 25.4 / 72, 20, delta=2)
+                    self.assertGreater(qr_rect.y0, page.rect.height / 2)
+
+                    quiet_zone = QR_QUIET_ZONE_MM * 72 / 25.4
+                    scan_rect = fitz.Rect(
+                        qr_rect.x0 - quiet_zone,
+                        qr_rect.y0 - quiet_zone,
+                        qr_rect.x1 + quiet_zone,
+                        qr_rect.y1 + quiet_zone,
+                    ) & page.rect
+                    pixmap = page.get_pixmap(matrix=fitz.Matrix(4, 4), clip=scan_rect, alpha=False)
+                    image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+                    decoded = zxingcpp.read_barcodes(image)
+                    self.assertEqual([barcode.text for barcode in decoded], [url])
 
     def test_local_or_unknown_environment_cannot_make_a_dgii_qr(self):
         for environment in ("Local/Personalizado", "unknown"):

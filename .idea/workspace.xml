@@ -13,11 +13,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides.">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-    </list>
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -178,7 +174,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="16191000" />
+      <workItem from="1797937325071" duration="16747000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -548,15 +544,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797988021996</updated>
     </task>
-    <option name="localTasksCounter" value="47" />
+    <task id="LOCAL-00047" summary="docs: add DGII implementation skill and follow-up guidance&#10;&#10;Document open conformity checks and automation boundaries in the README, and add plans for reusable implementation guidance and clean-site installation verification. Refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1797989301711</created>
+      <option name="number" value="00047" />
+      <option name="presentableId" value="LOCAL-00047" />
+      <option name="project" value="LOCAL" />
+      <updated>1797989301711</updated>
+    </task>
+    <task id="LOCAL-00048" summary="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations.">
+      <option name="closed" value="true" />
+      <created>1797989838525</created>
+      <option name="number" value="00048" />
+      <option name="presentableId" value="LOCAL-00048" />
+      <option name="project" value="LOCAL" />
+      <updated>1797989838525</updated>
+    </task>
+    <option name="localTasksCounter" value="49" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: protect committed e-CF payloads and normalize credit notes&#10;&#10;Prevent changes to fiscal data after an e-CF payload is generated, signed, or submitted, and make committed payload fields read-only. Default sales returns to e-CF type 34 and report credit-note amounts and payments as positive values, with corrected ITBIS withholding allocation.&#10;&#10;Remove obsolete fiscal custom fields through migrations, read supplier-origin information from the received e-CF, and update integration documentation and regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: create e-CF credit notes from sales invoices&#10;&#10;Generate editable e-CF 34 return drafts from eligible submitted invoices, normalize return quantities, and report credit-note amounts as positive values. Lock committed e-CF payload fields against edits, update DGII payment-method mappings, and remove redundant legacy fiscal fields while preserving retained data.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: improve withholding and invoice currency handling&#10;&#10;Apply source-aware native withholding in e-CF generation and support multiple IR-17 case 18 rates with explicit rate details. Convert payment allocations using validated exchange rates and account currencies, and calculate purchase retentions in party currency. Exclude withholding deductions from received e-CF ITBIS comparisons and warn on total differences; block unsafe sales invoice cancellations. Update documentation, tests, and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -580,7 +590,9 @@
     <MESSAGE value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
     <MESSAGE value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
+    <MESSAGE value="docs: add DGII implementation skill and follow-up guidance&#10;&#10;Document open conformity checks and automation boundaries in the README, and add plans for reusable implementation guidance and clean-site installation verification. Refresh IDE workspace metadata." />
+    <MESSAGE value="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
+    <option name="LAST_COMMIT_MESSAGE" value="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
