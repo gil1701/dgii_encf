@@ -13,35 +13,10 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/posnext-ecf-native-integration.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/technical_contingency_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/technical_contingency_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/certificate_authorization.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/certificate_authorization.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_certificate_authorization.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_certificate_authorization.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_service_status.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_recipient_delivery.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_recipient_delivery.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_technical_contingency_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_technical_contingency_policy.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -70,23 +45,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000000161464" />
-      <entry key="MS500" value="1.0075542570693703" />
-      <entry key="S2" value="1.7087677000767636" />
-      <entry key="S5" value="4.447272589663033" />
-      <entry key="S10" value="9.273262246479867" />
-      <entry key="S30" value="24.522347570380948" />
-      <entry key="S60" value="38.02467239569264" />
-      <entry key="M2" value="50.093809888181106" />
-      <entry key="M5" value="60.38180816415046" />
-      <entry key="M10" value="65.27451385626551" />
-      <entry key="M15" value="69.22149376024099" />
-      <entry key="M30" value="87.26481223579381" />
-      <entry key="H1" value="137.62563290693583" />
-      <entry key="H2" value="215.6366204279276" />
-      <entry key="H4" value="303.97113328445204" />
-      <entry key="D1" value="951.8471755592732" />
-      <entry key="W1" value="7212.87637870342" />
+      <entry key="MS100" value="1.0001286222816974" />
+      <entry key="MS500" value="1.3474718388461615" />
+      <entry key="S2" value="3.4495877270498525" />
+      <entry key="S5" value="6.894392920385607" />
+      <entry key="S10" value="10.38586695825534" />
+      <entry key="S30" value="14.866894851736692" />
+      <entry key="S60" value="18.269570013023753" />
+      <entry key="M2" value="25.156194057309246" />
+      <entry key="M5" value="39.30258957611458" />
+      <entry key="M10" value="53.997673097960906" />
+      <entry key="M15" value="62.77540206320107" />
+      <entry key="M30" value="75.16891796168906" />
+      <entry key="H1" value="83.65496208648256" />
+      <entry key="H2" value="99.48712178715259" />
+      <entry key="H4" value="160.8517988822657" />
+      <entry key="D1" value="838.5826387526809" />
+      <entry key="W1" value="7059.078521679095" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -99,32 +74,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="4.740734118513745E-286" />
-      <entry key="M30" value="3.079194358112911E-143" />
-      <entry key="H1" value="7.847537059029776E-72" />
-      <entry key="H2" value="3.9617005160528584E-36" />
-      <entry key="H4" value="2.814853572730574E-18" />
-      <entry key="D1" value="0.0021172280034728176" />
-      <entry key="W1" value="0.7516099395948649" />
+      <entry key="M15" value="3.2944789765029586E-296" />
+      <entry key="M30" value="2.5668924534231518E-148" />
+      <entry key="H1" value="2.2657848087641512E-74" />
+      <entry key="H2" value="2.1287481558819287E-37" />
+      <entry key="H4" value="6.524949117715336E-19" />
+      <entry key="D1" value="0.001659413108374233" />
+      <entry key="W1" value="0.7258992634510987" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9460576467408713" />
-      <entry key="MS500" value="0.996441834541107" />
-      <entry key="S2" value="1.7040180968740197" />
-      <entry key="S5" value="4.442227543702662" />
-      <entry key="S10" value="9.268005290269143" />
-      <entry key="S30" value="24.51780405395141" />
-      <entry key="S60" value="38.02117295608437" />
-      <entry key="M2" value="50.09150988292967" />
-      <entry key="M5" value="60.38069996573606" />
-      <entry key="M10" value="65.27391427420544" />
-      <entry key="M15" value="69.22106849984152" />
-      <entry key="M30" value="87.26453885309827" />
-      <entry key="H1" value="137.62540885562098" />
-      <entry key="H2" value="215.63643957196726" />
-      <entry key="H4" value="303.97100288566907" />
-      <entry key="D1" value="951.8492269343573" />
-      <entry key="W1" value="7213.627925627275" />
+      <entry key="MS100" value="0.933153630768697" />
+      <entry key="MS500" value="1.3290968276170183" />
+      <entry key="S2" value="3.4381481341448525" />
+      <entry key="S5" value="6.885500224431201" />
+      <entry key="S10" value="10.379243221106433" />
+      <entry key="S30" value="14.863753543749679" />
+      <entry key="S60" value="18.26762312463664" />
+      <entry key="M2" value="25.154822409079504" />
+      <entry key="M5" value="39.30172935381006" />
+      <entry key="M10" value="53.99709877313787" />
+      <entry key="M15" value="62.774964538092284" />
+      <entry key="M30" value="75.16866151419198" />
+      <entry key="H1" value="83.65482109966634" />
+      <entry key="H2" value="99.48703844542456" />
+      <entry key="H4" value="160.8517309202718" />
+      <entry key="D1" value="838.5842401296691" />
+      <entry key="W1" value="7059.804359161535" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -203,7 +178,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="14775000" />
+      <workItem from="1797937325071" duration="16191000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -565,14 +540,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797958752626</updated>
     </task>
-    <option name="localTasksCounter" value="46" />
+    <task id="LOCAL-00046" summary="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides.">
+      <option name="closed" value="true" />
+      <created>1797988021996</created>
+      <option name="number" value="00046" />
+      <option name="presentableId" value="LOCAL-00046" />
+      <option name="project" value="LOCAL" />
+      <updated>1797988021996</updated>
+    </task>
+    <option name="localTasksCounter" value="47" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: add 606 and 607 review PDFs&#10;&#10;Generate private review PDFs with report details, consumer summaries, and audit" />
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: protect committed e-CF payloads and normalize credit notes&#10;&#10;Prevent changes to fiscal data after an e-CF payload is generated, signed, or submitted, and make committed payload fields read-only. Default sales returns to e-CF type 34 and report credit-note amounts and payments as positive values, with corrected ITBIS withholding allocation.&#10;&#10;Remove obsolete fiscal custom fields through migrations, read supplier-origin information from the received e-CF, and update integration documentation and regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -597,7 +579,8 @@
     <MESSAGE value="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata." />
     <MESSAGE value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
     <MESSAGE value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
+    <MESSAGE value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

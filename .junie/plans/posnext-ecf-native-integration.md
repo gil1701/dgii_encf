@@ -119,3 +119,15 @@ La secuencia muestra el nombre oficial del tipo de comprobante sin edición manu
 - Hacer que la descripción de `ECF Sequence` sea derivada y de solo lectura; guardar en `ECF Document` una descripción fiscal instantánea al crear el registro.
 - Incluir la descripción en las impresiones de secuencia y de `ECF Document`/RI donde corresponda, con valor de respaldo derivado solo para registros históricos sin instantánea.
 - Añadir regresiones para tipos con y sin secuencia activa, persistencia histórica, ediciones manipuladas y salida de impresión; ejecutar pruebas focalizadas sin emitir ni transmitir comprobantes reales.
+
+### ✓ Step 11: Crear un Skill reutilizable con las implementaciones de `dgii_encf`
+Una sesión futura puede retomar el desarrollo y despliegue con el mapa actual del código, las reglas de seguridad y evidencia de pruebas sin depender del historial de chat.
+- Crear `.junie/skills/dgii-encf-implementations/SKILL.md` con alcance, mapa de emisión/recepción/RI/reportes IR-2, salvaguardas implementadas, fuentes normativas locales, matriz de pruebas y límites de despliegue.
+- Documentar las prioridades ya implementadas y distinguirlas de mejoras pendientes o afirmaciones no verificadas; mantener `dgii_encf` como única app requerida además de ERPNext.
+- Verificar que las rutas referenciadas existan y que el Skill sea breve, utilizable y coherente con las Skills de ciclo e-CF y despliegue.
+
+### ✓ Step 12: Verificar la instalación completa en un sitio limpio
+La aplicación se instala y sincroniza desde el checkout actual sobre Frappe/ERPNext sin depender de POSNext ni copiar datos fiscales de otros sitios.
+- Confirmar el bench y contenedor de prueba; crear un sitio temporal limpio con Frappe/ERPNext y sin POSNext ni `payments`, instalar `dgii_encf` y ejecutar `migrate`/`build` cuando corresponda.
+- Verificar DocTypes, fixtures, descripción/tipo e-CF, formato RI, catálogo IR-2, hooks, controles de desinstalación y suite focalizada; no crear, firmar, enviar ni consultar comprobantes reales.
+- Eliminar únicamente el sitio temporal y sus recursos propios después de validar; comprobar que `ecf.gutitravel.com.do` y los demás contenedores/sitios no fueron alterados.

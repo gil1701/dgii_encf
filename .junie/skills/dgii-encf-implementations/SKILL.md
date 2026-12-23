@@ -1,0 +1,113 @@
+---
+name: dgii-encf-implementations
+description: 
+---
+# Implementaciones de `dgii_encf`
+
+Usa esta Skill al continuar, revisar, probar o desplegar las funciones de `dgii_encf` cuando la tarea abarque más de un módulo. Es una guía de traspaso técnico para sesiones futuras; el código, fixtures, XSD y pruebas del checkout son la fuente de verdad. Complementa `dgii-ecf-lifecycle`, `dgii-xml-tax-validation`, `dgii-fiscal-reports` y `dgii-app-deployment`; consulta la Skill de dominio más específica cuando corresponda.
+
+## Alcance e instalación
+
+- `dgii_encf` declara `required_apps = ["erpnext"]`. La instalación propia no requiere `pos_next` ni `payments`; el checkout de POSNext es opcional y separado. `payments` solo se necesita para funciones de pasarela que usen esa app.
+- Las dependencias Python están en `setup.py`; los DocTypes, campos, permisos, formatos, traducciones, assets, catálogo IR-2 y XSD están versionados bajo `dgii_encf/` y se sincronizan en cada sitio con `install-app`/`migrate`.
+- `ECF Settings`, certificados, claves, endpoints privados, huellas autorizadas, rangos e-NCF, datos de empresa y mapeos contables son datos propios de cada sitio. No se distribuyen en fixtures ni se copian desde un entorno de prueba.
+- No atribuyas a `dgii_encf` funciones del checkout de POSNext. POSNext prepara documentos nativos de ERPNext cuando está instalado; `dgii_encf` mantiene la propiedad fiscal del e-NCF, XML, firma, transmisión, estado y RI.
+
+## Mapa de funciones implementadas
+
+### Emisión, documentos fuente y secuencias
+
+- Los hooks de `dgii_encf/hooks.py` inician emisión desde `Sales Invoice` para tipos de venta `31`, `32`, `33`, `34`, `44`, `45` y `46`, desde `Purchase Invoice` saliente `41`/`47`, y desde `ECF Minor Expense` para tipo `43`.
+- La factura/notas y los asientos comerciales siguen siendo documentos nativos de ERPNext. Las notas 34 conservan el retorno nativo; las 33 conservan su naturaleza de débito. Un retorno sin referencia fiscal válida puede seguir siendo contable según las reglas implementadas, pero no debe recibir una referencia fiscal inventada ni consumir secuencia.
+- `ecf_sequence/generation.py` valida el tipo y origen, reserva el número transaccionalmente y crea un solo `ECF Document`. No reinicies ni reutilices e-NCF comprometidos; un rango autorizado y sus datos reales se configuran por sitio.
+- Los nombres oficiales por tipo se derivan de `ecf_type_labels.py`; `ECF Sequence.description` es de solo lectura y `ECF Document.ecf_type_description` conserva una instantánea histórica. `installation.py` rellena registros anteriores durante migraciones.
+
+### XML, impuestos, firma y cliente DGII
+
+- Flujo principal: `xml_generation.py` → `validation.py`/`schema_validation.py` → `signing.py` → `dgii_client.py`/`validation_workflow.py`.
+- Se generan e-CF v1.0 y RFCE separado para tipo 32 en DOP con total **estrictamente menor** que RD$250,000; desde RD$250,000 aplica el flujo de e-CF completo. Los XSD instalados son el límite estructural efectivo.
+- El cálculo contable y de impuestos pertenece a ERPNext. `tax_integration.py` conserva la aplicación de plantillas fiscales y el indicador por artículo; respeta asignaciones manuales existentes. ITBIS, ISC/impuestos adicionales, descuentos, retenciones, redondeo y conversiones se validan por separado y contra las filas nativas, no a partir del total agregado como sustituto.
+- Los códigos adicionales DGII tienen significados específicos; no infieras un código por tasa. Los tipos/XSD que no admiten un impuesto adicional deben fallar claramente, no descartar silenciosamente el importe.
+- `signing.py` valida la firma XMLDSig con certificado PKCS#12. `certificate_authorization.py` comprueba el identificador `SN` configurado frente a RNC/identificación y mantiene la autorización explícita por empresa/huella.
+
+### Envíos, consultas, recuperación y excepciones
+
+- El ciclo automático genera/firma localmente y programa la transmisión/consulta de forma asíncrona conforme a hooks, configuración por empresa, ambiente, pausa, envío diferido y estado del documento.
+- `submission_policy.py` define los límites actuales: hasta 10 reintentos automáticos de transmisión, solo para fallo pretransmisión confirmado y dentro de 72 horas desde la restauración DGII; hasta 24 consultas automáticas no terminales, máximo 10 documentos por ciclo y backoff creciente para estados repetidos. Los bloqueos/escalamientos se registran en `ECF Document` y `Error Log`.
+- Un timeout o resultado incierto no equivale a fallo confirmado: no volver a enviar automáticamente, reutilizar un e-NCF, o fabricar una aceptación. Consultar a DGII por el identificador aplicable y resolver manualmente con evidencia.
+- `technical_contingency_policy.py` bloquea reemplazos técnicos fuera de 30 días desde la salida OFV. La app conserva evidencias, pero no declara entrada/salida en OFV ni emite el NCF físico. El envío diferido requiere autorización real de DGII; ANECF es una acción explícita para números no transmitidos, no un mecanismo para cancelar comprobantes aceptados.
+- El cliente reutiliza sesiones HTTP y aplica límites de solicitud. La clave/hash de idempotencia es local; no agregues headers de versión/idempotencia que DGII no haya documentado.
+
+### Recepción, directorio y aprobación comercial
+
+- `inbound_api.py`/`inbound_services.py` ofrecen autenticación, recepción e-CF y ACECF entrantes; verifican Bearer cuando se exige, firma, XSD, certificado/huella/RNC y duplicados. XML y acuses se almacenan privados.
+- `ECF Received Document` separa recepción técnica, consulta de estado y aprobación comercial. `ARECF` de recepción no significa aceptación DGII ni aceptación comercial. La creación/preparación de `Purchase Invoice` no contabiliza automáticamente ni inventa equivalencias de artículos/impuestos.
+- ACECF requiere consultar y verificar un estado aceptado aplicable. Ante resultado incierto del envío no generar una segunda decisión ni retransmitir sin confirmación con el destinatario.
+- `recipient_directory.py`/`recipient_delivery.py` usan el directorio por ambiente, cachean resultados positivos/negativos con TTL, verifican que el RNC devuelto coincida y entregan el XML firmado al receptor electrónico. Un error/consulta pendiente no se interpreta como “no registrado”.
+
+### RI, límites de líneas y seguridad de impresión
+
+- `ecf_document/printing.py` es el renderer común de RI; lee el XML firmado, vuelve a validar firma/XSD/identidad y conserva escape de contenido. Incluye referencias, descripción de modificación, unidades, información/ajustes aplicables, QR, código de seguridad, fecha de firma y paginación declarada.
+- Imprimir solo bajo las condiciones del estado DGII o excepción controlada (contingencia/envío diferido); distinguir TesteCF/CerteCF de producción. La RI complementa la entrega electrónica, no sustituye el XML firmado enviado al comprador electrónico.
+- `ecf_line_limits.py` aplica los límites de RI por tipo y los del XSD instalado al generar. La RI técnica admite hasta 10,000 líneas para el tipo 32 pequeño consumidor, pero el XSD 32 incluido limita actualmente el XML a 1,000; hasta actualizar un XSD autorizado, la generación debe respetar ese límite menor.
+
+### Impuestos, pagos y reportes fiscales
+
+- `dgii_fiscal_reports/` contiene reportes 606/607 separados, IR-17, IR-2, clasificación de pagos, retenciones y mapeos de cuentas. Los TXT/PDF son salidas privadas de revisión; no se envían automáticamente a OFV.
+- Pagos usan el campo canónico `dgii_encf_payment_method` en `Mode of Payment` y las filas correspondientes de factura; los reportes concilian pagos contabilizados/allocations. No deduzcas un método fiscal desde el nombre de la cuenta ni el estado `Paid`.
+- IR-17 deriva retenciones de datos nativos de ERPNext. El catálogo IR-2-2026 tiene 408 filas únicas; mapeos por empresa/versionado y saldos de `GL Entry` alimentan un papel interno, no una declaración. Anexo D calcula D-39/B1-5 con soportes confirmados; una cuenta `Cost of Goods Sold` es referencia de conciliación, no partida B genérica.
+- Revisa `GUIA_IR2_PAPEL_TRABAJO.md` y la normativa local antes de interpretar una casilla. No infieras anexos, códigos, deducibilidad, tasas ni versiones aplicables a una empresa.
+
+### Instalación, actualización y desinstalación
+
+- `hooks.py` sincroniza/verifica configuración, catálogo IR-2, campos, descripciones, controles de reintento y formatos. `installation.verify_app_installation` comprueba DocTypes/campos/formatos; `ir2_catalog.verify_ir2_catalog_lines` comprueba la integridad del catálogo.
+- Antes de desinstalar, `uninstall_audit.py` archiva registros fiscales, snapshots y adjuntos privados con hashes; la desinstalación se cancela si no se puede crear/verificar el archivo. Después solo limpia columnas `dgii_*` vacías/no reclamadas y el usuario técnico dedicado según sus guardas. Las columnas con datos se conservan para no perder historial.
+- `scripts/deploy_pos_next_integration.sh` es un flujo coordinado opcional que requiere las dos apps y dependencias frontend. No lo uses para una instalación independiente de `dgii_encf`.
+- La Skill no se instala como app: está en `.junie/skills/` para sesiones del agente. No agregarla a `MANIFEST.in` como si fuera runtime Frappe.
+
+## Flujo recomendado para sesiones futuras
+
+1. Confirma la solicitud exacta, el checkout/ramas y `git status`; conserva modificaciones preexistentes y no cambies el repositorio de POSNext si no está en alcance.
+2. Lee los apartados pertinentes del `README.md`, el archivo de la guía correspondiente y los documentos DGII locales en `DGII FACTURACION ELECTRONICA/`. Separa obligación normativa, guía técnica informativa y comportamiento de esta app.
+3. Traza el hook/controlador y la prueba existente antes de cambiar el comportamiento. En errores, reproduce con fixture y añade regresiones positivas/negativas.
+4. Ejecuta primero pruebas focalizadas con Python del bench (`env/bin/python`); añade XSD/PDF/JS validation cuando aplique. Un código de salida 0 sin conteo detallado no es evidencia del conteo de tests.
+5. Para cambios de esquema/fixtures, migrar un sitio de pruebas identificado; compilar `dgii_encf` cuando cambien assets/traducciones. Antes de migrar un sitio existente, crea `bench --site <sitio> backup --with-files` y verifica el éxito.
+6. Para instalación limpia, usa Frappe/ERPNext sin apps opcionales, instala `dgii_encf`, migra, compila si procede y ejecuta ambos verificadores. No copies datos fiscales, certificados, secuencias, valores de empresa ni archivos adjuntos desde otro sitio.
+7. Restaura `allow_tests` a su valor previo. Destruye solo el sitio temporal creado para la tarea, si la política del entorno lo permite; no borres sitios/volúmenes/archivos que no creaste.
+8. Revisa `git diff --check`, archivos modificados y prueba que los procesos/sitios ajenos siguen intactos. Reporta exactamente qué se probó y qué queda pendiente.
+
+## Comandos habituales
+
+Desde la raíz de un bench confirmado; sustituye `<sitio_temporal>` por el sitio aislado autorizado:
+
+```bash
+bench --site <sitio_temporal> install-app dgii_encf
+bench --site <sitio_temporal> migrate
+bench build --app dgii_encf
+bench --site <sitio_temporal> execute dgii_encf.installation.verify_app_installation
+bench --site <sitio_temporal> execute dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines
+```
+
+Python focalizado:
+
+```bash
+env/bin/python -m unittest tests.test_ecf_submission_policy tests.test_technical_contingency_policy tests.test_ecf_line_limits tests.test_ecf_workflow tests.test_ecf_generation tests.test_ecf_printing tests.test_ecf_xml_validation tests.test_ecf_signature_security tests.test_installation_verification tests.test_uninstall_audit
+```
+
+Con Frappe inicializado en un sitio de pruebas, `bench --site <sitio_temporal> run-tests --app dgii_encf` es una validación adicional. No interpretar pruebas unitarias como certificación DGII.
+
+## Pruebas y documentación de referencia
+
+- Emisión/estado: `tests/test_ecf_generation.py`, `test_ecf_workflow.py`, `test_ecf_submission_policy.py`, `test_dgii_client_tokens.py`, `test_dgii_service_status.py`.
+- XML/firma/impuestos: `test_ecf_xml_validation.py`, `test_ecf_signature_security.py`, `test_ecf_line_limits.py`, `test_sales_invoice_tax.py`, `test_ecf_withholding_generation.py`, `test_payment_withholding.py`.
+- Recepción/entrega: `test_inbound_services.py`, `test_inbound_provider_mock.py`, `test_recipient_directory.py`, `test_recipient_delivery.py`, `test_supplier_approval_endpoint.py`, `test_commercial_approval_retry.py`.
+- RI/contingencia: `test_ecf_printing.py`, `test_ecf_technical_contingency.py`, `test_technical_contingency_policy.py`, `test_contingency_replacement_generation.py`, `test_ecf_deferred_submission.py`, `test_anecf.py`.
+- Reportes/instalación/auditoría: `test_fiscal_reports.py`, `test_payment_entry_reporting.py`, `test_ir17_workpaper.py`, `test_ir2_catalog.py`, `test_ir2_reporting.py`, `test_installation_verification.py`, `test_uninstall_audit.py`, `test_uninstall_cleanup.py`.
+- Documentación del proyecto: `README.md`, `GUIA_PRUEBAS_ECF_PASO_A_PASO.md`, `GUIA_IR2_PAPEL_TRABAJO.md`, `GUIA_IMPLEMENTACION_FLOW.md` y `ANALISIS_INTEGRACION_ERPNEXT.md`.
+
+## Límites conocidos que deben confirmarse, no ocultarse
+
+- La lista de certificados autorizados y comparación `SN`/RNC no implementa validación completa de cadena, revocación ni TSL de INDOTEL. La entidad certificadora, representante y delegaciones legales se confirman manualmente con fuentes oficiales.
+- No enviar encabezados de idempotencia/versión que el contrato DGII no documente. La clave de payload local no prueba que DGII haya recibido o rechazado un envío.
+- Los XSD locales son los incluidos/versionados en este checkout; vuelve a contrastarlos con la documentación vigente antes de cambiar límites o declarar conformidad.
+- Que un test o simulador acepte un XML no constituye aprobación, certificación ni validez fiscal de DGII. Nunca ejecutar pruebas con documentos reales, secuencias comprometidas o credenciales de producción.

@@ -329,6 +329,27 @@ El esquema e-CF 31 entregado tenía un espacio inicial en el nombre del tipo `In
 
 El XSD ACECF entregado usa una expresión regular con un grupo no capturador no permitido por XML Schema; la copia empaquetada cambia esa expresión a `20\d{2}` para que libxml2 pueda compilarla y validar fechas 2000–2099. El original bajo `DGII` se conserva intacto.
 
+## Pendientes para una próxima sesión
+
+Esta lista resume las brechas técnicas y verificaciones que siguen abiertas al contrastar la app con los documentos locales de `DGII FACTURACION ELECTRONICA`. No afirma incumplimiento legal ni certificación: `Estandares de Comportamiento Esperado en la Integracion.pdf` e `Instructivo de Contingencia de FE.pdf` se identifican como publicaciones informativas, y las conclusiones deben volver a cotejarse con la normativa y documentación oficial vigentes antes de cambiar el comportamiento.
+
+### Prioridades de implementación y validación
+
+1. **Evaluar confianza de certificados mediante TSL, cadena y revocación.** La app valida firma, vigencia, identificador del titular y asociación explícita de huella/RNC, pero no construye ni verifica automáticamente la cadena X.509, revocación o estado del prestador en la TSL de INDOTEL. Antes de implementarlo, definir y validar con la fuente oficial cómo se firma, actualiza y aplica la TSL a cada ambiente; conservar la lista explícita de huella/RNC como control adicional, fallar de forma segura ante TSL vencida/no verificable y probar certificados no confiables, vencidos, revocados y cambios de la lista. No tratar una cadena válida como prueba de autorización del contribuyente ni sustituir la confirmación requerida en DGII.
+   - Fuentes locales: `Descripcion Tecnica Emisores Electronicos.pdf` y `Estandares de Comportamiento Esperado en la Integracion.pdf`; referencia externa de TSL: `https://tsl.indotel.gob.do/`.
+2. **Resolver el límite de líneas para e-CF 32 de pequeño consumidor.** El informe técnico describe una RI de hasta 10,000 líneas para ese caso, pero el XSD e-CF 32 instalado limita el XML a 1,000; por eso `effective_ecf_line_limit()` conserva el menor límite. No elevar el límite ni modificar el XSD hasta obtener y validar de DGII una versión compatible. Si se confirma, actualizar conjuntamente el XSD/generador/RI y agregar pruebas de frontera para 1,000/1,001 y 10,000 líneas, paginación, firma, validación y ausencia de líneas omitidas o duplicadas; de lo contrario, documentar que continúa aplicando 1,000.
+   - Fuente local: `Informe Técnico e-CF v1.0.pdf`, apartado de representación impresa/paginación; contrastar con `dgii_encf/dgii_encf/doctype/ecf_document/schemas/e-CF 32 v.1.0.xsd`.
+3. **Confirmar la conformidad del QR cuando la URL exige una versión mayor que 8.** El renderer aumenta la versión de la matriz para no truncar el enlace; la guía técnica describe la versión 8 y un tamaño de 22 × 22 mm. Obtener confirmación de DGII sobre versiones mayores y comprobar en PDF sintético el tamaño, zona de impresión, legibilidad y repetición en páginas; no acortar ni alterar los parámetros oficiales del QR para forzar la versión 8.
+   - Fuente local: `Informe Técnico e-CF v1.0.pdf`, apartados de QR y modelos de RI.
+4. **Cerrar una matriz de conformidad por tipo y operación.** Los mapeos XML cubren los tipos declarados en este README, pero no equivalen a cobertura exhaustiva de todas sus variantes fiscales. En otra sesión, derivar de cada XSD y de los documentos técnicos una matriz trazable de campos obligatorios/condicionales, restricciones, cálculos, notas, moneda, impuestos y escenarios de contingencia para 31/32/33/34/41/43/44/45/46/47; señalar qué está cubierto por código y pruebas, y corregir solo diferencias reproducibles y confirmadas. Mantener separados los requisitos normativos, las recomendaciones técnicas y los supuestos que requieren consulta a DGII.
+   - Fuentes locales: los cuatro PDF de `DGII FACTURACION ELECTRONICA` y los XSD versionados en `dgii_encf/dgii_encf/doctype/ecf_document/schemas/`.
+
+### Límites que no deben automatizarse sin una fuente oficial
+
+- La declaración de entrada/salida de contingencia en OFV y la emisión/notificación de NCF físicos son operaciones externas; la app registra y controla la regularización, pero los documentos locales no proporcionan un contrato de API oficial para ejecutarlas. Mantenerlas manuales hasta que DGII publique una interfaz autorizada y verificable.
+- Los documentos consultados no definen encabezados de versión o idempotencia para agregar a las solicitudes de emisión. La clave/hash local no demuestra que DGII haya recibido una petición; no inventar encabezados ni reintentar un resultado incierto. Cualquier cambio requiere contrato oficial y pruebas que preserven la política de recuperación actual.
+- La certificación, la habilitación de producción, la autorización del representante/certificado y la validez de cada secuencia requieren confirmación externa de DGII/INDOTEL; no se pueden probar ni concluir con un simulador o una aceptación de TesteCF/CerteCF.
+
 ## Fuentes oficiales consultadas
 
 - [Documentación sobre e-CF — DGII](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
