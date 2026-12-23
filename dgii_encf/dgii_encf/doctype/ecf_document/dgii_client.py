@@ -2,8 +2,11 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
+from threading import local
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml, verify_xml_signature
@@ -16,6 +19,28 @@ from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import (
     normalize_rnc,
     validate_arecf_response,
 )
+
+
+HTTP_POOL_CONNECTIONS = 4
+HTTP_POOL_MAXSIZE = 8
+_HTTP_SESSION_STATE = local()
+
+
+def get_http_session():
+    """Return a per-worker-thread keep-alive session with retries disabled."""
+    session = getattr(_HTTP_SESSION_STATE, "session", None)
+    if session is None:
+        session = requests.Session()
+        adapter = HTTPAdapter(
+            pool_connections=HTTP_POOL_CONNECTIONS,
+            pool_maxsize=HTTP_POOL_MAXSIZE,
+            max_retries=Retry(total=0, connect=0, read=0, redirect=0, status=0),
+            pool_block=True,
+        )
+        session.mount("http://", adapter)
+        session.mount("https://", adapter)
+        _HTTP_SESSION_STATE.session = session
+    return session
 
 
 class SubmissionUncertainError(ValueError):
@@ -37,7 +62,17 @@ class DGIIAPIError(ValueError):
 class DGIIClient:
     """Small REST client for DGII authentication, reception and e-CF status queries."""
 
-    def __init__(self, urls, p12_content, password, timeout=30, token=None, token_expires_at=None, on_authentication=None):
+    def __init__(
+        self,
+        urls,
+        p12_content,
+        password,
+        timeout=30,
+        token=None,
+        token_expires_at=None,
+        on_authentication=None,
+        rate_limiter=None,
+    ):
         self.urls = urls
         self.p12_content = p12_content
         self.password = password
@@ -45,6 +80,11 @@ class DGIIClient:
         self._token = str(token) if token_is_valid(token, token_expires_at) else None
         self._token_expires_at = token_expires_at
         self.on_authentication = on_authentication
+        self.rate_limiter = rate_limiter
+
+    @property
+    def session(self):
+        return get_http_session()
 
     def authenticate(self):
         seed_url = self._required_url("seed_url")
@@ -62,7 +102,8 @@ class DGIIClient:
         )
 
     def _authenticate(self, seed_url, validation_url, persist_authentication, allow_redirects=True):
-        response = requests.get(
+        self._rate_limit(seed_url)
+        response = self.session.get(
             seed_url,
             headers={"Accept": "application/xml"},
             timeout=self.timeout,
@@ -72,7 +113,8 @@ class DGIIClient:
         _validate_seed_response(response.content)
         signed_seed = sign_xml(response.content, self.p12_content, self.password)
         verify_xml_signature(signed_seed)
-        response = requests.post(
+        self._rate_limit(validation_url)
+        response = self.session.post(
             validation_url,
             files={"xml": ("semilla.xml", signed_seed, "text/xml")},
             headers={"Accept": "application/json"},
@@ -94,10 +136,12 @@ class DGIIClient:
         rnc = normalize_rnc(rnc)
         if not re.fullmatch(r"\d{9}|\d{11}", rnc):
             raise ValueError("El RNC comprador debe contener 9 u 11 dígitos para consultar el directorio DGII.")
-        response = requests.get(
+        token = self._get_token()
+        self._rate_limit(directory_url)
+        response = self.session.get(
             directory_url,
             params={"RNC": rnc},
-            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
             timeout=self.timeout,
             allow_redirects=False,
         )
@@ -137,9 +181,10 @@ class DGIIClient:
             self.authenticate_recipient(authentication_url)
             headers["Authorization"] = f"Bearer {self._token}"
 
+        self._rate_limit(endpoint)
         if on_delivery_start:
             on_delivery_start()
-        response = requests.post(
+        response = self.session.post(
             endpoint,
             files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
             headers=headers,
@@ -156,7 +201,8 @@ class DGIIClient:
         if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
             raise ValueError("El nombre del XML debe seguir el formato RNC+e-NCF.xml de DGII.")
         token = token or self._get_token()
-        response = requests.post(
+        self._rate_limit(endpoint)
+        response = self.session.post(
             endpoint,
             files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
             headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
@@ -186,7 +232,8 @@ class DGIIClient:
         if not re.fullmatch(r"\d{9,11}E\d{12}\.xml", os.path.basename(filename), re.IGNORECASE):
             raise ValueError("El nombre del ACECF debe seguir el formato RNCComprador+e-NCF.xml de DGII.")
         token = self._get_token()
-        response = requests.post(
+        self._rate_limit(endpoint)
+        response = self.session.post(
             endpoint,
             files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
             headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
@@ -200,7 +247,8 @@ class DGIIClient:
         if not endpoint:
             raise ValueError("Configura la URL oficial de anulación de e-NCF en Configuración e-CF.")
         token = token or self._get_token()
-        response = requests.post(
+        self._rate_limit(endpoint)
+        response = self.session.post(
             endpoint,
             files={"xml": (os.path.basename(filename), xml_content, "text/xml")},
             headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
@@ -215,7 +263,8 @@ class DGIIClient:
         if not track_id:
             raise ValueError("Se requiere el TrackId devuelto por DGII para consultar el resultado.")
         token = self._get_token()
-        response = requests.get(
+        self._rate_limit(endpoint)
+        response = self.session.get(
             endpoint,
             params={"TrackId": track_id},
             headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
@@ -246,10 +295,12 @@ class DGIIClient:
         }
         if rnc_comprador:
             params["rnccomprador"] = rnc_comprador
-        response = requests.get(
+        token = self._get_token()
+        self._rate_limit(endpoint)
+        response = self.session.get(
             endpoint,
             params=params,
-            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
             timeout=self.timeout,
         )
         _raise_for_status(response)
@@ -264,10 +315,12 @@ class DGIIClient:
         if not re.fullmatch(r"E\d{12}", encf):
             raise ValueError("El e-NCF requerido para consultar TrackIds no es válido.")
 
-        response = requests.get(
+        token = self._get_token()
+        self._rate_limit(endpoint)
+        response = self.session.get(
             endpoint,
             params={"RncEmisor": rnc_emisor, "Encf": encf},
-            headers={"Accept": "application/json", "Authorization": f"Bearer {self._get_token()}"},
+            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
             timeout=self.timeout,
             allow_redirects=False,
         )
@@ -287,6 +340,10 @@ class DGIIClient:
 
     def ensure_authenticated(self):
         return self._get_token()
+
+    def _rate_limit(self, endpoint):
+        if callable(self.rate_limiter):
+            self.rate_limiter(endpoint)
 
 
 def _response_data(response):

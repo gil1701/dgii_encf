@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import frappe
+from frappe.utils import now_datetime
 
 from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     DEFAULT_ITEM_TAX_TEMPLATES,
@@ -52,7 +53,18 @@ REQUIRED_DOCTYPES = {
 }
 REQUIRED_DOCTYPE_FIELDS = {
     "ECF Sequence": {"description"},
-    "ECF Document": {"ecf_type_description"},
+    "ECF Document": {
+        "ecf_type_description",
+        "status_check_escalated_at",
+        "status_check_escalation_reason",
+        "status_check_last_state",
+        "status_check_same_state_count",
+        "submission_retry_blocked_at",
+        "submission_retry_blocked_reason",
+    },
+}
+REQUIRED_DOCTYPE_META_FIELDS = {
+    "ECF Settings": {"dgii_certificate_holder_identifier"},
 }
 REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Mode of Payment-dgii_encf_payment_method",
@@ -90,6 +102,58 @@ def backfill_ecf_type_descriptions():
         updated_doctypes.append(doctype)
 
     return updated_doctypes
+
+
+def backfill_ecf_retry_escalations():
+    """Stop legacy automatic retry queues that already exceeded the new limits."""
+    required_fields = {
+        "submission_retry_attempts",
+        "submission_last_attempt_at",
+        "next_submission_retry_at",
+        "submission_retry_blocked_at",
+        "submission_retry_blocked_reason",
+        "status_check_attempts",
+        "status_check_last_state",
+        "status_check_same_state_count",
+        "next_status_check_at",
+        "status_check_escalated_at",
+        "status_check_escalation_reason",
+    }
+    if not all(frappe.db.has_column("ECF Document", fieldname) for fieldname in required_fields):
+        return False
+
+    now = now_datetime()
+    frappe.db.sql(
+        """
+        UPDATE `tabECF Document`
+        SET next_submission_retry_at = NULL,
+            submission_retry_blocked_at = COALESCE(submission_last_attempt_at, %s),
+            submission_retry_blocked_reason = %s
+        WHERE dgii_status = 'Fallo de red'
+          AND COALESCE(submission_retry_attempts, 0) >= 10
+          AND COALESCE(submission_retry_blocked_reason, '') = ''
+        """,
+        (
+            now,
+            "Límite de 10 reintentos automáticos alcanzado; requiere revisión manual antes de reintentar.",
+        ),
+    )
+    frappe.db.sql(
+        """
+        UPDATE `tabECF Document`
+        SET next_status_check_at = NULL,
+            status_check_escalated_at = %s,
+            status_check_escalation_reason = %s
+        WHERE dgii_status IN ('Envío incierto', 'Enviado', 'En proceso', 'No encontrado')
+          AND COALESCE(status_check_attempts, 0) >= 24
+          AND status_check_escalated_at IS NULL
+        """,
+        (
+            now,
+            "Límite de 24 consultas automáticas alcanzado; verifica el estado en DGII manualmente.",
+        ),
+    )
+    return True
 
 
 def ensure_dgii_item_tax_templates():
@@ -650,6 +714,13 @@ def verify_app_installation():
         for fieldname in fieldnames
         if not frappe.db.has_column(doctype, fieldname)
     )
+    missing_doctype_meta_fields = sorted(
+        f"{doctype}.{fieldname}"
+        for doctype, fieldnames in REQUIRED_DOCTYPE_META_FIELDS.items()
+        if frappe.db.exists("DocType", doctype)
+        for fieldname in fieldnames
+        if not frappe.get_meta(doctype).has_field(fieldname)
+    )
     missing_custom_fields = sorted(
         name for name in required_custom_field_names if not frappe.db.exists("Custom Field", name)
     )
@@ -669,6 +740,8 @@ def verify_app_installation():
         missing.append("DocTypes: " + ", ".join(missing_doctypes))
     if missing_doctype_fields:
         missing.append("Campos de DocType: " + ", ".join(missing_doctype_fields))
+    if missing_doctype_meta_fields:
+        missing.append("Campos de metadatos DocType: " + ", ".join(missing_doctype_meta_fields))
     if missing_custom_fields:
         missing.append("Custom Fields: " + ", ".join(missing_custom_fields))
     if missing_print_formats:

@@ -58,6 +58,22 @@ class TechnicalContingencyPolicyTests(unittest.TestCase):
             "Plazo de 30 días excedido",
         )
 
+    def test_date_only_ofv_exit_date_keeps_the_thirtieth_calendar_day(self):
+        self.assertEqual(
+            replacement_deadline_status(
+                "2026-12-01",
+                datetime(2026, 12, 31, 23, 59, 59),
+            ),
+            "Dentro de 30 días",
+        )
+        self.assertEqual(
+            replacement_deadline_status(
+                "2026-12-01",
+                datetime(2027, 1, 1, 0, 0),
+            ),
+            "Plazo de 30 días excedido",
+        )
+
     def test_replacement_requires_declared_exit_matching_company_and_notified_receipt(self):
         receipt = SimpleNamespace(
             receipt_type="B01",
@@ -120,6 +136,28 @@ class TechnicalContingencyPolicyTests(unittest.TestCase):
         receipt.dgii_notification_reference = "OFV-NOT-1"
         with self.assertRaisesRegex(ValueError, "ya tiene asociada otra factura"):
             validate_replacement_context(**values)
+
+    def test_replacement_is_blocked_after_the_thirtieth_day(self):
+        receipt = SimpleNamespace(
+            receipt_type="B01",
+            receipt_number="B0100000001",
+            issue_date=self.started_at,
+            dgii_notification_date=self.started_at,
+            dgii_notification_reference="OFV-NOT-1",
+            replacement_sales_invoice=None,
+        )
+        with self.assertRaisesRegex(ValueError, "30 días"):
+            validate_replacement_context(
+                contingency_status="Pendiente de regularización",
+                contingency_company="ACME",
+                invoice_company="ACME",
+                exit_date=self.started_at,
+                receipts=[receipt],
+                receipt_number="B0100000001",
+                ecf_type="31",
+                invoice_name="SINV-1",
+                now=self.started_at + timedelta(days=30, seconds=1),
+            )
 
     def test_contingency_reference_contains_full_physical_ncf_date_and_code_4(self):
         receipt = SimpleNamespace(

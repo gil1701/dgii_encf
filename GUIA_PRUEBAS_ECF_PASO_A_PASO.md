@@ -61,7 +61,7 @@ bench --site <sitio_pruebas> run-tests --app dgii_encf
 1. Comprueba en Desk que existen `ECF Settings`, `ECF Sequence`, `ECF Document`, `ECF Received Document`, `ECF Minor Expense` y los reportes instalados por la app.
 2. Ejecuta `verify_app_installation` y revisa que los Custom Fields y formatos RI requeridos estén disponibles.
 3. Crea `ECF Settings` para la empresa de pruebas. Completa los datos de emisor y cuentas según ERPNext; selecciona el ambiente que corresponde al ejercicio. Las URLs oficiales se cargan desde la configuración de la app.
-4. Verifica los datos del certificado y la autorización por ambiente sin mostrar contraseñas ni copiar el certificado a un entorno distinto. No confirmes autorización de producción hasta validarla directamente con DGII.
+4. Verifica los datos del certificado y la autorización por ambiente sin mostrar contraseñas ni copiar el certificado a un entorno distinto. En producción, el SN `serialNumber` del certificado debe coincidir con `Company.tax_id` o con la identificación del titular configurada en el campo cifrado **Identificación del titular del certificado (SN)** de `ECF Settings`. Si el certificado pertenece a un representante, introduce su RNC/cédula/pasaporte y confirma por separado su autorización en DGII; la app valida la coincidencia del identificador, no la delegación legal.
 5. Prueba la pausa: al desactivarla, los documentos ordinarios siguen el flujo normal de ERPNext y no se genera un comprobante nuevo. Al reactivarla, no reinicies ni reutilices secuencias; los registros históricos deben seguir visibles.
 
 **Pruebas relacionadas:** `test_installation_verification.py`, `test_ecf_feature_control.py`, `test_ecf_toggle_isolation.py`, `test_certificate_authorization.py`, `test_dgii_endpoints.py` y `test_ecf_company_address.py`.
@@ -82,10 +82,10 @@ bench --site <sitio_pruebas> run-tests --app dgii_encf
 
 1. Para las pruebas automatizadas, usa fixtures/secuencias aisladas provistas por los tests; no crees una secuencia fiscal real para simular una prueba.
 2. Verifica por tipo de documento que la validación rechace datos incompletos, que el e-NCF respete el formato/rango y que no se reutilice ante concurrencia, cancelación o reintento.
-3. Comprueba el XML generado contra el XSD local del tipo y valida la firma con el certificado de prueba. Inspecciona los datos de cabecera, identificación, impuestos, totales y referencias, sin publicar el XML firmado.
+3. Comprueba el XML generado contra el XSD local del tipo y valida la firma con el certificado de prueba. Inspecciona los datos de cabecera, identificación, impuestos, totales y referencias, sin publicar el XML firmado. Prueba los límites de líneas: el tope de RI es 1,000 salvo la excepción de impresión de e-CF 32 pequeño consumidor (10,000), pero la generación respeta el máximo menor del XSD local; el XSD incluido para e-CF 32 limita actualmente a 1,000.
 4. Prueba fallos esperados: esquema inválido, firma inválida, totales no conciliados, secuencia ausente/vencida y campos requeridos faltantes.
 
-**Pruebas relacionadas:** `test_ecf_generation.py`, `test_ecf_xml_validation.py`, `test_ecf_signature_security.py`, `test_ecf_discount_xml.py`, `test_credit_note_totals.py`, `test_sales_invoice_tax.py` y `test_ecf_submission_policy.py`.
+**Pruebas relacionadas:** `test_ecf_generation.py`, `test_ecf_xml_validation.py`, `test_ecf_line_limits.py`, `test_ecf_signature_security.py`, `test_ecf_discount_xml.py`, `test_credit_note_totals.py`, `test_sales_invoice_tax.py` y `test_ecf_submission_policy.py`.
 
 **Criterio para avanzar:** XML y firma válidos para los casos cubiertos, negativos rechazados y ninguna llamada HTTP a DGII en esta etapa.
 
@@ -94,7 +94,7 @@ bench --site <sitio_pruebas> run-tests --app dgii_encf
 1. Crea primero una `Sales Invoice` nativa en borrador con cliente, artículos, impuestos y pagos ERPNext; asigna el tipo e-CF solo para un caso de prueba aprobado.
 2. Antes de enviarla, revisa empresa, identificación, moneda, totales, impuestos, pagos y secuencia. El envío nativo activa el hook de `dgii_encf` y puede encolar una transmisión real si el sitio tiene activa la conexión; no envíes manualmente hasta haber aislado/verificado el transporte de prueba o seleccionado `TesteCF` con datos de certificación autorizados. No llames a una ruta paralela para generar XML.
 3. En modo automatizado, usa el transporte simulado y confirma que se crea un único `ECF Document`, se registra el XML/estado esperado y las consultas/reintentos respetan la máquina de estados. Revisa en la factura fuente el estado que devolvió DGII simulado y que la acción RI aparezca únicamente después de aceptación; el simulador local no debe alcanzar servicios DGII.
-4. Prueba resultados distintos: aceptación/rechazo, error confirmado antes de transmitir, solicitud en curso y resultado incierto. El último caso no debe disparar un reenvío automático.
+4. Prueba resultados distintos: aceptación/rechazo, error confirmado antes de transmitir, solicitud en curso y resultado incierto. El último caso no debe disparar un reenvío automático. La recuperación automática de un fallo confirmado termina al vencer 72 horas desde la restauración de DGII o tras 10 intentos; verifica que el documento conserve el motivo y fecha de escalamiento y que no se vuelva a transmitir solo porque el límite se agotó.
 5. Valida aparte el camino RFCE de e-CF 32 cuando aplique: en DOP por debajo de RD$250,000 el flujo es síncrono y usa código de seguridad, no `TrackId`; desde RD$250,000 se sigue el flujo de e-CF completo.
 
 **Pruebas relacionadas:** `test_ecf_workflow.py`, `test_ecf_submission_policy.py`, `test_dgii_mock.py`, `test_dgii_service_status.py`, `test_dgii_client_tokens.py`, `test_ecf_test_simulator.py` y `test_invoice_balance.py`.
@@ -136,10 +136,10 @@ Separa los comprobantes generados por tu empresa de los documentos electrónicos
 
 1. Genera la RI desde `ECF Document` y, cuando el e-CF emitido esté aceptado, desde la `Sales Invoice` o `Purchase Invoice` fuente; valida QR, código de seguridad, fecha de firma, totales, impuestos y referencias frente al XML firmado.
 2. Verifica que una aceptación de `TesteCF` se identifique como prueba y no como documento fiscal válido en producción.
-3. Prueba contingencia de conectividad únicamente con escenarios automatizados de fallo confirmado antes de transmisión. Distingue ese caso de rechazo, envío en curso y timeout incierto.
-4. Prueba contingencia técnica, envío diferido y ANECF solo con sus fixtures/tests y referencias autorizadas; no marques un caso manual como válido sin cumplir el trámite DGII correspondiente.
+3. Prueba contingencia de conectividad únicamente con escenarios automatizados de fallo confirmado antes de transmisión. Distingue ese caso de rechazo, envío en curso y timeout incierto. Comprueba los topes de diez reintentos de envío, 24 consultas de estado y 10 consultas por ciclo; al superar un límite debe quedar alerta en `Error Log` y revisión manual, sin reenvío ni sondeo automático.
+4. Prueba contingencia técnica, envío diferido y ANECF solo con sus fixtures/tests y referencias autorizadas; no marques un caso manual como válido sin cumplir el trámite DGII correspondiente. Para reemplazos, verifica que una emisión posterior a 30 días calendario desde la salida OFV se bloquee antes de generar XML/reservar e-NCF.
 
-**Pruebas relacionadas:** `test_ecf_printing.py`, `test_ecf_technical_contingency.py`, `test_technical_contingency_policy.py`, `test_ecf_deferred_submission.py`, `test_anecf.py` y `test_ecf_submission_policy.py`.
+**Pruebas relacionadas:** `test_ecf_printing.py`, `test_ecf_line_limits.py`, `test_ecf_technical_contingency.py`, `test_technical_contingency_policy.py`, `test_contingency_replacement_generation.py`, `test_ecf_deferred_submission.py`, `test_anecf.py` y `test_ecf_submission_policy.py`.
 
 ## Etapa 10: reportes 606, 607 e IR-17
 

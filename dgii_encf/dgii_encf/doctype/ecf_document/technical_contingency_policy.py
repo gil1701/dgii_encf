@@ -44,8 +44,12 @@ def contingency_term_status(entry_date, exit_date, now):
 def replacement_deadline_status(exit_date, now):
     if not exit_date:
         return "Sin declaración de salida"
+    date_only = _is_date_only(exit_date)
     exit_date = _as_datetime(exit_date)
     now = _as_datetime(now)
+    if date_only:
+        deadline = exit_date.date() + timedelta(days=REPLACEMENT_DEADLINE_DAYS)
+        return "Plazo de 30 días excedido" if now.date() > deadline else "Dentro de 30 días"
     deadline = deadline_after_days(exit_date, REPLACEMENT_DEADLINE_DAYS)
     return "Plazo de 30 días excedido" if now > deadline else "Dentro de 30 días"
 
@@ -116,6 +120,10 @@ def validate_replacement_context(
         raise ValueError("La fecha de salida de contingencia en OFV es obligatoria antes de emitir reemplazos.")
     if _as_datetime(exit_date) > _as_datetime(now):
         raise ValueError("La contingencia no ha finalizado todavía; declara la salida en OFV antes de emitir reemplazos.")
+    if replacement_deadline_status(exit_date, now) != "Dentro de 30 días":
+        raise ValueError(
+            "El e-CF de reemplazo debe emitirse dentro de los 30 días calendario siguientes a la salida de contingencia."
+        )
 
     normalized_number = str(receipt_number or "").strip()
     receipt = next(
@@ -159,3 +167,10 @@ def _as_datetime(value):
     if isinstance(value, date):
         return datetime.combine(value, time.min)
     return datetime.fromisoformat(str(value))
+
+
+def _is_date_only(value):
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return True
+    text = str(value or "").strip()
+    return len(text) == 10 and text[4:5] == "-" and text[7:8] == "-"

@@ -12,6 +12,10 @@ SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
 PURCHASE_INVOICE_ECF_TYPES = frozenset({"41", "47"})
 STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
+MAX_AUTOMATIC_STATUS_CHECKS = 24
+MAX_AUTOMATIC_SUBMISSION_RETRIES = 10
+MAX_STATUS_CHECKS_PER_RUN = 10
+MAX_STATUS_CHECK_BACKOFF_MINUTES = 24 * 60
 DEFERRED_SUBMISSION_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
 DEFERRED_RI_STATUSES = frozenset(
     {
@@ -56,12 +60,22 @@ def is_purchase_invoice_auto_submission_ready(ecf_type, status, has_signed_xml):
     )
 
 
-def status_check_backoff_minutes(attempt):
+def status_check_backoff_minutes(attempt, repeated_state_count=0):
     try:
         attempt = max(int(attempt or 1), 1)
     except (TypeError, ValueError):
         attempt = 1
-    return STATUS_CHECK_BACKOFF_MINUTES[min(attempt - 1, len(STATUS_CHECK_BACKOFF_MINUTES) - 1)]
+    base_minutes = STATUS_CHECK_BACKOFF_MINUTES[
+        min(attempt - 1, len(STATUS_CHECK_BACKOFF_MINUTES) - 1)
+    ]
+    try:
+        repeated_state_count = max(int(repeated_state_count or 0), 0)
+    except (TypeError, ValueError):
+        repeated_state_count = 0
+    return min(
+        base_minutes * (2**repeated_state_count),
+        MAX_STATUS_CHECK_BACKOFF_MINUTES,
+    )
 
 
 def submission_retry_backoff_minutes(attempt):
@@ -138,6 +152,35 @@ def recovery_deadline_status(deadline, current_time):
     if not deadline:
         return "Sin ventana de recuperación"
     return "Plazo excedido" if current_time > deadline else "Dentro del plazo"
+
+
+def recovery_retry_is_allowed(deadline, current_time):
+    if not deadline or not current_time:
+        return False
+    try:
+        deadline = deadline if isinstance(deadline, datetime) else datetime.fromisoformat(str(deadline))
+        current_time = (
+            current_time
+            if isinstance(current_time, datetime)
+            else datetime.fromisoformat(str(current_time))
+        )
+        return current_time <= deadline
+    except (TypeError, ValueError):
+        return False
+
+
+def should_escalate_status_checks(attempts):
+    try:
+        return int(attempts or 0) >= MAX_AUTOMATIC_STATUS_CHECKS
+    except (TypeError, ValueError):
+        return False
+
+
+def should_escalate_submission_retry(attempts):
+    try:
+        return int(attempts or 0) >= MAX_AUTOMATIC_SUBMISSION_RETRIES
+    except (TypeError, ValueError):
+        return False
 
 
 def build_submission_idempotency_key(environment, issuer_rnc, encf):

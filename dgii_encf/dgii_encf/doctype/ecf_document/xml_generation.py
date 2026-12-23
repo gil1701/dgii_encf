@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import validate_encf
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_line_limits import validate_ecf_line_count
 from dgii_encf.dgii_encf.doctype.ecf_document.credit_note_dates import (
     credit_note_indicator as _shared_credit_note_indicator,
 )
@@ -138,6 +139,12 @@ def build_ecf_xml(invoice, settings):
         grand_total = abs(grand_total)
         if foreign_totals:
             foreign_totals["calculated_total"] = abs(foreign_totals["calculated_total"])
+    validate_ecf_line_count(
+        ecf_type,
+        grand_total,
+        len(line_data),
+        enforce_xml_schema_limit=True,
+    )
     if foreign_totals:
         foreign_grand_total = _money(_value(invoice, "grand_total"), "Total de la factura en moneda extranjera")
         if ecf_type == "34":

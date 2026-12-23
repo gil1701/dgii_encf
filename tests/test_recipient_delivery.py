@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
@@ -24,7 +25,7 @@ def load_recipient_delivery_module():
     frappe.log_error = Mock()
 
     frappe_utils = ModuleType("frappe.utils")
-    frappe_utils.now_datetime = Mock()
+    frappe_utils.now_datetime = Mock(return_value=datetime(2026, 12, 22, 12, 0))
     frappe.utils = frappe_utils
 
     spec = importlib.util.spec_from_file_location("_recipient_delivery_under_test", module_path)
@@ -36,6 +37,19 @@ def load_recipient_delivery_module():
 
 
 recipient_delivery = load_recipient_delivery_module()
+
+
+class MemoryCache:
+    def __init__(self):
+        self.values = {}
+        self.expiries = {}
+
+    def get_value(self, key):
+        return self.values.get(key)
+
+    def set_value(self, key, value, expires_in_sec=None):
+        self.values[key] = value
+        self.expiries[key] = expires_in_sec
 
 
 class RecipientDeliveryQueueTests(unittest.TestCase):
@@ -96,6 +110,79 @@ class RecipientDeliveryQueueTests(unittest.TestCase):
         self.assertFalse(queued)
         self.frappe.enqueue.assert_not_called()
 
+    def test_directory_lookup_cache_reuses_environment_and_endpoint_scoped_results(self):
+        cache = MemoryCache()
+        client = SimpleNamespace(
+            query_recipient_directory=Mock(return_value={
+                "rnc": "123456789",
+                "legal_name": "Comprador de prueba",
+                "reception_url": "https://receiver.example",
+                "commercial_approval_url": "",
+                "authentication_url": "",
+            })
+        )
+        lookup = recipient_delivery._get_or_query_recipient_directory_entry
+
+        first = lookup(
+            client,
+            "TesteCF",
+            "https://directory.example/lookup",
+            "123-456-789",
+            cache=cache,
+        )
+        first_entry, first_checked_at = first
+        second = lookup(
+            client,
+            "TesteCF",
+            "https://directory.example/lookup",
+            "123-456-789",
+            cache=cache,
+        )
+        second_entry, second_checked_at = second
+        lookup(
+            client,
+            "eCF",
+            "https://directory.example/lookup",
+            "123-456-789",
+            cache=cache,
+        )
+
+        self.assertEqual(first_entry, second_entry)
+        self.assertEqual(first_checked_at, second_checked_at)
+        self.assertEqual(client.query_recipient_directory.call_count, 2)
+        self.assertEqual(
+            set(cache.expiries.values()),
+            {recipient_delivery.RECIPIENT_DIRECTORY_CACHE_TTL_SECONDS},
+        )
+
+    def test_directory_not_found_is_short_cached_but_lookup_errors_are_not_cached(self):
+        cache = MemoryCache()
+        not_found = SimpleNamespace(query_recipient_directory=Mock(return_value=None))
+        lookup = recipient_delivery._get_or_query_recipient_directory_entry
+
+        self.assertIsNone(
+            lookup(not_found, "TesteCF", "https://directory.example/lookup", "123456789", cache=cache)[0]
+        )
+        self.assertIsNone(
+            lookup(not_found, "TesteCF", "https://directory.example/lookup", "123456789", cache=cache)[0]
+        )
+        self.assertEqual(not_found.query_recipient_directory.call_count, 1)
+        self.assertEqual(
+            set(cache.expiries.values()),
+            {recipient_delivery.RECIPIENT_DIRECTORY_NEGATIVE_CACHE_TTL_SECONDS},
+        )
+        error_cache = MemoryCache()
+        error_client = SimpleNamespace(query_recipient_directory=Mock(side_effect=ValueError("timeout")))
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            lookup(
+                error_client,
+                "TesteCF",
+                "https://directory.example/lookup",
+                "123456789",
+                cache=error_cache,
+            )
+        self.assertEqual(error_cache.values, {})
+
     def test_invalid_arecf_after_recipient_post_is_classified_as_uncertain(self):
         document = SimpleNamespace(
             name="ECF-0001",
@@ -117,7 +204,15 @@ class RecipientDeliveryQueueTests(unittest.TestCase):
         self.frappe.db.commit = Mock()
         self.frappe.db.rollback = Mock()
         client = SimpleNamespace(
-            query_recipient_directory=Mock(return_value={"rnc": "123456789"}),
+            query_recipient_directory=Mock(
+                return_value={
+                    "rnc": "123456789",
+                    "legal_name": "Comprador de prueba",
+                    "reception_url": "https://recipient.example.do",
+                    "commercial_approval_url": "",
+                    "authentication_url": "",
+                }
+            ),
         )
 
         def deliver_with_invalid_arecf(*args, **kwargs):

@@ -23,6 +23,7 @@ class InstallationVerificationTests(unittest.TestCase):
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
             get_all=Mock(return_value=[]),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=Mock(return_value=True))),
             db=database,
         )
 
@@ -73,6 +74,7 @@ class InstallationVerificationTests(unittest.TestCase):
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
             get_all=Mock(return_value=[]),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=Mock(return_value=True))),
             db=database,
             throw=throw,
         )
@@ -123,6 +125,7 @@ class InstallationVerificationTests(unittest.TestCase):
         fake_frappe = SimpleNamespace(
             get_app_path=Mock(return_value=str(self.app_path)),
             get_all=Mock(return_value=[]),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=Mock(return_value=True))),
             db=database,
             throw=throw,
         )
@@ -130,6 +133,62 @@ class InstallationVerificationTests(unittest.TestCase):
         with patch.object(installation, "frappe", fake_frappe):
             with self.assertRaisesRegex(RuntimeError, "ECF Document.ecf_type_description"):
                 installation.verify_app_installation()
+
+    def test_reports_missing_single_doctype_holder_identifier_field(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+        )
+
+        def throw(message, title=None):
+            raise RuntimeError(message)
+
+        fake_frappe = SimpleNamespace(
+            get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[]),
+            get_meta=Mock(
+                return_value=SimpleNamespace(
+                    has_field=Mock(return_value=False)
+                )
+            ),
+            db=database,
+            throw=throw,
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "ECF Settings.dgii_certificate_holder_identifier",
+            ):
+                installation.verify_app_installation()
+
+    def test_backfill_blocks_legacy_retry_rows_that_already_exceed_limits(self):
+        now = "2026-12-22 12:00:00"
+        database = SimpleNamespace(has_column=Mock(return_value=True), sql=Mock())
+        fake_frappe = SimpleNamespace(db=database)
+
+        with patch.object(installation, "frappe", fake_frappe), patch.object(
+            installation, "now_datetime", return_value=now
+        ):
+            self.assertTrue(installation.backfill_ecf_retry_escalations())
+
+        self.assertEqual(database.sql.call_count, 2)
+        submission_sql, status_sql = [call.args[0] for call in database.sql.call_args_list]
+        self.assertIn("submission_retry_attempts, 0) >= 10", submission_sql)
+        self.assertIn("submission_retry_blocked_at = COALESCE", submission_sql)
+        self.assertIn("status_check_attempts, 0) >= 24", status_sql)
+        self.assertIn("status_check_escalated_at IS NULL", status_sql)
+        self.assertEqual(database.sql.call_args_list[0].args[1][0], now)
+        self.assertEqual(database.sql.call_args_list[1].args[1][0], now)
+
+    def test_retry_escalation_backfill_stops_when_new_fields_are_missing(self):
+        database = SimpleNamespace(
+            has_column=Mock(side_effect=lambda doctype, fieldname: fieldname != "status_check_escalated_at"),
+            sql=Mock(),
+        )
+        with patch.object(installation, "frappe", SimpleNamespace(db=database)):
+            self.assertFalse(installation.backfill_ecf_retry_escalations())
+        database.sql.assert_not_called()
 
     def test_ecf_settings_does_not_duplicate_erpnext_account_mappings(self):
         settings_path = self.app_path / "dgii_encf" / "doctype" / "ecf_settings" / "ecf_settings.json"

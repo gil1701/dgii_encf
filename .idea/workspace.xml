@@ -13,12 +13,35 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height.">
-      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Descripcion Tecnica Emisores Electronicos.pdf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Estandares de Comportamiento Esperado en la Integracion.pdf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Informe Técnico e-CF v1.0.pdf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/Instructivo de Contingencia de FE.pdf" afterDir="false" />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_PRUEBAS_ECF_PASO_A_PASO.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_client.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/recipient_delivery.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/technical_contingency_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/technical_contingency_policy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/certificate_authorization.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/certificate_authorization.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_certificate_authorization.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_certificate_authorization.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_client_tokens.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_service_status.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_recipient_delivery.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_recipient_delivery.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_technical_contingency_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_technical_contingency_policy.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -47,23 +70,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.065155459218906" />
-      <entry key="MS500" value="1.6750375171627128" />
-      <entry key="S2" value="3.6359895315752917" />
-      <entry key="S5" value="6.928774567732524" />
-      <entry key="S10" value="11.394166485757268" />
-      <entry key="S30" value="21.869108769984557" />
-      <entry key="S60" value="27.861095545086133" />
-      <entry key="M2" value="31.934207829842123" />
-      <entry key="M5" value="35.00155195655038" />
-      <entry key="M10" value="37.9213727696103" />
-      <entry key="M15" value="43.13615489912948" />
-      <entry key="M30" value="71.83422545687425" />
-      <entry key="H1" value="132.1380107621702" />
-      <entry key="H2" value="202.86648464128453" />
-      <entry key="H4" value="276.2362403280988" />
-      <entry key="D1" value="906.8845947103578" />
-      <entry key="W1" value="7171.310796889279" />
+      <entry key="MS100" value="1.0000000000161464" />
+      <entry key="MS500" value="1.0075542570693703" />
+      <entry key="S2" value="1.7087677000767636" />
+      <entry key="S5" value="4.447272589663033" />
+      <entry key="S10" value="9.273262246479867" />
+      <entry key="S30" value="24.522347570380948" />
+      <entry key="S60" value="38.02467239569264" />
+      <entry key="M2" value="50.093809888181106" />
+      <entry key="M5" value="60.38180816415046" />
+      <entry key="M10" value="65.27451385626551" />
+      <entry key="M15" value="69.22149376024099" />
+      <entry key="M30" value="87.26481223579381" />
+      <entry key="H1" value="137.62563290693583" />
+      <entry key="H2" value="215.6366204279276" />
+      <entry key="H4" value="303.97113328445204" />
+      <entry key="D1" value="951.8471755592732" />
+      <entry key="W1" value="7212.87637870342" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -76,32 +99,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="6.226930929328388E-285" />
-      <entry key="M30" value="1.11596693520006E-142" />
-      <entry key="H1" value="1.4939652220749885E-71" />
-      <entry key="H2" value="5.466195977583584E-36" />
-      <entry key="H4" value="3.30641670218952E-18" />
-      <entry key="D1" value="0.002174792997120095" />
-      <entry key="W1" value="0.7544958282169291" />
+      <entry key="M15" value="4.740734118513745E-286" />
+      <entry key="M30" value="3.079194358112911E-143" />
+      <entry key="H1" value="7.847537059029776E-72" />
+      <entry key="H2" value="3.9617005160528584E-36" />
+      <entry key="H4" value="2.814853572730574E-18" />
+      <entry key="D1" value="0.0021172280034728176" />
+      <entry key="W1" value="0.7516099395948649" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0003149510019507" />
-      <entry key="MS500" value="1.6534913560014606" />
-      <entry key="S2" value="3.6246347213583694" />
-      <entry key="S5" value="6.920431287167185" />
-      <entry key="S10" value="11.387382916031692" />
-      <entry key="S30" value="21.86475164277355" />
-      <entry key="S60" value="27.858311995366417" />
-      <entry key="M2" value="31.93261006330661" />
-      <entry key="M5" value="35.00085091598931" />
-      <entry key="M10" value="37.920993236423115" />
-      <entry key="M15" value="43.135866781404275" />
-      <entry key="M30" value="71.8339822186334" />
-      <entry key="H1" value="132.1377828128957" />
-      <entry key="H2" value="202.86630747915333" />
-      <entry key="H4" value="276.2361180535426" />
-      <entry key="D1" value="906.8867063736976" />
-      <entry key="W1" value="7172.0652300902175" />
+      <entry key="MS100" value="0.9460576467408713" />
+      <entry key="MS500" value="0.996441834541107" />
+      <entry key="S2" value="1.7040180968740197" />
+      <entry key="S5" value="4.442227543702662" />
+      <entry key="S10" value="9.268005290269143" />
+      <entry key="S30" value="24.51780405395141" />
+      <entry key="S60" value="38.02117295608437" />
+      <entry key="M2" value="50.09150988292967" />
+      <entry key="M5" value="60.38069996573606" />
+      <entry key="M10" value="65.27391427420544" />
+      <entry key="M15" value="69.22106849984152" />
+      <entry key="M30" value="87.26453885309827" />
+      <entry key="H1" value="137.62540885562098" />
+      <entry key="H2" value="215.63643957196726" />
+      <entry key="H4" value="303.97100288566907" />
+      <entry key="D1" value="951.8492269343573" />
+      <entry key="W1" value="7213.627925627275" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -180,7 +203,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="13485000" />
+      <workItem from="1797937325071" duration="14775000" />
     </task>
     <task id="LOCAL-00001" summary="DGII facturacion electronica">
       <option name="closed" value="true" />
@@ -534,14 +557,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797955380304</updated>
     </task>
-    <option name="localTasksCounter" value="45" />
+    <task id="LOCAL-00045" summary="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1797958752626</created>
+      <option name="number" value="00045" />
+      <option name="presentableId" value="LOCAL-00045" />
+      <option name="project" value="LOCAL" />
+      <updated>1797958752626</updated>
+    </task>
+    <option name="localTasksCounter" value="46" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add 606 and 607 review PDFs&#10;&#10;Generate private review PDFs with report details, consumer summaries, and audit" />
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add private review PDFs for 606 and 607&#10;&#10;Add PDF generation buttons and private attachments with stale-file handling, and document the review workflow. Classify native ITBIS deductions and prorate legacy withholding for 606; expand related tests and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt; warnings; replace stale attachments on regeneration. Add coverage for rendering and PDF attachment handling.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -566,7 +596,8 @@
     <MESSAGE value="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata." />
     <MESSAGE value="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata." />
     <MESSAGE value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
+    <MESSAGE value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

@@ -52,18 +52,26 @@ class DGIServiceStatusTests(unittest.TestCase):
             )
         )
 
-    @patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status.requests.get")
-    def test_queries_status_api_with_authorized_api_key_header(self, get):
+    @patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status.get_http_session")
+    def test_queries_status_api_with_authorized_api_key_header(self, get_http_session):
         response = Mock()
         response.json.return_value = [
             {"servicio": "Recepción", "estatus": "Disponible", "ambiente": "Produccion"}
         ]
-        get.return_value = response
+        session = Mock()
+        session.get.return_value = response
+        get_http_session.return_value = session
+        rate_limiter = Mock()
 
-        result = query_reception_availability("secret-api-key", "eCF", timeout=7)
+        result = query_reception_availability(
+            "secret-api-key", "eCF", timeout=7, rate_limiter=rate_limiter
+        )
 
         self.assertTrue(result)
-        get.assert_called_once_with(
+        rate_limiter.assert_called_once_with(
+            "https://statusecf.dgii.gov.do/api/EstatusServicios/ObtenerEstatus"
+        )
+        session.get.assert_called_once_with(
             "https://statusecf.dgii.gov.do/api/EstatusServicios/ObtenerEstatus",
             headers={"Accept": "application/json", "Authorization": "ApiKey secret-api-key"},
             timeout=7,

@@ -12,6 +12,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
     ECF_TYPE_LABELS,
     get_ecf_type_description,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.ecf_line_limits import validate_ecf_line_count
 
 
 DGII_ENVIRONMENTS = {
@@ -382,6 +383,7 @@ def extract_ecf_print_data(xml_content):
             value = _text(additional_tax, tag)
             if value:
                 totals[tag] = _format_decimal(_decimal(totals.get(tag, "0")) + _decimal(value))
+    validate_ecf_line_count(ecf_type, totals.get("MontoTotal"), len(items))
     references = _child(root, "InformacionReferencia")
     reference_rows = _labelled_values(references)
     for row in reference_rows:

@@ -404,6 +404,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 setup_hook,
                 "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
                 "dgii_encf.installation.backfill_ecf_type_descriptions",
+                "dgii_encf.installation.backfill_ecf_retry_escalations",
                 catalog_sync,
                 catalog_verify,
             ],

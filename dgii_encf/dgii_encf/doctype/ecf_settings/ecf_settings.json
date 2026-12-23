@@ -45,6 +45,7 @@
   "section_break_certificate",
   "certificate_file",
   "certificate_password",
+  "dgii_certificate_holder_identifier",
   "dgii_certificate_authorization_confirmed",
   "dgii_certificate_authorization_fingerprint"
  ],
@@ -305,6 +306,13 @@
    "fieldtype": "Password",
    "label": "Contraseña del certificado",
    "description": "Ingresa exactamente la contraseña usada al exportar el archivo PKCS#12, respetando mayúsculas y espacios."
+  },
+  {
+   "depends_on": "eval:doc.environment == 'eCF'",
+   "description": "El SN del certificado debe coincidir con el RNC, cédula o pasaporte de su titular. Déjelo vacío si coincide con el RNC de la empresa; si pertenece a un representante, ingrese aquí su identificación. Se guarda como secreto cifrado.",
+   "fieldname": "dgii_certificate_holder_identifier",
+   "fieldtype": "Password",
+   "label": "Identificación del titular del certificado (SN)"
   },
   {
    "default": "0",

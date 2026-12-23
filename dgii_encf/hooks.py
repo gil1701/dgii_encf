@@ -28,6 +28,7 @@ after_migrate = [
     "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration",
     "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
     "dgii_encf.installation.backfill_ecf_type_descriptions",
+    "dgii_encf.installation.backfill_ecf_retry_escalations",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines",
 ]

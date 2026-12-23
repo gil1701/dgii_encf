@@ -6,6 +6,9 @@ frappe.ui.form.on("ECF Settings", {
 	certificate_file(frm) {
 		invalidate_certificate_authorization(frm);
 	},
+	dgii_certificate_holder_identifier(frm) {
+		invalidate_certificate_authorization(frm);
+	},
 	environment(frm) {
 		["seed_url", "validate_seed_url", "receive_ecf_url", "receive_rfce_url", "status_url", "ecf_status_url", "track_ids_url", "commercial_approval_url"].forEach((fieldname) => {
 			frm.set_value(fieldname, "");

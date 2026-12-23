@@ -64,8 +64,14 @@
   "track_id",
   "status_check_attempts",
   "next_status_check_at",
+  "status_check_last_state",
+  "status_check_same_state_count",
+  "status_check_escalated_at",
+  "status_check_escalation_reason",
   "submission_retry_attempts",
   "next_submission_retry_at",
+  "submission_retry_blocked_at",
+  "submission_retry_blocked_reason",
   "submission_last_attempt_at",
   "submission_idempotency_key",
   "submission_payload_hash",
@@ -460,6 +466,34 @@
    "read_only": 1
   },
   {
+   "fieldname": "status_check_last_state",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Último estado consultado automáticamente",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "status_check_same_state_count",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Repeticiones del mismo estado DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_check_escalated_at",
+   "fieldtype": "Datetime",
+   "label": "Escalado para revisión manual el",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.status_check_escalated_at",
+   "fieldname": "status_check_escalation_reason",
+   "fieldtype": "Small Text",
+   "label": "Motivo de escalamiento de consulta",
+   "read_only": 1
+  },
+  {
    "default": "0",
    "fieldname": "submission_retry_attempts",
    "fieldtype": "Int",
@@ -470,6 +504,19 @@
    "fieldname": "next_submission_retry_at",
    "fieldtype": "Datetime",
    "label": "Próximo reintento de envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_retry_blocked_at",
+   "fieldtype": "Datetime",
+   "label": "Reintento automático bloqueado el",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.submission_retry_blocked_at",
+   "fieldname": "submission_retry_blocked_reason",
+   "fieldtype": "Small Text",
+   "label": "Motivo de bloqueo de reintento",
    "read_only": 1
   },
   {

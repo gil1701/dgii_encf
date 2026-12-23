@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -12,6 +12,228 @@ from dgii_encf.dgii_encf.doctype.ecf_document import ecf_document as ecf_documen
 
 
 class ECFValidationWorkflowTests(unittest.TestCase):
+    def test_automatic_status_check_escalates_and_clears_the_next_poll_after_limit(self):
+        now = datetime(2026, 12, 22, 12, 0)
+        db = SimpleNamespace(
+            get_value=Mock(
+                return_value={
+                    "status_check_attempts": 23,
+                    "status_check_last_state": "En proceso",
+                    "status_check_same_state_count": 22,
+                    "status_check_escalated_at": None,
+                }
+            ),
+            set_value=Mock(),
+        )
+        fake_frappe = SimpleNamespace(db=db)
+
+        with patch.object(ecf_document_controller, "frappe", fake_frappe), patch.object(
+            ecf_document_controller, "now_datetime", return_value=now
+        ):
+            ecf_document_controller._record_status_check_schedule(
+                "ECF-1", {"status": "En proceso"}
+            )
+
+        values = db.set_value.call_args.args[2]
+        self.assertEqual(values["status_check_attempts"], 24)
+        self.assertEqual(values["status_check_last_state"], "En proceso")
+        self.assertEqual(values["status_check_same_state_count"], 23)
+        self.assertIsNone(values["next_status_check_at"])
+        self.assertEqual(values["status_check_escalated_at"], now)
+        self.assertIn("24 consultas", values["status_check_escalation_reason"])
+
+    def test_status_check_scheduler_only_selects_due_unescalated_documents_within_batch_cap(self):
+        now = datetime(2026, 12, 22, 12, 0)
+        documents = [
+            SimpleNamespace(
+                name=f"ECF-{index:02d}",
+                company="Company A",
+                next_status_check_at=now - timedelta(minutes=1),
+                status_check_escalated_at=None,
+            )
+            for index in range(12)
+        ]
+        documents[0].status_check_escalated_at = now
+        documents[1].next_status_check_at = now + timedelta(minutes=1)
+
+        with patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True):
+            names = ecf_document_controller._due_status_check_names(documents, now)
+
+        self.assertEqual(len(names), 10)
+        self.assertNotIn("ECF-00", names)
+        self.assertNotIn("ECF-01", names)
+
+    def test_expired_recovery_window_blocks_auto_send_even_when_dgii_is_available(self):
+        now = datetime(2026, 12, 22, 12, 0)
+        deadline = now - timedelta(seconds=1)
+        candidate = SimpleNamespace(
+            name="E310000000001",
+            company="Company A",
+            anecf_status="No solicitada",
+            submission_retry_attempts=3,
+        )
+        document = SimpleNamespace(
+            name=candidate.name,
+            company=candidate.company,
+            dgii_environment="eCF",
+            signed_xml="private-file.xml",
+            dgii_status="Fallo de red",
+        )
+        settings = SimpleNamespace(
+            name=candidate.company,
+            environment="eCF",
+            get_password=Mock(return_value="status-api-key"),
+        )
+        db = SimpleNamespace(
+            get_value=Mock(return_value=deadline),
+            set_value=Mock(),
+            commit=Mock(),
+            rollback=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=db,
+            session=SimpleNamespace(user="cashier@example.com"),
+            set_user=Mock(),
+            get_all=Mock(return_value=[candidate]),
+            get_doc=Mock(return_value=document),
+            log_error=Mock(),
+        )
+        blocked = Mock()
+        send = Mock()
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "now_datetime", return_value=now),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "_get_settings", return_value=settings),
+            patch.object(ecf_document_controller, "validate_dgii_environment_snapshot"),
+            patch.object(ecf_document_controller, "_pending_submission_recovery_checkpoint", return_value=False),
+            patch.object(ecf_document_controller, "_is_rfce", return_value=False),
+            patch.object(ecf_document_controller, "query_reception_availability", return_value=True),
+            patch.object(ecf_document_controller, "_record_dgii_service_check"),
+            patch.object(ecf_document_controller, "_mark_submission_retry_blocked", blocked),
+            patch.object(ecf_document_controller, "_send_ecf_to_dgii", send),
+        ):
+            result = ecf_document_controller.process_pending_ecf_submission_retries()
+
+        self.assertFalse(result["sent"])
+        blocked.assert_called_once_with(
+            candidate.name,
+            "Venció la ventana de recuperación de 72 horas desde la restauración del servicio DGII.",
+            now,
+        )
+        send.assert_not_called()
+        self.assertEqual(
+            [call.args[0] for call in fake_frappe.set_user.call_args_list],
+            ["Administrator", "cashier@example.com"],
+        )
+        self.assertTrue(
+            any(
+                call.args[:3] == ("ECF Settings", settings.name, "dgii_recovery_status")
+                for call in db.set_value.call_args_list
+            )
+        )
+
+    def test_retry_attempt_limit_blocks_stale_queue_rows_before_network_lookup(self):
+        candidate = SimpleNamespace(
+            name="E310000000001",
+            company="Company A",
+            anecf_status="No solicitada",
+            submission_retry_attempts=10,
+        )
+        db = SimpleNamespace(
+            get_value=Mock(),
+            set_value=Mock(),
+            commit=Mock(),
+            rollback=Mock(),
+        )
+        fake_frappe = SimpleNamespace(
+            db=db,
+            session=SimpleNamespace(user="cashier@example.com"),
+            set_user=Mock(),
+            get_all=Mock(return_value=[candidate]),
+            log_error=Mock(),
+        )
+        blocked = Mock()
+        availability = Mock()
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "now_datetime", return_value=datetime(2026, 12, 22, 12, 0)),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "_mark_submission_retry_blocked", blocked),
+            patch.object(ecf_document_controller, "query_reception_availability", availability),
+        ):
+            ecf_document_controller.process_pending_ecf_submission_retries()
+
+        blocked.assert_called_once_with(
+            candidate.name,
+            "Se alcanzó el límite de 10 reintentos automáticos. Requiere revisión manual.",
+        )
+        availability.assert_not_called()
+
+    def test_dgii_requests_share_a_distributed_per_site_host_rate_limit(self):
+        class Lock:
+            def __init__(self):
+                self.released = False
+
+            def acquire(self, blocking=True):
+                return True
+
+            def release(self):
+                self.released = True
+
+        class Cache:
+            def __init__(self):
+                self.values = {}
+                self.lock_instance = Lock()
+
+            def lock(self, name, **kwargs):
+                self.lock_name = name
+                self.lock_kwargs = kwargs
+                return self.lock_instance
+
+            def get_value(self, key, shared=False):
+                self.shared_read = shared
+                return self.values.get(key)
+
+            def set_value(self, key, value, expires_in_sec=None, shared=False):
+                self.values[key] = value
+                self.expiry = expires_in_sec
+                self.shared_write = shared
+
+        cache = Cache()
+        fake_frappe = SimpleNamespace(
+            local=SimpleNamespace(site="test-site.local"),
+            cache=Mock(return_value=cache),
+        )
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(
+                ecf_document_controller.time,
+                "time",
+                side_effect=[100.0, 100.0, 100.2, 101.0],
+            ),
+            patch.object(ecf_document_controller.time, "sleep") as sleep,
+        ):
+            ecf_document_controller._apply_dgii_rate_limit("https://ecf.dgii.gov.do/testecf/recepcion")
+            ecf_document_controller._apply_dgii_rate_limit("https://ecf.dgii.gov.do/testecf/consultas")
+
+        sleep.assert_called_once()
+        self.assertAlmostEqual(sleep.call_args.args[0], 0.8)
+        self.assertIn("test-site.local:ecf.dgii.gov.do", cache.lock_name)
+        self.assertTrue(cache.shared_read)
+        self.assertTrue(cache.shared_write)
+        self.assertEqual(cache.expiry, 60)
+        self.assertTrue(cache.lock_instance.released)
+
+    def test_dgii_rate_limiter_does_not_delay_local_simulator_requests(self):
+        fake_frappe = SimpleNamespace(cache=Mock())
+        with patch.object(ecf_document_controller, "frappe", fake_frappe):
+            ecf_document_controller._apply_dgii_rate_limit("http://127.0.0.1:8090/api/recepcion/ecf")
+        fake_frappe.cache.assert_not_called()
+
     def test_submission_claim_rechecks_source_status_under_lock(self):
         statements = []
         set_value = Mock()

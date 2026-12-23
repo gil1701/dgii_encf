@@ -4,6 +4,9 @@ from requests.exceptions import ConnectTimeout, ConnectionError, ReadTimeout
 from urllib3.exceptions import NewConnectionError
 
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
+    MAX_AUTOMATIC_STATUS_CHECKS,
+    MAX_AUTOMATIC_SUBMISSION_RETRIES,
+    MAX_STATUS_CHECKS_PER_RUN,
     is_bulk_candidate,
     is_definite_connection_failure,
     is_anecf_state_blocking,
@@ -19,6 +22,9 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     is_purchase_invoice_auto_submission_ready,
     is_submission_allowed,
     status_check_backoff_minutes,
+    recovery_retry_is_allowed,
+    should_escalate_status_checks,
+    should_escalate_submission_retry,
     validate_submission_payload_hash,
     validate_deferred_submission,
 )
@@ -70,12 +76,23 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         )
         self.assertEqual(deferred_submission_deadline_status(None, deadline_24h), "No aplica")
 
-    def test_status_check_backoff_grows_exponentially_and_is_capped(self):
+    def test_status_check_backoff_grows_exponentially_and_repeated_states_slow_down(self):
         self.assertEqual(
             [status_check_backoff_minutes(attempt) for attempt in range(1, 8)],
             [1, 2, 4, 8, 16, 32, 60],
         )
         self.assertEqual(status_check_backoff_minutes(100), 60)
+        self.assertEqual(status_check_backoff_minutes(2, repeated_state_count=1), 4)
+        self.assertEqual(status_check_backoff_minutes(2, repeated_state_count=10), 1440)
+
+    def test_automatic_status_and_submission_retries_have_explicit_limits(self):
+        self.assertEqual(MAX_AUTOMATIC_STATUS_CHECKS, 24)
+        self.assertEqual(MAX_AUTOMATIC_SUBMISSION_RETRIES, 10)
+        self.assertEqual(MAX_STATUS_CHECKS_PER_RUN, 10)
+        self.assertFalse(should_escalate_status_checks(MAX_AUTOMATIC_STATUS_CHECKS - 1))
+        self.assertTrue(should_escalate_status_checks(MAX_AUTOMATIC_STATUS_CHECKS))
+        self.assertFalse(should_escalate_submission_retry(MAX_AUTOMATIC_SUBMISSION_RETRIES - 1))
+        self.assertTrue(should_escalate_submission_retry(MAX_AUTOMATIC_SUBMISSION_RETRIES))
 
     def test_submission_retry_backoff_grows_and_is_capped(self):
         self.assertEqual(
@@ -112,7 +129,7 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
             self.assertFalse(is_contingency_ri_allowed("Fallo de red", True, "eCF", anecf_status))
         self.assertFalse(is_anecf_state_blocking("Error de autenticación"))
 
-    def test_recovery_deadline_reports_expired_without_blocking_queued_submission(self):
+    def test_recovery_deadline_allows_retries_only_through_the_deadline(self):
         from datetime import datetime, timedelta
 
         deadline = datetime(2026, 12, 10, 12, 0, 0)
@@ -120,6 +137,10 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         self.assertEqual(recovery_deadline_status(deadline, deadline), "Dentro del plazo")
         self.assertEqual(recovery_deadline_status(deadline, deadline + timedelta(seconds=1)), "Plazo excedido")
         self.assertEqual(recovery_deadline_status(None, deadline), "Sin ventana de recuperación")
+        self.assertTrue(recovery_retry_is_allowed(deadline, deadline - timedelta(seconds=1)))
+        self.assertTrue(recovery_retry_is_allowed(deadline, deadline))
+        self.assertFalse(recovery_retry_is_allowed(deadline, deadline + timedelta(seconds=1)))
+        self.assertFalse(recovery_retry_is_allowed(None, deadline))
 
     def test_only_unsent_documents_and_known_network_failures_can_be_sent(self):
         self.assertTrue(is_submission_allowed("No enviado"))

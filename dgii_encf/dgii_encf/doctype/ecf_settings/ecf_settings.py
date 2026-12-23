@@ -21,6 +21,7 @@ from dgii_encf.dgii_encf.doctype.ecf_settings.dgii_endpoints import (
 from dgii_encf.dgii_encf.doctype.ecf_settings.certificate_authorization import (
     build_certificate_authorization_fingerprint,
     certificate_authorization_is_current,
+    validate_certificate_subject_identity,
 )
 from dgii_encf.dgii_encf.inbound_services import parse_trusted_sender_certificates
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import (
@@ -200,6 +201,11 @@ def production_certificate_authorization_fingerprint(settings):
     password = settings.get_password("certificate_password", raise_exception=False)
     if password is None:
         frappe.throw(_("Configura la contraseña del certificado en Configuración e-CF."), frappe.ValidationError)
+    company_tax_id = frappe.db.get_value("Company", settings.company, "tax_id") or ""
+    holder_identifier = (
+        settings.get_password("dgii_certificate_holder_identifier", raise_exception=False)
+        or company_tax_id
+    )
 
     from dgii_encf.dgii_encf.doctype.ecf_document.signing import load_pkcs12_certificate
 
@@ -209,10 +215,10 @@ def production_certificate_authorization_fingerprint(settings):
             p12_content = p12_content.encode("utf-8")
         certificate_pem = load_pkcs12_certificate(p12_content, password)
         certificate = x509.load_pem_x509_certificate(certificate_pem)
+        validate_certificate_subject_identity(certificate, holder_identifier)
     except (TypeError, ValueError) as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
 
-    company_tax_id = frappe.db.get_value("Company", settings.company, "tax_id") or ""
     certificate_sha256 = certificate.fingerprint(hashes.SHA256()).hex()
     fingerprint = build_certificate_authorization_fingerprint(
         settings.company, company_tax_id, certificate_sha256

@@ -1,5 +1,7 @@
+import hashlib
 import json
 import re
+from datetime import datetime
 
 import frappe
 import requests
@@ -8,6 +10,7 @@ from frappe.utils import now_datetime
 
 from dgii_encf.dgii_encf.doctype.ecf_document.recipient_directory import (
     DIRECTORY_ROOTS,
+    build_recipient_service_url,
     directory_lookup_url,
     normalize_rnc,
 )
@@ -17,6 +20,8 @@ from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy impor
 
 DGII_ACCEPTED_STATUSES = {"Aceptado", "Aceptado condicional"}
 RETRYABLE_DELIVERY_STATUSES = {"Error de consulta", "Fallo de conexión"}
+RECIPIENT_DIRECTORY_CACHE_TTL_SECONDS = 60 * 60
+RECIPIENT_DIRECTORY_NEGATIVE_CACHE_TTL_SECONDS = 60
 
 
 def enqueue_accepted_ecf_delivery(document_name):
@@ -91,24 +96,31 @@ def process_accepted_ecf_delivery(document_name):
 
         p12_content, password = _certificate_material(settings)
         client = _dgii_client(settings, p12_content, password)
-        directory_entry = client.query_recipient_directory(
-            directory_lookup_url(settings.environment), buyer_rnc
+        directory_entry, directory_checked_at = _get_or_query_recipient_directory_entry(
+            client,
+            settings.environment,
+            directory_lookup_url(settings.environment),
+            buyer_rnc,
         )
         directory_lookup_succeeded = True
 
         if not directory_entry:
             document.db_set("recipient_directory_status", "No registrado", update_modified=False)
             document.db_set("recipient_directory_entry", None, update_modified=False)
-            document.db_set("recipient_directory_checked_at", now_datetime(), update_modified=False)
+            document.db_set("recipient_directory_checked_at", directory_checked_at, update_modified=False)
             document.db_set("buyer_delivery_status", "RI requerida", update_modified=False)
             document.db_set("recipient_delivery_message", "El RNC comprador no aparece en el directorio electrónico DGII; corresponde entregar la representación impresa.", update_modified=False)
             frappe.db.commit()
             return {"status": "RI requerida", "message": "El comprador no está registrado como emisor electrónico."}
 
-        directory_document = _save_directory_entry(settings.environment, directory_entry)
+        directory_document = _save_directory_entry(
+            settings.environment,
+            directory_entry,
+            directory_checked_at=directory_checked_at,
+        )
         document.db_set("recipient_directory_status", "Encontrado", update_modified=False)
         document.db_set("recipient_directory_entry", directory_document.name, update_modified=False)
-        document.db_set("recipient_directory_checked_at", now_datetime(), update_modified=False)
+        document.db_set("recipient_directory_checked_at", directory_checked_at, update_modified=False)
         directory_entry = {
             "rnc": directory_document.rnc,
             "reception_url": directory_document.reception_url,
@@ -229,20 +241,136 @@ def _claim_recipient_delivery(document):
     return True
 
 
-def _save_directory_entry(environment, entry):
+def _get_or_query_recipient_directory_entry(client, environment, endpoint, rnc, cache=None):
+    normalized_rnc = normalize_rnc(rnc)
+    if not re.fullmatch(r"[0-9]{9}|[0-9]{11}", normalized_rnc):
+        raise ValueError("El RNC comprador debe contener 9 u 11 dígitos para consultar el directorio DGII.")
+    cache = cache if cache is not None else _recipient_directory_cache()
+    cache_key = _recipient_directory_cache_key(environment, endpoint, normalized_rnc)
+    cached = _get_cached_directory_result(cache, cache_key)
+    if cached:
+        try:
+            checked_at = datetime.fromisoformat(cached["checked_at"])
+            if cached.get("not_found"):
+                return None, checked_at
+            entry = _validate_normalized_directory_entry(cached["entry"], normalized_rnc)
+            return entry, checked_at
+        except (KeyError, TypeError, ValueError):
+            _delete_cached_directory_result(cache, cache_key)
+
+    entry = client.query_recipient_directory(endpoint, normalized_rnc)
+    checked_at = now_datetime()
+    if entry is not None:
+        entry = _validate_normalized_directory_entry(entry, normalized_rnc)
+        _cache_directory_result(
+            cache,
+            cache_key,
+            {"entry": entry, "checked_at": checked_at.isoformat(), "not_found": False},
+            RECIPIENT_DIRECTORY_CACHE_TTL_SECONDS,
+        )
+        return entry, checked_at
+
+    _cache_directory_result(
+        cache,
+        cache_key,
+        {"checked_at": checked_at.isoformat(), "not_found": True},
+        RECIPIENT_DIRECTORY_NEGATIVE_CACHE_TTL_SECONDS,
+    )
+    return None, checked_at
+
+
+def _validate_normalized_directory_entry(entry, expected_rnc):
+    if not isinstance(entry, dict) or normalize_rnc(entry.get("rnc")) != expected_rnc:
+        raise ValueError("El RNC devuelto por el directorio DGII no coincide con el comprador consultado.")
+    legal_name = str(entry.get("legal_name") or "").strip()
+    reception_url = str(entry.get("reception_url") or "").strip()
+    if not legal_name or not reception_url:
+        raise ValueError("La entrada del directorio DGII no contiene razón social y URL de recepción.")
+    return {
+        "rnc": expected_rnc,
+        "legal_name": legal_name,
+        "reception_url": build_recipient_service_url(reception_url, ""),
+        "commercial_approval_url": build_recipient_service_url(
+            entry["commercial_approval_url"], ""
+        )
+        if entry.get("commercial_approval_url")
+        else "",
+        "authentication_url": build_recipient_service_url(entry["authentication_url"], "")
+        if entry.get("authentication_url")
+        else "",
+    }
+
+
+def _recipient_directory_cache():
+    try:
+        return frappe.cache()
+    except Exception:
+        return None
+
+
+def _recipient_directory_cache_key(environment, endpoint, rnc):
+    endpoint_hash = hashlib.sha256(str(endpoint or "").encode("utf-8")).hexdigest()
+    return f"dgii_encf:recipient_directory:v1:{environment}:{endpoint_hash}:{rnc}"
+
+
+def _get_cached_directory_result(cache, key):
+    if cache is None:
+        return None
+    try:
+        value = cache.get_value(key)
+        if isinstance(value, bytes):
+            value = value.decode("utf-8")
+        return json.loads(value) if isinstance(value, str) else value
+    except (AttributeError, TypeError, ValueError, json.JSONDecodeError):
+        _delete_cached_directory_result(cache, key)
+        return None
+
+
+def _cache_directory_result(cache, key, value, ttl_seconds):
+    if cache is None:
+        return
+    try:
+        cache.set_value(
+            key,
+            json.dumps(value, ensure_ascii=False, sort_keys=True),
+            expires_in_sec=ttl_seconds,
+        )
+    except Exception:
+        return
+
+
+def _delete_cached_directory_result(cache, key):
+    if cache is None:
+        return
+    try:
+        cache.delete_value(key)
+    except Exception:
+        return
+
+
+def _save_directory_entry(environment, entry, directory_checked_at=None):
     directory_key = f"{environment}-{entry['rnc']}"
     if frappe.db.exists("DGII Electronic Issuer", directory_key):
         document = frappe.get_doc("DGII Electronic Issuer", directory_key)
     else:
         document = frappe.new_doc("DGII Electronic Issuer")
         document.directory_key = directory_key
-    document.environment = environment
-    document.rnc = entry["rnc"]
-    document.legal_name = entry["legal_name"]
-    document.reception_url = entry["reception_url"]
-    document.commercial_approval_url = entry["commercial_approval_url"]
-    document.authentication_url = entry["authentication_url"]
-    document.directory_checked_at = now_datetime()
+    updates = {
+        "environment": environment,
+        "rnc": entry["rnc"],
+        "legal_name": entry["legal_name"],
+        "reception_url": entry["reception_url"],
+        "commercial_approval_url": entry["commercial_approval_url"],
+        "authentication_url": entry["authentication_url"],
+        "directory_checked_at": directory_checked_at or now_datetime(),
+    }
+    changed = document.is_new() or any(
+        getattr(document, fieldname, None) != value for fieldname, value in updates.items()
+    )
+    for fieldname, value in updates.items():
+        setattr(document, fieldname, value)
+    if not changed:
+        return document
     if document.is_new():
         document.insert(ignore_permissions=True)
     else:

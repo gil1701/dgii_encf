@@ -1,6 +1,6 @@
 import unicodedata
 
-import requests
+from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import get_http_session
 
 
 SERVICE_STATUS_URL = "https://statusecf.dgii.gov.do/api/EstatusServicios/ObtenerEstatus"
@@ -15,14 +15,22 @@ UNAVAILABLE_STATUSES = {"nodisponible", "unavailable", "indisponible", "maintena
 RFCE_SERVICE_MARKERS = ("rfce", "resumen", "facturaconsumo", "recepcionfc")
 
 
-def query_reception_availability(api_key, environment, rfce=False, timeout=SERVICE_STATUS_TIMEOUT_SECONDS):
+def query_reception_availability(
+    api_key,
+    environment,
+    rfce=False,
+    timeout=SERVICE_STATUS_TIMEOUT_SECONDS,
+    rate_limiter=None,
+):
     api_key = str(api_key or "").strip()
     if not api_key:
         raise ValueError("Configura la API Key del servicio de estatus DGII para reintentar envíos automáticamente.")
     if environment not in ENVIRONMENT_NAMES:
         raise ValueError("El ambiente DGII no permite consultar la disponibilidad de recepción.")
 
-    response = requests.get(
+    if callable(rate_limiter):
+        rate_limiter(SERVICE_STATUS_URL)
+    response = get_http_session().get(
         SERVICE_STATUS_URL,
         headers={"Accept": "application/json", "Authorization": f"ApiKey {api_key}"},
         timeout=timeout,

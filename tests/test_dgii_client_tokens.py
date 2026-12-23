@@ -14,6 +14,15 @@ from dgii_encf.dgii_encf.doctype.ecf_document.dgii_client import (
 
 
 class DGIITokenTests(unittest.TestCase):
+    def test_clients_reuse_a_keep_alive_session_with_a_bounded_pool_and_no_retries(self):
+        first_client = DGIIClient({}, b"", "")
+        second_client = DGIIClient({}, b"", "")
+        adapter = first_client.session.get_adapter("https://")
+
+        self.assertIs(first_client.session, second_client.session)
+        self.assertEqual(adapter._pool_maxsize, 8)
+        self.assertEqual(adapter.max_retries.total, 0)
+
     def test_token_is_reused_only_when_expiry_is_more_than_thirty_seconds_away(self):
         now = datetime(2026, 11, 26, 21, 0, tzinfo=timezone.utc)
 
@@ -30,17 +39,19 @@ class DGIITokenTests(unittest.TestCase):
 
     def test_queries_received_ecf_using_dgii_recipient_lookup_parameters(self):
         expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
+        rate_limiter = Mock()
         client = DGIIClient(
             {"ecf_status_url": "https://dgii.test/ConsultaEstado/api/consultas/estado"},
             b"",
             "",
             token="cached-token",
             token_expires_at=expiry,
+            rate_limiter=rate_limiter,
         )
         response = Mock()
         response.json.return_value = {"codigo": 1, "estado": "Aceptado"}
 
-        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get", return_value=response) as get:
+        with patch.object(client.session, "get", return_value=response) as get:
             result = client.query_ecf_status("101010101", "E310000000001", "131313131", "AbC+/1")
 
         self.assertEqual(result["estado"], "Aceptado")
@@ -61,11 +72,12 @@ class DGIITokenTests(unittest.TestCase):
         ).prepare()
         self.assertIn("codigoseguridad=AbC%2B%2F1", prepared_request.url)
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer cached-token")
+        rate_limiter.assert_called_once_with("https://dgii.test/ConsultaEstado/api/consultas/estado")
 
     def test_received_ecf_lookup_without_official_endpoint_fails_before_network_request(self):
         client = DGIIClient({}, b"", "", token="cached-token")
 
-        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get") as get:
+        with patch.object(client.session, "get") as get:
             with self.assertRaisesRegex(ValueError, "ecf_status_url"):
                 client.query_ecf_status("101010101", "E310000000001", "131313131", "AbC+/1")
 
@@ -83,10 +95,7 @@ class DGIITokenTests(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {"trackId": "test-track", "estado": "Aceptado"}
 
-        with patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
-            return_value=response,
-        ) as get:
+        with patch.object(client.session, "get", return_value=response) as get:
             result = client.query_track_ids("101010101", "E310000000001")
 
         self.assertEqual(result["trackId"], "test-track")
@@ -103,7 +112,7 @@ class DGIITokenTests(unittest.TestCase):
             "",
         )
 
-        with patch("dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get") as get:
+        with patch.object(client.session, "get") as get:
             with self.assertRaises(ValueError):
                 client.query_track_ids("bad-rnc", "E310000000001")
             with self.assertRaises(ValueError):
@@ -121,10 +130,7 @@ class DGIITokenTests(unittest.TestCase):
             "urlRecepcion": "https://receiver.example",
         }
 
-        with patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
-            return_value=response,
-        ) as get:
+        with patch.object(client.session, "get", return_value=response) as get:
             result = client.query_recipient_directory(
                 "https://ecf.dgii.gov.do/testecf/consultadirectorio/api/Consultas/ObtenerDirectorioPorRnc",
                 "101-01010-1",
@@ -140,10 +146,7 @@ class DGIITokenTests(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {"codigo": "1", "mensajes": ["Las secuencias fueron anuladas correctamente."]}
 
-        with patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
-            return_value=response,
-        ) as post:
+        with patch.object(client.session, "post", return_value=response) as post:
             result = client.submit_anecf(
                 "https://ecf.dgii.gov.do/testecf/anulacionrangos/api/Operaciones/AnularRango",
                 b"signed-anecf",
@@ -172,10 +175,7 @@ class DGIITokenTests(unittest.TestCase):
         response.headers["Content-Type"] = "application/json"
 
         with (
-            patch(
-                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
-                return_value=response,
-            ),
+            patch.object(client.session, "get", return_value=response),
             self.assertRaises(DGIIAPIError),
         ):
             client.query_recipient_directory("https://ecf.dgii.gov.do/directory", "101010101")
@@ -185,10 +185,7 @@ class DGIITokenTests(unittest.TestCase):
         client = DGIIClient({}, b"", "", token="cached-token", token_expires_at=expiry)
         response = Mock(status_code=204)
 
-        with patch(
-            "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.get",
-            return_value=response,
-        ) as get:
+        with patch.object(client.session, "get", return_value=response) as get:
             result = client.query_recipient_directory(
                 "https://ecf.dgii.gov.do/testecf/consultadirectorio/api/Consultas/ObtenerDirectorioPorRnc",
                 "101010101",
@@ -209,10 +206,7 @@ class DGIITokenTests(unittest.TestCase):
         }
 
         with (
-            patch(
-                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
-                return_value=response,
-            ) as post,
+            patch.object(client.session, "post", return_value=response) as post,
             patch(
                 "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.validate_arecf_response",
                 return_value={"status": "0"},
@@ -241,10 +235,7 @@ class DGIITokenTests(unittest.TestCase):
         response = Mock(status_code=200, content=b"<ARECF/>")
 
         with (
-            patch(
-                "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.requests.post",
-                return_value=response,
-            ) as post,
+            patch.object(client.session, "post", return_value=response) as post,
             patch(
                 "dgii_encf.dgii_encf.doctype.ecf_document.dgii_client.validate_arecf_response",
                 return_value={"status": "0"},
