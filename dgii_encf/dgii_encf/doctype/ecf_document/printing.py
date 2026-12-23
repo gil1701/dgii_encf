@@ -771,7 +771,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
             f'<tfoot><tr><td class="ri-page-footer">{qr_html}</td></tr></tfoot></table>'
         )
     return f"""<meta charset="utf-8"><style>
-@page {{ size: A4; margin: 10mm 20mm 17mm; }}
+@page {{ size: Letter; margin: 10mm 20mm 17mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}

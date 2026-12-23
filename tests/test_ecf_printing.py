@@ -378,7 +378,7 @@ class ECFPrintingTests(unittest.TestCase):
 
         self.assertIn('width: 22mm', html)
         self.assertIn('height: 22mm', html)
-        self.assertIn("@page { size: A4; margin: 10mm 20mm 17mm; }", html)
+        self.assertIn("@page { size: Letter; margin: 10mm 20mm 17mm; }", html)
         self.assertIn(
             ".qr-block { position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm; padding: 3mm; }",
             html,
@@ -532,7 +532,7 @@ class ECFPrintingTests(unittest.TestCase):
         qr_block = root.xpath("//div[@class='qr-block']")
         self.assertEqual(len(qr_block), 1)
         self.assertTrue(qr_block[0].xpath(".//img[@class='qr']"))
-        self.assertIn("@page { size: A4; margin: 10mm 20mm 17mm; }", html)
+        self.assertIn("@page { size: Letter; margin: 10mm 20mm 17mm; }", html)
         totals_rows = root.xpath("//table[@class='ri-items']/tbody/tr[@class='totals-row']")
         self.assertEqual(len(totals_rows), 1)
         self.assertTrue(totals_rows[0].xpath("./td[@class='totals-cell']//table[@class='totals']"))
@@ -820,7 +820,7 @@ class ECFPrintingTests(unittest.TestCase):
                 "--quiet",
                 "--disable-smart-shrinking",
                 "--page-size",
-                "A4",
+                "Letter",
                 "--margin-left",
                 "20mm",
                 "--margin-right",
@@ -843,6 +843,8 @@ class ECFPrintingTests(unittest.TestCase):
             self.assertEqual(document.page_count, 2)
             for page_number, page in enumerate(document, start=1):
                 with self.subTest(page=page_number):
+                    self.assertAlmostEqual(page.rect.width, 612, delta=0.5)
+                    self.assertAlmostEqual(page.rect.height, 792, delta=0.5)
                     qr_rects = [
                         rect
                         for image in page.get_images(full=True)
