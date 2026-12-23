@@ -774,7 +774,7 @@ def render_ecf_print_html(data, qr_data_uri, environment="eCF", dgii_status="Ace
 @page {{ size: A4; margin: 10mm 20mm 17mm; }}
 @page {{ @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-size: 8pt; }} }}
 * {{ box-sizing: border-box; }}
-body {{ color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}
+body {{ margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; }}
 .print-format {{ margin: 0 !important; padding: 0 !important; }}
 .dgii-ri {{ width: 100%; }}
 .ri-page-frame {{ width: 100%; height: 240mm; border-collapse: collapse; table-layout: fixed; }}

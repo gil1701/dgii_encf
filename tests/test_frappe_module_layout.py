@@ -243,7 +243,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("class=\"qr-block\"", printing)
         self.assertIn("data:image/png;base64,", printing)
         self.assertIn(".ri-page-frame {{ width: 100%; height: 240mm;", printing)
-        self.assertIn(".qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -3mm;", printing)
+        self.assertIn(
+            ".qr-block {{ position: relative; top: 2mm; width: auto; margin: 0 0 0 -{QR_QUIET_ZONE_MM}mm;",
+            printing,
+        )
         print_format_path = app_package / "fixtures" / "print_format.json"
         print_formats = json.loads(print_format_path.read_text(encoding="utf-8"))
         print_format_fixture = next(item for item in hook_values["fixtures"] if item["dt"] == "Print Format")

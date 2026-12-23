@@ -815,7 +815,23 @@ class ECFPrintingTests(unittest.TestCase):
         ]
         html = render_ecf_print_html(data, qr_data_uri, environment="TesteCF")
         pdf = subprocess.run(
-            [wkhtmltopdf, "--quiet", "-", "-"],
+            [
+                wkhtmltopdf,
+                "--quiet",
+                "--disable-smart-shrinking",
+                "--page-size",
+                "A4",
+                "--margin-left",
+                "20mm",
+                "--margin-right",
+                "20mm",
+                "--margin-top",
+                "10mm",
+                "--margin-bottom",
+                "17mm",
+                "-",
+                "-",
+            ],
             input=html.encode("utf-8"),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -831,11 +847,11 @@ class ECFPrintingTests(unittest.TestCase):
                         rect
                         for image in page.get_images(full=True)
                         for rect in page.get_image_rects(image[0])
-                        if abs(rect.width * 25.4 / 72 - QR_PRINT_SIZE_MM) <= 1
-                        and abs(rect.height * 25.4 / 72 - QR_PRINT_SIZE_MM) <= 1
                     ]
                     self.assertEqual(len(qr_rects), 1)
                     qr_rect = qr_rects[0]
+                    self.assertAlmostEqual(qr_rect.width * 25.4 / 72, QR_PRINT_SIZE_MM, delta=1)
+                    self.assertAlmostEqual(qr_rect.height * 25.4 / 72, QR_PRINT_SIZE_MM, delta=1)
                     self.assertAlmostEqual(qr_rect.x0 * 25.4 / 72, 20, delta=2)
                     self.assertGreater(qr_rect.y0, page.rect.height / 2)
 
