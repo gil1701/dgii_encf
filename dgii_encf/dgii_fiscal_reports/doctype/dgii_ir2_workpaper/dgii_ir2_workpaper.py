@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from dgii_encf.dgii_fiscal_reports.ir1_account_mapping import require_taxpayer_id_type
 from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
 	build_ir2_workpaper,
 	calculate_ir2_account_balances,
@@ -74,7 +75,12 @@ class DGIIIR2Workpaper(Document):
         if not self.company or not self.fiscal_year or not self.account_mapping:
             frappe.throw(_("Selecciona empresa, año fiscal y mapeo de cuentas IR-2."))
 
-        frappe.get_doc("Company", self.company).check_permission("read")
+        company = frappe.get_doc("Company", self.company)
+        company.check_permission("read")
+        try:
+            require_taxpayer_id_type(company.tax_id, "IR-2")
+        except ValueError as error:
+            frappe.throw(_(str(error)))
         mapping = frappe.get_doc("DGII IR2 Account Mapping", self.account_mapping)
         mapping.check_permission("read")
         if mapping.company != self.company:

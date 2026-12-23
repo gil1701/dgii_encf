@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from dgii_encf.dgii_fiscal_reports.ir1_account_mapping import require_taxpayer_id_type
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
 	get_ir2_catalog_line_record_name,
 	get_supported_ir2_versions,
@@ -30,6 +31,12 @@ def validate_account_ir2_mapping(doc, method=None):
 	)
 	mapping_company = mapping.company if mapping else None
 	mapping_version = mapping.form_version if mapping else None
+	if mapping_company:
+		company_tax_id = frappe.db.get_value("Company", mapping_company, "tax_id")
+		try:
+			require_taxpayer_id_type(company_tax_id, "IR-2")
+		except ValueError as error:
+			frappe.throw(_(str(error)))
 	if mapping_version in get_supported_ir2_versions():
 		line_code = doc.get("dgii_ir2_line_code")
 		selected_name = doc.get("dgii_ir2_catalog_line")

@@ -63,6 +63,7 @@ doctype_js = {
     "DGII Fiscal Report 606": "public/js/dgii_fiscal_report_606.js",
     "DGII Fiscal Report 607": "public/js/dgii_fiscal_report_607.js",
     "DGII Fiscal Report IR17": "public/js/dgii_fiscal_report_ir17.js",
+    "DGII IR1 Account Mapping": "public/js/dgii_ir1_account_mapping.js",
     "DGII IR2 Account Mapping": "public/js/dgii_ir2_account_mapping.js",
     "DGII IR2 Workpaper": "public/js/dgii_ir2_workpaper.js",
     "Account": "public/js/account_ir2_mapping.js",

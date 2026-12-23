@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from dgii_encf.dgii_fiscal_reports.ir1_account_mapping import require_taxpayer_id_type
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import (
 	get_ir2_catalog,
 	get_ir2_catalog_line_record_name,
@@ -15,7 +16,12 @@ class DGIIIR2AccountMapping(Document):
     def validate(self):
         if not self.company:
             frappe.throw(_("Selecciona la empresa del mapeo de cuentas."))
-        frappe.get_doc("Company", self.company).check_permission("read")
+        company = frappe.get_doc("Company", self.company)
+        company.check_permission("read")
+        try:
+            require_taxpayer_id_type(company.tax_id, "IR-2")
+        except ValueError as error:
+            frappe.throw(_(str(error)))
         catalog_version = str(self.catalog_version or "").strip()
         catalog_activity_profile = str(self.catalog_activity_profile or "").strip()
         previous = self.get_doc_before_save()

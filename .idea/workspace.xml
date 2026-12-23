@@ -13,9 +13,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: use Letter paper for e-CF print representations&#10;&#10;Update QR PDF tests to verify Letter dimensions. Expand the README’s type-by-type conformity matrix and document DGII’s guidance that does not mandate A4; align the implementation skill with these clarifications.">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -43,23 +41,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000000006566" />
-      <entry key="MS500" value="1.0038013956645888" />
-      <entry key="S2" value="1.4623621519973735" />
-      <entry key="S5" value="3.4127979610394834" />
-      <entry key="S10" value="6.522346877212382" />
-      <entry key="S30" value="11.903630817913143" />
-      <entry key="S60" value="14.165255445755655" />
-      <entry key="M2" value="15.760880513087432" />
-      <entry key="M5" value="20.212061565906097" />
-      <entry key="M10" value="31.873889624395126" />
-      <entry key="M15" value="43.85569741250715" />
-      <entry key="M30" value="68.47759226708499" />
-      <entry key="H1" value="90.25421009599907" />
-      <entry key="H2" value="114.39296146880588" />
-      <entry key="H4" value="178.3023390378839" />
-      <entry key="D1" value="857.5281101446881" />
-      <entry key="W1" value="7075.995524965713" />
+      <entry key="MS100" value="1.0403889371213673" />
+      <entry key="MS500" value="1.6161813821999613" />
+      <entry key="S2" value="3.22460737008479" />
+      <entry key="S5" value="6.180259191576278" />
+      <entry key="S10" value="10.912239339948293" />
+      <entry key="S30" value="24.10696465813263" />
+      <entry key="S60" value="32.695571036598146" />
+      <entry key="M2" value="38.90426471096609" />
+      <entry key="M5" value="43.99546679888421" />
+      <entry key="M10" value="50.21400638541546" />
+      <entry key="M15" value="58.569363213871775" />
+      <entry key="M30" value="83.35561049631545" />
+      <entry key="H1" value="113.00608453243245" />
+      <entry key="H2" value="144.90012096155593" />
+      <entry key="H4" value="212.001288422233" />
+      <entry key="D1" value="893.5720683515862" />
+      <entry key="W1" value="7110.022709577408" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -72,32 +70,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="1.042793614449549E-296" />
-      <entry key="M30" value="1.444153923491252E-148" />
-      <entry key="H1" value="1.699501555229713E-74" />
-      <entry key="H2" value="1.843638367637768E-37" />
-      <entry key="H4" value="6.072294912882304E-19" />
-      <entry key="D1" value="0.0016396474231951846" />
-      <entry key="W1" value="0.7246577156842967" />
+      <entry key="M15" value="3.038966217776938E-297" />
+      <entry key="M30" value="7.796097091070722E-149" />
+      <entry key="H1" value="1.2486865782814752E-74" />
+      <entry key="H2" value="1.5803077728924376E-37" />
+      <entry key="H4" value="5.621935065211498E-19" />
+      <entry key="D1" value="0.001618723353563381" />
+      <entry key="W1" value="0.7233293484809015" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9460576467262171" />
-      <entry key="MS500" value="0.9927301955808906" />
-      <entry key="S2" value="1.4582571063717977" />
-      <entry key="S5" value="3.4088123936394994" />
-      <entry key="S10" value="6.518455279870876" />
-      <entry key="S30" value="11.901232555097227" />
-      <entry key="S60" value="14.163824653899354" />
-      <entry key="M2" value="15.760084015893193" />
-      <entry key="M5" value="20.211652452503472" />
-      <entry key="M10" value="31.873564258208127" />
-      <entry key="M15" value="43.85539896182656" />
-      <entry key="M30" value="68.47736085326628" />
-      <entry key="H1" value="90.25405863473769" />
-      <entry key="H2" value="114.39286584639683" />
-      <entry key="H4" value="178.30226391538744" />
-      <entry key="D1" value="857.5296904461017" />
-      <entry key="W1" value="7076.720120719626" />
+      <entry key="MS100" value="0.9842679095323853" />
+      <entry key="MS500" value="1.5983596525108308" />
+      <entry key="S2" value="3.215747852998447" />
+      <entry key="S5" value="6.173429947523752" />
+      <entry key="S10" value="10.906046456624509" />
+      <entry key="S30" value="24.102282425636126" />
+      <entry key="S60" value="32.69238709909294" />
+      <entry key="M2" value="38.902370068053656" />
+      <entry key="M5" value="43.99460963479332" />
+      <entry key="M10" value="50.213515157195104" />
+      <entry key="M15" value="58.568979072127355" />
+      <entry key="M30" value="83.35533505031249" />
+      <entry key="H1" value="113.00589749739679" />
+      <entry key="H2" value="144.90000099810854" />
+      <entry key="H4" value="212.00119984081294" />
+      <entry key="D1" value="893.5736253102025" />
+      <entry key="W1" value="7110.745976623867" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -176,15 +174,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="18925000" />
-    </task>
-    <task id="LOCAL-00003" summary="DGII facturacion electronica implentada con exito hasta ahora v2">
-      <option name="closed" value="true" />
-      <created>1796152494943</created>
-      <option name="number" value="00003" />
-      <option name="presentableId" value="LOCAL-00003" />
-      <option name="project" value="LOCAL" />
-      <updated>1796152494943</updated>
+      <workItem from="1797937325071" duration="19321000" />
     </task>
     <task id="LOCAL-00004" summary="DGII facturacion electronica implentada con exito hasta ahora v2">
       <option name="closed" value="true" />
@@ -570,14 +560,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797991178642</updated>
     </task>
-    <option name="localTasksCounter" value="52" />
+    <task id="LOCAL-00052" summary="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1797992308144</created>
+      <option name="number" value="00052" />
+      <option name="presentableId" value="LOCAL-00052" />
+      <option name="project" value="LOCAL" />
+      <updated>1797992308144</updated>
+    </task>
+    <option name="localTasksCounter" value="53" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="test: cover withholding origin validation&#10;&#10;Add regression coverage for source-aware withholding totals, allocations, e-CF mappings, and fiscal-report deductions, including ambiguous and conflicting origin metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: lock source documents during e-CF operations&#10;&#10;Recheck that source documents are submitted before claiming transmission, and lock sales invoices before cancellation to prevent concurrent state changes. Cover source validation and lock ordering with regression tests.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -602,7 +599,8 @@
     <MESSAGE value="  &#10;test: validate long e-CF QR codes in printed PDFs&#10;&#10;Add an optional `qr-pdf-validation` extra and a two-page synthetic PDF test for QR decoding, size, placement, and repetition. Centralize QR print settings and update conformity guidance to leave Bench validation and DGII acceptance pending. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: preserve QR print size and placement in PDFs&#10;&#10;Reset the HTML body margin and render the synthetic PDF test with smart shrinking disabled and explicit A4 margins. Record the verified QR geometry and decoding while leaving DGII acceptance pending, and update the module-layout assertion to use the configured quiet-zone value." />
     <MESSAGE value="fix: use Letter paper for e-CF print representations&#10;&#10;Update QR PDF tests to verify Letter dimensions. Expand the README’s type-by-type conformity matrix and document DGII’s guidance that does not mandate A4; align the implementation skill with these clarifications." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: use Letter paper for e-CF print representations&#10;&#10;Update QR PDF tests to verify Letter dimensions. Expand the README’s type-by-type conformity matrix and document DGII’s guidance that does not mandate A4; align the implementation skill with these clarifications." />
+    <MESSAGE value="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

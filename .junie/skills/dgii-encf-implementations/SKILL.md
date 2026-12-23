@@ -53,10 +53,11 @@ Usa esta Skill al continuar, revisar, probar o desplegar las funciones de `dgii_
 
 ### Impuestos, pagos y reportes fiscales
 
-- `dgii_fiscal_reports/` contiene reportes 606/607 separados, IR-17, IR-2, clasificación de pagos, retenciones y mapeos de cuentas. Los TXT/PDF son salidas privadas de revisión; no se envían automáticamente a OFV.
+- `dgii_fiscal_reports/` contiene reportes 606/607 separados, IR-17, mapeos de cuentas IR-1/IR-2, clasificación de pagos y retenciones. Los TXT/PDF son salidas privadas de revisión; no se envían automáticamente a OFV.
 - Pagos usan el campo canónico `dgii_encf_payment_method` en `Mode of Payment` y las filas correspondientes de factura; los reportes concilian pagos contabilizados/allocations. No deduzcas un método fiscal desde el nombre de la cuenta ni el estado `Paid`.
 - IR-17 deriva retenciones de datos nativos de ERPNext. El catálogo IR-2-2026 tiene 408 filas únicas; mapeos por empresa/versionado y saldos de `GL Entry` alimentan un papel interno, no una declaración. Anexo D calcula D-39/B1-5 con soportes confirmados; una cuenta `Cost of Goods Sold` es referencia de conciliación, no partida B genérica.
-- Revisa `GUIA_IR2_PAPEL_TRABAJO.md` y la normativa local antes de interpretar una casilla. No infieras anexos, códigos, deducibilidad, tasas ni versiones aplicables a una empresa.
+- IR-1 tiene un mapeo de cuentas por empresa y versión/ejercicio con partidas manuales IRA/IRB; no existe aún catálogo IR-1 distribuido ni papel de trabajo IR-1. La app clasifica 11 dígitos como cédula/IR-1 y 9 como RNC/IR-2 para filtrar estos mapeos, sin consultar DGII ni determinar por sí sola la naturaleza jurídica. Personas extranjeras sin cédula pueden tener RNC de nueve dígitos: confirmar los casos especiales y el formulario aplicable con DGII. El mapeo no calcula saldos, ajustes, deducibilidad ni impuesto.
+- Revisa `GUIA_IR1_MAPEO_CUENTAS.md`, `GUIA_IR2_PAPEL_TRABAJO.md` y la normativa local antes de interpretar una casilla. No infieras anexos, códigos, deducibilidad, tasas ni versiones aplicables a una empresa.
 
 ### Instalación, actualización y desinstalación
 
@@ -102,8 +103,8 @@ Con Frappe inicializado en un sitio de pruebas, `bench --site <sitio_temporal> r
 - XML/firma/impuestos: `test_ecf_xml_validation.py`, `test_ecf_signature_security.py`, `test_ecf_line_limits.py`, `test_sales_invoice_tax.py`, `test_ecf_withholding_generation.py`, `test_payment_withholding.py`.
 - Recepción/entrega: `test_inbound_services.py`, `test_inbound_provider_mock.py`, `test_recipient_directory.py`, `test_recipient_delivery.py`, `test_supplier_approval_endpoint.py`, `test_commercial_approval_retry.py`.
 - RI/contingencia: `test_ecf_printing.py`, `test_ecf_technical_contingency.py`, `test_technical_contingency_policy.py`, `test_contingency_replacement_generation.py`, `test_ecf_deferred_submission.py`, `test_anecf.py`.
-- Reportes/instalación/auditoría: `test_fiscal_reports.py`, `test_payment_entry_reporting.py`, `test_ir17_workpaper.py`, `test_ir2_catalog.py`, `test_ir2_reporting.py`, `test_installation_verification.py`, `test_uninstall_audit.py`, `test_uninstall_cleanup.py`.
-- Documentación del proyecto: `README.md`, `GUIA_PRUEBAS_ECF_PASO_A_PASO.md`, `GUIA_IR2_PAPEL_TRABAJO.md`, `GUIA_IMPLEMENTACION_FLOW.md` y `ANALISIS_INTEGRACION_ERPNEXT.md`.
+- Reportes/instalación/auditoría: `test_fiscal_reports.py`, `test_payment_entry_reporting.py`, `test_ir17_workpaper.py`, `test_ir1_account_mapping.py`, `test_ir1_account_mapping_layout.py`, `test_ir2_catalog.py`, `test_ir2_reporting.py`, `test_installation_verification.py`, `test_uninstall_audit.py`, `test_uninstall_cleanup.py`.
+- Documentación del proyecto: `README.md`, `GUIA_PRUEBAS_ECF_PASO_A_PASO.md`, `GUIA_IR1_MAPEO_CUENTAS.md`, `GUIA_IR2_PAPEL_TRABAJO.md`, `GUIA_IMPLEMENTACION_FLOW.md` y `ANALISIS_INTEGRACION_ERPNEXT.md`.
 
 ## Límites conocidos que deben confirmarse, no ocultarse
 

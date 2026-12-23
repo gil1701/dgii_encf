@@ -43,6 +43,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "DGII Fiscal Report IR17",
                     "DGII Fiscal Report IR17 Invoice",
                     "DGII Fiscal Report IR17 Payment",
+                    "DGII IR1 Account Mapping",
+                    "DGII IR1 Account Mapping Line",
                     "DGII IR2 Account Mapping",
                     "DGII IR2 Account Mapping Line",
                     "DGII IR2 Catalog Line",
@@ -84,6 +86,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "DGII Fiscal Report IR17": "Papel de trabajo IR-17",
                 "DGII Fiscal Report IR17 Invoice": "Factura con retención IR-17",
                 "DGII Fiscal Report IR17 Payment": "Pago aplicado IR-17",
+                "DGII IR1 Account Mapping": "Mapeo de cuentas IR-1",
+                "DGII IR1 Account Mapping Line": "Cuenta y partida IR-1",
                 "DGII IR2 Account Mapping": "Mapeo de cuentas IR-2",
                 "DGII IR2 Account Mapping Line": "Cuenta y partida IR-2",
                 "DGII IR2 Catalog Line": "Catálogo de partidas IR-2",
@@ -693,6 +697,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             self.assertNotIn("filters", item)
         self.assertEqual(fiscal_links[2]["link_to"], "DGII Fiscal Report IR17")
         self.assertEqual(fiscal_links[2]["link_type"], "DocType")
+        sidebar_links = {item.get("link_to") for item in sidebar_items}
+        self.assertIn("DGII IR1 Account Mapping", sidebar_links)
         self.assertEqual(fiscal_links[4]["link_to"], "DGII IR2 Account Mapping")
         self.assertEqual(fiscal_links[5]["link_to"], "DGII IR2 Workpaper")
 

@@ -193,7 +193,8 @@ class IR2DocTypeLayoutTests(unittest.TestCase):
             APP_ROOT / "dgii_fiscal_reports" / "account_mapping.py"
         ).read_text(encoding="utf-8")
         self.assertIn("validate_ir2_account_mapping", account_mapping_controller)
-        self.assertIn('get_doc("Company", self.company).check_permission("read")', workpaper_controller)
+        self.assertIn('company = frappe.get_doc("Company", self.company)', workpaper_controller)
+        self.assertIn('company.check_permission("read")', workpaper_controller)
         self.assertIn('fiscal_year.check_permission("read")', workpaper_controller)
         self.assertIn("get_ir2_mapping_rows(", workpaper_controller)
 
