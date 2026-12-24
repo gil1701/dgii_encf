@@ -104,12 +104,26 @@ class IR2DocTypeLayoutTests(unittest.TestCase):
                 "dgii_ir2_annex_code",
                 "dgii_ir2_line_code",
                 "dgii_ir2_line_label",
+                "dgii_ir1_section",
+                "dgii_ir1_account_mapping",
+                "dgii_ir1_annex_code",
+                "dgii_ir1_catalog_line",
+                "dgii_ir1_line_code",
+                "dgii_ir1_line_label",
             },
         )
+        self.assertEqual(account_fields["dgii_ir2_section"]["insert_after"], "include_in_gross")
+        self.assertEqual(account_fields["dgii_ir1_section"]["insert_after"], "dgii_ir2_line_label")
         self.assertEqual(account_fields["dgii_ir2_account_mapping"]["options"], "DGII IR2 Account Mapping")
         self.assertEqual(account_fields["dgii_ir2_annex_code"]["fieldtype"], "Select")
         self.assertEqual(account_fields["dgii_ir2_catalog_line"]["options"], "DGII IR2 Catalog Line")
         self.assertEqual(account_fields["dgii_ir2_line_code"]["fetch_from"], "dgii_ir2_catalog_line.line_code")
+        self.assertEqual(account_fields["dgii_ir1_account_mapping"]["options"], "DGII IR1 Account Mapping")
+        self.assertEqual(account_fields["dgii_ir1_annex_code"]["options"].splitlines(), ["", "IRA", "IRB"])
+        self.assertEqual(account_fields["dgii_ir1_catalog_line"]["options"], "DGII IR1 Catalog Line")
+        self.assertEqual(account_fields["dgii_ir1_line_code"]["fetch_from"], "dgii_ir1_catalog_line.line_code")
+        self.assertTrue(account_fields["dgii_ir1_line_code"].get("read_only", 0))
+        self.assertTrue(account_fields["dgii_ir1_line_label"].get("read_only", 0))
 
         workpaper = definitions["DGII IR2 Workpaper"]
         workpaper_fields = {field["fieldname"]: field for field in workpaper["fields"]}
@@ -146,6 +160,17 @@ class IR2DocTypeLayoutTests(unittest.TestCase):
             doctype_js["DGII IR2 Account Mapping"], "public/js/dgii_ir2_account_mapping.js"
         )
         self.assertEqual(doctype_js["Account"], "public/js/account_ir2_mapping.js")
+        doc_events = ast.literal_eval(
+            next(
+                node.value
+                for node in hooks_tree.body
+                if isinstance(node, ast.Assign) and node.targets[0].id == "doc_events"
+            )
+        )
+        self.assertEqual(
+            doc_events["Account"]["on_update"],
+            "dgii_encf.dgii_fiscal_reports.account_mapping.sync_account_ir1_mapping",
+        )
         self.assertIn(
             "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines",
             ast.literal_eval(next(node.value for node in hooks_tree.body if isinstance(node, ast.Assign) and node.targets[0].id == "after_migrate")),

@@ -403,11 +403,20 @@ class FrappeModuleLayoutTests(unittest.TestCase):
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
         legacy_user_cleanup = "dgii_encf.installation.remove_legacy_inbound_service_user"
-        catalog_sync = "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines"
-        catalog_verify = "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines"
+        ir1_catalog_sync = "dgii_encf.dgii_fiscal_reports.ir1_catalog.sync_ir1_catalog_lines"
+        ir1_catalog_verify = "dgii_encf.dgii_fiscal_reports.ir1_catalog.verify_ir1_catalog_lines"
+        ir2_catalog_sync = "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines"
+        ir2_catalog_verify = "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines"
         self.assertEqual(
             hook_values["after_install"],
-            [setup_hook, legacy_user_cleanup, catalog_sync, catalog_verify],
+            [
+                setup_hook,
+                legacy_user_cleanup,
+                ir1_catalog_sync,
+                ir1_catalog_verify,
+                ir2_catalog_sync,
+                ir2_catalog_verify,
+            ],
         )
         self.assertEqual(
             hook_values["after_migrate"],
@@ -417,8 +426,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
                 "dgii_encf.installation.backfill_ecf_type_descriptions",
                 "dgii_encf.installation.backfill_ecf_retry_escalations",
-                catalog_sync,
-                catalog_verify,
+                ir1_catalog_sync,
+                ir1_catalog_verify,
+                ir2_catalog_sync,
+                ir2_catalog_verify,
             ],
         )
         self.assertEqual(hook_values["after_sync"], "dgii_encf.installation.verify_app_installation")
@@ -656,10 +667,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         self.assertEqual(workspace["label"], "Reportes Fiscales")
         workspace_content = json.loads(workspace["content"])
-        self.assertEqual(workspace_content[0]["data"]["card_name"], "Envío de Datos")
         self.assertEqual(
-            [block["data"]["shortcut_name"] for block in workspace_content[1:]],
-            [],
+            [block["data"]["card_name"] for block in workspace_content],
+            ["Envío de Datos", "Mapeo de cuentas"],
         )
         self.assertEqual(workspace["links"][0]["type"], "Card Break")
         self.assertEqual(workspace["links"][0]["label"], "Envío de Datos")

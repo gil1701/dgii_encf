@@ -22,6 +22,8 @@ auth_hooks = ["dgii_encf.dgii_encf.inbound_api.validate_inbound_auth_for_frappe"
 after_install = [
     "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration",
     "dgii_encf.installation.remove_legacy_inbound_service_user",
+    "dgii_encf.dgii_fiscal_reports.ir1_catalog.sync_ir1_catalog_lines",
+    "dgii_encf.dgii_fiscal_reports.ir1_catalog.verify_ir1_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines",
 ]
@@ -31,6 +33,8 @@ after_migrate = [
     "dgii_encf.installation.schedule_legacy_payment_classification_cleanup",
     "dgii_encf.installation.backfill_ecf_type_descriptions",
     "dgii_encf.installation.backfill_ecf_retry_escalations",
+    "dgii_encf.dgii_fiscal_reports.ir1_catalog.sync_ir1_catalog_lines",
+    "dgii_encf.dgii_fiscal_reports.ir1_catalog.verify_ir1_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.sync_ir2_catalog_lines",
     "dgii_encf.dgii_fiscal_reports.ir2_catalog.verify_ir2_catalog_lines",
 ]
@@ -81,6 +85,7 @@ doctype_list_js = {
 doc_events = {
     "Account": {
         "validate": "dgii_encf.dgii_fiscal_reports.account_mapping.validate_account_ir2_mapping",
+        "on_update": "dgii_encf.dgii_fiscal_reports.account_mapping.sync_account_ir1_mapping",
     },
     "Item": {
         "before_validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.ensure_default_item_tax_templates_for_item",
@@ -226,6 +231,12 @@ fixtures = [
                     "Account-dgii_ir2_annex_code",
                     "Account-dgii_ir2_line_code",
                     "Account-dgii_ir2_line_label",
+                    "Account-dgii_ir1_section",
+                    "Account-dgii_ir1_account_mapping",
+                    "Account-dgii_ir1_annex_code",
+                    "Account-dgii_ir1_catalog_line",
+                    "Account-dgii_ir1_line_code",
+                    "Account-dgii_ir1_line_label",
                 ],
             ]
         ],

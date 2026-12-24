@@ -1,7 +1,7 @@
 {
  "app": "dgii_encf",
  "charts": [],
- "content": "[{\"id\":\"fiscal-data-submission\",\"type\":\"card\",\"data\":{\"card_name\":\"Envío de Datos\",\"col\":4}}]",
+ "content": "[{\"id\":\"fiscal-data-submission\",\"type\":\"card\",\"data\":{\"card_name\":\"Envío de Datos\",\"col\":4}},{\"id\":\"account-mappings\",\"type\":\"card\",\"data\":{\"card_name\":\"Mapeo de cuentas\",\"col\":4}}]",
  "doctype": "Workspace",
  "for_user": "",
  "hide_custom": 0,
@@ -16,6 +16,34 @@
    "link_count": 0,
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Mapeo de cuentas",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Mapeo de cuentas IR-1 (cédula)",
+   "link_count": 0,
+   "link_to": "DGII IR1 Account Mapping",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Mapeo de cuentas IR-2 (RNC)",
+   "link_count": 0,
+   "link_to": "DGII IR2 Account Mapping",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
  "module": "dgii_fiscal_reports",

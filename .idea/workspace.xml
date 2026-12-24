@@ -13,12 +13,28 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/GUIA_IR1_MAPEO_CUENTAS.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR1_MAPEO_CUENTAS.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping_line/dgii_ir1_account_mapping_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping_line/dgii_ir1_account_mapping_line.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir1_account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/account_ir2_mapping.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/account_ir2_mapping.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_account_mapping.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_account_mapping.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir1_account_mapping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir1_account_mapping_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir1_account_mapping_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -47,23 +63,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0037241001913433" />
-      <entry key="MS500" value="1.434681240101693" />
-      <entry key="S2" value="3.581807513625057" />
-      <entry key="S5" value="6.805086010571823" />
-      <entry key="S10" value="9.585953366941109" />
-      <entry key="S30" value="12.748615151030998" />
-      <entry key="S60" value="13.804146338575606" />
-      <entry key="M2" value="14.383207663122672" />
-      <entry key="M5" value="14.748573029840584" />
-      <entry key="M10" value="14.873485752442587" />
-      <entry key="M15" value="14.915478033170697" />
-      <entry key="M30" value="14.957666657027314" />
-      <entry key="H1" value="15.030591397841516" />
-      <entry key="H2" value="18.091368624815107" />
-      <entry key="H4" value="46.013364647441016" />
-      <entry key="D1" value="663.6490223646869" />
-      <entry key="W1" value="6806.986355590272" />
+      <entry key="MS100" value="1.0000014649426126" />
+      <entry key="MS500" value="1.103386242607692" />
+      <entry key="S2" value="2.525647995355386" />
+      <entry key="S5" value="5.021494246832405" />
+      <entry key="S10" value="7.695338802840455" />
+      <entry key="S30" value="11.227924548933824" />
+      <entry key="S60" value="12.503576632418707" />
+      <entry key="M2" value="13.221639482386816" />
+      <entry key="M5" value="13.6810641417085" />
+      <entry key="M10" value="13.839236019600746" />
+      <entry key="M15" value="13.892657676253778" />
+      <entry key="M30" value="14.085264283486516" />
+      <entry key="H1" value="20.112096187891535" />
+      <entry key="H2" value="58.12650851936424" />
+      <entry key="H4" value="141.92835905802204" />
+      <entry key="D1" value="812.2830465069418" />
+      <entry key="W1" value="6916.296628982235" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -76,32 +92,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="1.34054148934453E-310" />
-      <entry key="M30" value="1.6373986682715594E-155" />
-      <entry key="H1" value="5.72258221136471E-78" />
-      <entry key="H2" value="3.383069927386405E-39" />
-      <entry key="H4" value="8.225654695188295E-20" />
-      <entry key="D1" value="0.001175042046576947" />
-      <entry key="W1" value="0.6909743270197347" />
+      <entry key="M15" value="6.927E-320" />
+      <entry key="M30" value="3.721788573682119E-160" />
+      <entry key="H1" value="2.728290892156498E-80" />
+      <entry key="H2" value="2.335932510357288E-40" />
+      <entry key="H4" value="2.161449695715464E-20" />
+      <entry key="D1" value="9.404069937604961E-4" />
+      <entry key="W1" value="0.6693330356060049" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9300388055047388" />
-      <entry key="MS500" value="1.4131499727252355" />
-      <entry key="S2" value="3.56821043573067" />
-      <entry key="S5" value="6.7942314769622065" />
-      <entry key="S10" value="9.578017290213788" />
-      <entry key="S30" value="12.744975804381106" />
-      <entry key="S60" value="13.802157008867155" />
-      <entry key="M2" value="14.382166125727824" />
-      <entry key="M5" value="14.74814453918966" />
-      <entry key="M10" value="14.87326947313677" />
-      <entry key="M15" value="14.915333390826435" />
-      <entry key="M30" value="14.957594106681833" />
-      <entry key="H1" value="15.03055497950604" />
-      <entry key="H2" value="18.09134787597444" />
-      <entry key="H4" value="46.013342592822774" />
-      <entry key="D1" value="663.6501510551406" />
-      <entry key="W1" value="6807.677270185481" />
+      <entry key="MS100" value="0.9526393840264575" />
+      <entry key="MS500" value="1.0926519578854945" />
+      <entry key="S2" value="2.519509952824427" />
+      <entry key="S5" value="5.016631485501543" />
+      <entry key="S10" value="7.6915773463594235" />
+      <entry key="S30" value="11.226070193581007" />
+      <entry key="S60" value="12.502539549503654" />
+      <entry key="M2" value="13.22108986867631" />
+      <entry key="M5" value="13.680836324621882" />
+      <entry key="M10" value="13.839120737130985" />
+      <entry key="M15" value="13.892580511728761" />
+      <entry key="M30" value="14.085225094892854" />
+      <entry key="H1" value="20.112066582048406" />
+      <entry key="H2" value="58.126461565735646" />
+      <entry key="H4" value="141.92829978679782" />
+      <entry key="D1" value="812.2839302372441" />
+      <entry key="W1" value="6916.965900942145" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -180,15 +196,7 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="24220000" />
-    </task>
-    <task id="LOCAL-00005" summary="DGII facturacion electronica implentada con exito hasta ahora v2">
-      <option name="closed" value="true" />
-      <created>1796250011909</created>
-      <option name="number" value="00005" />
-      <option name="presentableId" value="LOCAL-00005" />
-      <option name="project" value="LOCAL" />
-      <updated>1796250011909</updated>
+      <workItem from="1797937325071" duration="36774000" />
     </task>
     <task id="LOCAL-00006" summary="DGII facturacion electronica implentada con exito hasta ahora v2">
       <option name="closed" value="true" />
@@ -574,14 +582,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797992744859</updated>
     </task>
-    <option name="localTasksCounter" value="54" />
+    <task id="LOCAL-00054" summary="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798033608686</created>
+      <option name="number" value="00054" />
+      <option name="presentableId" value="LOCAL-00054" />
+      <option name="project" value="LOCAL" />
+      <updated>1798033608686</updated>
+    </task>
+    <option name="localTasksCounter" value="55" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: respect ERPNext permissions and remove duplicate 607 fields&#10;&#10;Use native permissions when creating and cancelling minor-expense Journal Entries. Remove redundant 607 payment fields, safely retain populated legacy values, and keep report overrides separate; document the integration and add migration, reporting, and permission regression coverage. Refresh `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
@@ -606,7 +621,8 @@
     <MESSAGE value="fix: use Letter paper for e-CF print representations&#10;&#10;Update QR PDF tests to verify Letter dimensions. Expand the README’s type-by-type conformity matrix and document DGII’s guidance that does not mandate A4; align the implementation skill with these clarifications." />
     <MESSAGE value="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata." />
+    <MESSAGE value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

@@ -2,10 +2,11 @@
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
- "field_order": ["account", "annex_code", "line_code", "line_label"],
+ "field_order": ["account", "annex_code", "line_catalog", "line_code", "line_label"],
  "fields": [
   {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Cuenta de detalle","options":"Account","reqd":1},
   {"fieldname":"annex_code","fieldtype":"Select","in_list_view":1,"label":"Anexo IR-1","options":"IRA\nIRB","reqd":1},
+  {"fieldname":"line_catalog","fieldtype":"Link","in_list_view":1,"label":"Partida oficial DGII","options":"DGII IR1 Catalog Line"},
   {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Código de partida/casilla","reqd":1},
   {"fieldname":"line_label","fieldtype":"Data","in_list_view":1,"label":"Descripción de partida/casilla","reqd":1}
  ],

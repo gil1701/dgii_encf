@@ -26,6 +26,8 @@
 "DGII Fiscal Report IR17 Payment","Pago aplicado IR-17"
 "DGII IR1 Account Mapping","Mapeo de cuentas IR-1"
 "DGII IR1 Account Mapping Line","Cuenta y partida IR-1"
+"DGII IR1 Account Mapping Catalog Line","Partida confirmada del catálogo IR-1"
+"DGII IR1 Catalog Line","Partida oficial del catálogo IR-1"
 "DGII IR2 Account Mapping","Mapeo de cuentas IR-2"
 "DGII IR2 Account Mapping Line","Cuenta y partida IR-2"
 "DGII IR2 Catalog Line","Catálogo de partidas IR-2"

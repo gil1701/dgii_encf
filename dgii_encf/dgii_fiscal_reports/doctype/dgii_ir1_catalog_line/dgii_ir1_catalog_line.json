@@ -1,0 +1,28 @@
+{
+ "doctype": "DocType",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "field_order": ["form_version", "annex_code", "line_code", "line_label"],
+ "fields": [
+  {"fieldname":"form_version","fieldtype":"Data","in_list_view":1,"label":"Versión IR-1","read_only":1,"reqd":1},
+  {"fieldname":"annex_code","fieldtype":"Data","in_list_view":1,"label":"Anexo","read_only":1,"reqd":1},
+  {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Código de casilla","read_only":1,"reqd":1},
+  {"fieldname":"line_label","fieldtype":"Data","in_list_view":1,"label":"Descripción oficial","read_only":1,"reqd":1}
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "links": [],
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR1 Catalog Line",
+ "permissions": [
+  {"read":1,"role":"Accounts User"},
+  {"read":1,"role":"Accounts Manager"},
+  {"read":1,"role":"System Manager"}
+ ],
+ "search_fields": "line_code,line_label,annex_code",
+ "show_title_field_in_link": 1,
+ "sort_field": "line_code",
+ "sort_order": "ASC",
+ "title_field": "line_label",
+ "track_changes": 0
+}

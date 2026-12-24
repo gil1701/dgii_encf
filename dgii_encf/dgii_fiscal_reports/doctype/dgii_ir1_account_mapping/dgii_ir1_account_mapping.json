@@ -4,13 +4,16 @@
  "autoname": "DFR-IR1-MAP-.YYYY.-.#####",
  "doctype": "DocType",
  "engine": "InnoDB",
- "field_order": ["company", "taxpayer_id_type", "form_version", "section_break_accounts", "accounts"],
+ "field_order": ["company", "taxpayer_id_type", "catalog_version", "form_version", "section_break_catalog", "line_catalog", "section_break_accounts", "accounts"],
  "fields": [
   {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
   {"fieldname":"taxpayer_id_type","fieldtype":"Data","label":"Tipo de identificación","read_only":1,"description":"Se determina desde Company.tax_id: cédula de 11 dígitos para IR-1."},
-  {"fieldname":"form_version","fieldtype":"Data","label":"Versión o ejercicio del formulario IR-1","reqd":1,"description":"Registra la versión del formulario/anexos confirmada para el período. No hay un catálogo IR-1 distribuido por la app."},
+  {"fieldname":"catalog_version","fieldtype":"Select","label":"Versión del formulario IR-1","options":"\nIR-1-2018\nIR-1-2017","description":"Selecciona la versión que corresponde al ejercicio. Es obligatorio para crear un mapeo nuevo; las partidas oficiales se cargan desde ese catálogo."},
+  {"fieldname":"form_version","fieldtype":"Data","label":"Versión histórica documentada","hidden":1,"read_only":1},
+  {"fieldname":"section_break_catalog","fieldtype":"Section Break","label":"Catálogo manual histórico (legado)","depends_on":"eval:!doc.catalog_version"},
+  {"fieldname":"line_catalog","fieldtype":"Table","label":"Catálogo manual histórico (legado)","options":"DGII IR1 Account Mapping Catalog Line","depends_on":"eval:!doc.catalog_version","description":"Solo se conserva para mapeos manuales históricos. Para las versiones oficiales seleccionadas, las partidas se eligen desde el catálogo DGII."},
   {"fieldname":"section_break_accounts","fieldtype":"Section Break","label":"Mapeo de cuentas de detalle"},
-  {"fieldname":"accounts","fieldtype":"Table","label":"Cuentas y partidas IR-1","options":"DGII IR1 Account Mapping Line","description":"Ingresa el código y descripción de IRA/IRB según el formulario vigente que hayas confirmado con DGII o tu asesor fiscal."}
+  {"fieldname":"accounts","fieldtype":"Table","label":"Cuentas y partidas IR-1","options":"DGII IR1 Account Mapping Line","description":"Selecciona cuenta, anexo y partida del catálogo oficial de la versión elegida."}
  ],
  "index_web_pages_for_search": 0,
  "is_submittable": 0,
