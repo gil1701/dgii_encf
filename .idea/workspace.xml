@@ -9,6 +9,7 @@
   ]
 }</component>
   <component name="AgentSessionsTreeProjectOrder">{}</component>
+  <component name="AirSandboxBuildReloadHold"><![CDATA[{}]]></component>
   <component name="AutoImportSettings">
     <option name="autoReloadType" value="ALL" />
   </component>
@@ -16,25 +17,10 @@
     <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IR1_MAPEO_CUENTAS.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR1_MAPEO_CUENTAS.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/account_mapping.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping/dgii_ir1_account_mapping.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping_line/dgii_ir1_account_mapping_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_account_mapping_line/dgii_ir1_account_mapping_line.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/ir1_account_mapping.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/workspace/fiscal_reports/fiscal_reports.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/account_ir2_mapping.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/account_ir2_mapping.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_account_mapping.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_account_mapping.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir1_account_mapping.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir1_account_mapping.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir1_account_mapping_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir1_account_mapping_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir2_doctype_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -63,23 +49,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000014649426126" />
-      <entry key="MS500" value="1.103386242607692" />
-      <entry key="S2" value="2.525647995355386" />
-      <entry key="S5" value="5.021494246832405" />
-      <entry key="S10" value="7.695338802840455" />
-      <entry key="S30" value="11.227924548933824" />
-      <entry key="S60" value="12.503576632418707" />
-      <entry key="M2" value="13.221639482386816" />
-      <entry key="M5" value="13.6810641417085" />
-      <entry key="M10" value="13.839236019600746" />
-      <entry key="M15" value="13.892657676253778" />
-      <entry key="M30" value="14.085264283486516" />
-      <entry key="H1" value="20.112096187891535" />
-      <entry key="H2" value="58.12650851936424" />
-      <entry key="H4" value="141.92835905802204" />
-      <entry key="D1" value="812.2830465069418" />
-      <entry key="W1" value="6916.296628982235" />
+      <entry key="MS100" value="1.0010271059002498" />
+      <entry key="MS500" value="1.3544092184521457" />
+      <entry key="S2" value="2.952305857152595" />
+      <entry key="S5" value="6.6291109694057315" />
+      <entry key="S10" value="13.42613295379156" />
+      <entry key="S30" value="37.52826739585695" />
+      <entry key="S60" value="67.34653408720233" />
+      <entry key="M2" value="106.7748620447996" />
+      <entry key="M5" value="152.8918524163659" />
+      <entry key="M10" value="175.57716416731748" />
+      <entry key="M15" value="185.0965228483451" />
+      <entry key="M30" value="197.43356423595654" />
+      <entry key="H1" value="206.5174519596806" />
+      <entry key="H2" value="221.97403543683996" />
+      <entry key="H4" value="275.6654522824899" />
+      <entry key="D1" value="923.6694818146683" />
+      <entry key="W1" value="6997.704985864457" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -92,32 +78,32 @@
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
-      <entry key="M15" value="6.927E-320" />
-      <entry key="M30" value="3.721788573682119E-160" />
-      <entry key="H1" value="2.728290892156498E-80" />
-      <entry key="H2" value="2.335932510357288E-40" />
-      <entry key="H4" value="2.161449695715464E-20" />
-      <entry key="D1" value="9.404069937604961E-4" />
-      <entry key="W1" value="0.6693330356060049" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="4.8222984508109913E-163" />
+      <entry key="H1" value="9.820686934010099E-82" />
+      <entry key="H2" value="4.431858519803648E-41" />
+      <entry key="H4" value="9.414731327232331E-21" />
+      <entry key="D1" value="8.187657174502313E-4" />
+      <entry key="W1" value="0.6562185723763865" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526393840264575" />
-      <entry key="MS500" value="1.0926519578854945" />
-      <entry key="S2" value="2.519509952824427" />
-      <entry key="S5" value="5.016631485501543" />
-      <entry key="S10" value="7.6915773463594235" />
-      <entry key="S30" value="11.226070193581007" />
-      <entry key="S60" value="12.502539549503654" />
-      <entry key="M2" value="13.22108986867631" />
-      <entry key="M5" value="13.680836324621882" />
-      <entry key="M10" value="13.839120737130985" />
-      <entry key="M15" value="13.892580511728761" />
-      <entry key="M30" value="14.085225094892854" />
-      <entry key="H1" value="20.112066582048406" />
-      <entry key="H2" value="58.126461565735646" />
-      <entry key="H4" value="141.92829978679782" />
-      <entry key="D1" value="812.2839302372441" />
-      <entry key="W1" value="6916.965900942145" />
+      <entry key="MS100" value="0.9470496449734661" />
+      <entry key="MS500" value="1.340648747974545" />
+      <entry key="S2" value="2.9452385279126245" />
+      <entry key="S5" value="6.6228836103950846" />
+      <entry key="S10" value="13.419902181209757" />
+      <entry key="S30" value="37.52235805414031" />
+      <entry key="S60" value="67.34106237189484" />
+      <entry key="M2" value="106.77039822594959" />
+      <entry key="M5" value="152.88924017334202" />
+      <entry key="M10" value="175.57565272799923" />
+      <entry key="M15" value="185.09545785737765" />
+      <entry key="M30" value="197.43299481673318" />
+      <entry key="H1" value="206.5171537719165" />
+      <entry key="H2" value="221.97387416134265" />
+      <entry key="H4" value="275.66534921368816" />
+      <entry key="D1" value="923.6702381994832" />
+      <entry key="W1" value="6998.361142691533" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -129,24 +115,24 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/dgii_encf",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu/home/odalis/dgii_encf&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.air.settings.ai.providers&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu\home\odalis\dgii_encf" />
@@ -196,15 +182,8 @@
       <workItem from="1797867217555" duration="2032000" />
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
-      <workItem from="1797937325071" duration="36774000" />
-    </task>
-    <task id="LOCAL-00006" summary="DGII facturacion electronica implentada con exito hasta ahora v2">
-      <option name="closed" value="true" />
-      <created>1796250139408</created>
-      <option name="number" value="00006" />
-      <option name="presentableId" value="LOCAL-00006" />
-      <option name="project" value="LOCAL" />
-      <updated>1796250139408</updated>
+      <workItem from="1797937325071" duration="38715000" />
+      <workItem from="1798103222899" duration="7629000" />
     </task>
     <task id="LOCAL-00007" summary="Agregada interruptor de activar y desactivar facturacion electronica">
       <option name="closed" value="true" />
@@ -590,14 +569,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798033608686</updated>
     </task>
-    <option name="localTasksCounter" value="55" />
+    <task id="LOCAL-00055" summary="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage.">
+      <option name="closed" value="true" />
+      <created>1798074407571</created>
+      <option name="number" value="00055" />
+      <option name="presentableId" value="LOCAL-00055" />
+      <option name="project" value="LOCAL" />
+      <updated>1798074407571</updated>
+    </task>
+    <option name="localTasksCounter" value="56" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: consolidate legacy payment classifications&#10;&#10;Migrate POSNext payment mappings into canonical DGII fields while preserving conflicts, retain the hidden Payment Entry snapshot, and clean up empty app-owned columns and the dedicated service user on uninstall. Update deployment test setup, document migration and uninstall behavior, and add regression coverage.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
     <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -622,7 +608,8 @@
     <MESSAGE value="docs: record QR PDF validation results&#10;&#10;Document the passing printing and module-layout test suites, verified QR geometry and decoding, and pending DGII acceptance in the README and implementation skill. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
+    <MESSAGE value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

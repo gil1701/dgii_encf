@@ -136,6 +136,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "after_migrate",
                 "after_sync",
                 "doc_events",
+                "extend_doctype_class",
+                "override_whitelisted_methods",
                 "scheduler_events",
             }
         }
@@ -350,6 +352,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(
             set(hook_values["doc_events"]),
             {
+                "Dunning Type",
+                "Dunning",
                 "Account",
                 "Item",
                 "Sales Invoice",
@@ -362,6 +366,28 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(
             hook_values["doc_events"]["Account"]["validate"],
             "dgii_encf.dgii_fiscal_reports.account_mapping.validate_account_ir2_mapping",
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Dunning Type"]["validate"],
+            "dgii_encf.dgii_encf.dunning_integration.validate_dunning_type_debit_note_configuration",
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Dunning"],
+            {
+                "validate": "dgii_encf.dgii_encf.dunning_integration.validate_dunning_debit_note_status",
+                "on_submit": "dgii_encf.dgii_encf.dunning_integration.create_dunning_debit_note",
+                "before_cancel": "dgii_encf.dgii_encf.dunning_integration.prevent_cancelling_dunning_with_submitted_debit_note",
+            },
+        )
+        self.assertEqual(
+            hook_values["extend_doctype_class"]["Dunning"],
+            ["dgii_encf.dgii_encf.dunning_integration.DunningDebitNoteMixin"],
+        )
+        self.assertEqual(
+            hook_values["override_whitelisted_methods"][
+                "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry"
+            ],
+            "dgii_encf.dgii_encf.dunning_integration.get_payment_entry",
         )
         self.assertEqual(
             hook_values["doc_events"]["Item"]["before_validate"],
@@ -378,6 +404,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             ],
         )
         self.assertIn("on_submit", hook_values["doc_events"]["Sales Invoice"])
+        self.assertEqual(
+            hook_values["doc_events"]["Sales Invoice"]["on_update_after_submit"],
+            "dgii_encf.dgii_encf.dunning_integration.update_linked_dunning_after_debit_note",
+        )
         self.assertIn("on_submit", hook_values["doc_events"]["Purchase Invoice"])
         self.assertIn("on_submit", hook_values["doc_events"]["ECF Minor Expense"])
         self.assertEqual(
@@ -387,6 +417,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
                 "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
             ],
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Payment Entry"]["on_submit"],
+            "dgii_encf.dgii_encf.dunning_integration.update_linked_dunnings_after_payment",
+        )
+        self.assertEqual(
+            hook_values["doc_events"]["Payment Entry"]["on_cancel"],
+            "dgii_encf.dgii_encf.dunning_integration.update_linked_dunnings_after_payment",
         )
         self.assertEqual(
             hook_values["doc_events"]["Mode of Payment"]["on_update"],

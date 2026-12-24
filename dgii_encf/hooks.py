@@ -83,7 +83,15 @@ doctype_list_js = {
 }
 
 doc_events = {
-    "Account": {
+	"Dunning Type": {
+		"validate": "dgii_encf.dgii_encf.dunning_integration.validate_dunning_type_debit_note_configuration",
+	},
+	"Dunning": {
+		"validate": "dgii_encf.dgii_encf.dunning_integration.validate_dunning_debit_note_status",
+		"on_submit": "dgii_encf.dgii_encf.dunning_integration.create_dunning_debit_note",
+		"before_cancel": "dgii_encf.dgii_encf.dunning_integration.prevent_cancelling_dunning_with_submitted_debit_note",
+	},
+	"Account": {
         "validate": "dgii_encf.dgii_fiscal_reports.account_mapping.validate_account_ir2_mapping",
         "on_update": "dgii_encf.dgii_fiscal_reports.account_mapping.sync_account_ir1_mapping",
     },
@@ -99,6 +107,7 @@ doc_events = {
             "dgii_encf.dgii_fiscal_reports.payment_entries.prepare_sales_invoice_payment_classifications",
         ],
         "validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.validate_sales_invoice_ecf",
+        "on_update_after_submit": "dgii_encf.dgii_encf.dunning_integration.update_linked_dunning_after_debit_note",
         "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
         "before_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.prevent_unsafe_ecf_cancellation",
         "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.create_ecf_cancellation_followup",
@@ -123,6 +132,8 @@ doc_events = {
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
             "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
         ],
+        "on_submit": "dgii_encf.dgii_encf.dunning_integration.update_linked_dunnings_after_payment",
+        "on_cancel": "dgii_encf.dgii_encf.dunning_integration.update_linked_dunnings_after_payment",
     },
     "Mode of Payment": {
         "on_update": "dgii_encf.installation.sync_legacy_mode_of_payment_classification",
@@ -135,7 +146,17 @@ doc_events = {
         ],
         "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_minor_expense.accounting.cancel_minor_expense_journal_entry",
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
-    },
+	},
+}
+
+extend_doctype_class = {
+    "Dunning": ["dgii_encf.dgii_encf.dunning_integration.DunningDebitNoteMixin"],
+}
+
+override_whitelisted_methods = {
+    "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry": (
+        "dgii_encf.dgii_encf.dunning_integration.get_payment_entry"
+    ),
 }
 
 scheduler_events = {
@@ -156,6 +177,11 @@ fixtures = [
                 "name",
                 "in",
                 [
+                    "Dunning Type-dgii_mora_debit_note_section",
+                    "Dunning Type-dgii_create_debit_note",
+                    "Dunning Type-dgii_mora_debit_note_item",
+                    "Dunning Type-dgii_mora_debit_note_taxes_and_charges",
+                    "Dunning-dgii_debit_note",
                     "Sales Invoice-dgii_ecf_type",
                     "Sales Invoice-dgii_encf",
                     "Sales Invoice-dgii_contingency_replacement",
@@ -165,6 +191,7 @@ fixtures = [
                     "Sales Invoice-dgii_modified_ecf_document",
                     "Sales Invoice-dgii_modification_code",
                     "Sales Invoice-dgii_modification_reason",
+                    "Sales Invoice-dgii_dunning",
                     "Purchase Invoice-dgii_ecf_type",
                     "Purchase Invoice-dgii_encf",
                     "Purchase Invoice-dgii_received_document",
