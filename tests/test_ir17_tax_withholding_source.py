@@ -118,6 +118,63 @@ class IR17TaxWithholdingSourceTests(unittest.TestCase):
         queried_doctypes = [call.args[0] for call in frappe_stub.get_all.call_args_list]
         self.assertIn("Tax Withholding Entry", queried_doctypes)
 
+    def test_purchase_payment_source_uses_confirmed_actual_values_only(self):
+        payment_entry = Row(
+            name="PE-PURCHASE-001",
+            posting_date="2026-07-14",
+            mode_of_payment="Bank transfer",
+            dgii_construction_withholding=0,
+        )
+        references = [
+            Row(
+                parent=payment_entry.name,
+                reference_name="PI-001",
+                allocated_amount="590.00",
+                dgii_actual_withholdings_confirmed=1,
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                dgii_ir17_actual_taxable_amount="500.00",
+                dgii_ir17_actual_withheld_amount="75.00",
+                dgii_ir17_rate="15.00",
+            ),
+            Row(
+                parent=payment_entry.name,
+                reference_name="PI-LEGACY",
+                allocated_amount="590.00",
+                dgii_actual_withholdings_confirmed=0,
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                dgii_ir17_actual_taxable_amount="500.00",
+                dgii_ir17_actual_withheld_amount="75.00",
+                dgii_ir17_rate="15.00",
+            ),
+        ]
+
+        def get_all(doctype, **kwargs):
+            if doctype == "Payment Entry":
+                return [payment_entry]
+            if doctype == "Mode of Payment":
+                return [Row(name="Bank transfer", dgii_encf_payment_method="Transferencia")]
+            if doctype == "Payment Entry Reference":
+                return references
+            if doctype == "Tax Withholding Entry":
+                return []
+            raise AssertionError(f"Unexpected DocType: {doctype}")
+
+        frappe_stub = SimpleNamespace(
+            get_all=Mock(side_effect=get_all),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        with patch.object(ir17_controller, "frappe", frappe_stub):
+            sources, invoice_names = ir17_controller._get_payment_sources(
+                "TEST-COMPANY", "2026-07-01", "2026-07-31"
+            )
+
+        self.assertEqual(invoice_names, {"PI-001"})
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]["source_document"], "PI-001")
+        self.assertEqual(sources[0]["taxable_amount"], "500.00")
+        self.assertEqual(sources[0]["withheld_amount"], "75.00")
+
 
 if __name__ == "__main__":
     unittest.main()

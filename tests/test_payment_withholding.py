@@ -271,6 +271,87 @@ class PaymentWithholdingTests(unittest.TestCase):
                     result = withholding.native_withholding_totals(invoice)
                 self.assertEqual(result["ITBIS"]["rate"], withholding.Decimal(expected))
 
+    def test_purchase_payment_accepts_confirmed_actual_withholdings_and_rejects_unconfirmed(self):
+        reference = Row(
+            reference_doctype="Purchase Invoice",
+            reference_name="PI-001",
+            allocated_amount="590.00",
+            dgii_ir17_actual_taxable_amount="500.00",
+            dgii_ir17_actual_withheld_amount="75.00",
+            dgii_itbis_actual_withheld_amount="30.00",
+            dgii_actual_withholdings_confirmed=1,
+        )
+        doc = self._payment(reference)
+        invoice = self._invoice()
+        categories = {
+            "ISR category": Row(
+                dgii_withholding_type="ISR",
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            ),
+            "ITBIS category": Row(dgii_withholding_type="ITBIS"),
+        }
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            get_cached_doc=Mock(side_effect=lambda doctype, name: categories[name]),
+            throw=Mock(side_effect=_validation_error),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda text: text),
+            patch.object(withholding, "_validate_purchase_invoice_allocations"),
+            patch.object(
+                withholding,
+                "_posted_invoice_withholdings",
+                return_value={"taxable": withholding.Decimal(0), "ISR": withholding.Decimal(0), "ITBIS": withholding.Decimal(0)},
+            ),
+            patch.object(
+                withholding,
+                "_posted_actual_invoice_withholdings",
+                return_value={"taxable": withholding.Decimal(0), "ISR": withholding.Decimal(0), "ITBIS": withholding.Decimal(0)},
+                create=True,
+            ),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+            self.assertEqual(reference.dgii_ir17_actual_taxable_amount, "500.00")
+            self.assertEqual(reference.dgii_ir17_actual_withheld_amount, "75.00")
+            self.assertEqual(reference.dgii_itbis_actual_withheld_amount, "30.00")
+
+            reference["dgii_actual_withholdings_confirmed"] = 0
+            with self.assertRaisesRegex(ValueError, "[Cc]onfirma.*soporte"):
+                withholding.prepare_payment_entry_withholdings(doc)
+
+    def test_actual_installment_withholding_cannot_exceed_remaining_invoice_balance(self):
+        reference = Row(
+            dgii_actual_withholdings_confirmed=1,
+            dgii_ir17_actual_taxable_amount="500.00",
+            dgii_ir17_actual_withheld_amount="75.00",
+            dgii_itbis_actual_withheld_amount="30.00",
+        )
+        configured = {
+            "category": "2 - Honorarios por servicios independientes",
+            "rate": withholding.Decimal("0.15"),
+            "taxable": withholding.Decimal("1000.00"),
+            "ISR": withholding.Decimal("150.00"),
+            "ITBIS": withholding.Decimal("60.00"),
+        }
+        previously_reported = {
+            "taxable": withholding.Decimal("800.00"),
+            "ISR": withholding.Decimal("100.00"),
+            "ITBIS": withholding.Decimal("45.00"),
+        }
+        frappe_stub = SimpleNamespace(ValidationError=Exception, throw=Mock(side_effect=_validation_error))
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda text: text),
+        ):
+            with self.assertRaisesRegex(ValueError, "ISR real de esta cuota excede el saldo configurado"):
+                withholding._validate_actual_purchase_withholdings(
+                    reference, configured, previously_reported, "PI-001", withholding.Decimal("590.00")
+                )
+
     def test_one_percent_native_retention_is_prorated_on_payment(self):
         reference = Row(reference_doctype="Purchase Invoice", reference_name="PI-001", allocated_amount="590")
         invoice = self._invoice()

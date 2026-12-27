@@ -745,6 +745,13 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("Payment Entry Reference-dgii_ir17_retention_category", custom_field_names)
         self.assertIn("Payment Entry Reference-dgii_ir17_taxable_amount", custom_field_names)
         self.assertIn("Payment Entry Reference-dgii_itbis_withheld_amount", custom_field_names)
+        for field in (
+            "Payment Entry Reference-dgii_ir17_actual_taxable_amount",
+            "Payment Entry Reference-dgii_ir17_actual_withheld_amount",
+            "Payment Entry Reference-dgii_itbis_actual_withheld_amount",
+            "Payment Entry Reference-dgii_actual_withholdings_confirmed",
+        ):
+            self.assertIn(field, custom_field_names)
         self.assertIn("Mode of Payment-dgii_encf_payment_method", custom_field_names)
         self.assertIn("Sales Invoice Payment-dgii_encf_payment_method", custom_field_names)
         self.assertIn("Payment Entry-dgii_payment_method", custom_field_names)

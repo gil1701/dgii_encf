@@ -472,6 +472,10 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         "dgii_ir17_taxable_amount",
         "dgii_ir17_withheld_amount",
         "dgii_ir17_rate",
+        "dgii_actual_withholdings_confirmed",
+        "dgii_ir17_actual_taxable_amount",
+        "dgii_ir17_actual_withheld_amount",
+        "dgii_itbis_actual_withheld_amount",
     ):
         if frappe_api.get_meta("Payment Entry Reference").has_field(fieldname):
             reference_fields.append(fieldname)
@@ -509,10 +513,18 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         invoice_rate = invoice_rates.get(reference.reference_name)
         if not payment or invoice_rate is None:
             continue
+        actuals_confirmed = _is_checked(reference.get("dgii_actual_withholdings_confirmed"))
+        actual_taxable = (
+            _as_decimal(reference.get("dgii_ir17_actual_taxable_amount")) if actuals_confirmed else Decimal("0.00")
+        )
+        actual_isr = (
+            _as_decimal(reference.get("dgii_ir17_actual_withheld_amount")) if actuals_confirmed else Decimal("0.00")
+        )
+        actual_itbis = (
+            _as_decimal(reference.get("dgii_itbis_actual_withheld_amount")) if actuals_confirmed else Decimal("0.00")
+        )
         if invoice_rate <= 0:
-            if any(_as_decimal(reference.get(field)) for field in (
-                "dgii_itbis_withheld_amount", "dgii_ir17_taxable_amount", "dgii_ir17_withheld_amount"
-            )):
+            if any((actual_itbis, actual_taxable, actual_isr)):
                 frappe_api.throw(
                     _("La factura {0} necesita una tasa de conversión positiva para reportar sus retenciones.").format(reference.reference_name),
                     frappe_api.ValidationError,
@@ -526,13 +538,13 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
                 "amount": str(_allocation_in_company_currency(reference, payment, invoices_by_name.get(reference.reference_name), company_currency, frappe_api)),
                 "posting_date": payment.posting_date,
                 "itbis_withheld_amount": str(
-                    _as_decimal(reference.get("dgii_itbis_withheld_amount")) * invoice_rate
+                    actual_itbis * invoice_rate
                 ),
                 "retention_category": reference.get("dgii_ir17_retention_category") or "",
-                "taxable_amount": str(_as_decimal(reference.get("dgii_ir17_taxable_amount")) * invoice_rate),
+                "taxable_amount": str(actual_taxable * invoice_rate),
                 "retention_rate": str(retention_rate / 100) if retention_rate > 0 else None,
                 "isr_withheld_amount": str(
-                    _as_decimal(reference.get("dgii_ir17_withheld_amount")) * invoice_rate
+                    actual_isr * invoice_rate
                 ),
             }
         )
@@ -681,10 +693,16 @@ def validate_payment_entry_ir17_references(doc, method=None):
             continue
 
         category_value = reference.get("dgii_ir17_retention_category")
-        taxable_value = reference.get("dgii_ir17_taxable_amount")
-        withheld_value = reference.get("dgii_ir17_withheld_amount")
-        if not any(value not in (None, "", 0, 0.0) for value in (taxable_value, withheld_value)):
+        taxable_value = reference.get("dgii_ir17_actual_taxable_amount")
+        withheld_value = reference.get("dgii_ir17_actual_withheld_amount")
+        if not _as_decimal(taxable_value) and not _as_decimal(withheld_value):
             continue
+
+        if not _is_checked(reference.get("dgii_actual_withholdings_confirmed")):
+            frappe.throw(
+                _("Confirma que los importes ISR de esta cuota coinciden con el soporte real."),
+                frappe.ValidationError,
+            )
 
         category = normalize_retention_category(category_value)
         taxable = _as_decimal(taxable_value)
@@ -744,6 +762,10 @@ def validate_payment_entry_607_withholdings(doc, method=None):
                 _("Las retenciones 607 solo se registran en referencias a facturas de venta de un pago recibido."),
                 frappe.ValidationError,
             )
+
+
+def _is_checked(value):
+    return str(value or "").strip().casefold() in {"1", "true", "yes", "on"}
 
 
 def _reference_is_ecf(reference):

@@ -560,8 +560,9 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
     def test_purchase_reporting_converts_allocation_at_reference_rate_not_invoice_rate(self):
         payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank", paid_to_account_currency="DOP")]
         references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540",
-                               exchange_rate="1", dgii_ir17_taxable_amount="50",
-                               dgii_ir17_withheld_amount="7.50", dgii_itbis_withheld_amount="3")]
+                               exchange_rate="1", dgii_actual_withholdings_confirmed=1,
+                               dgii_ir17_actual_taxable_amount="50",
+                               dgii_ir17_actual_withheld_amount="7.50", dgii_itbis_actual_withheld_amount="3")]
         invoices = [AttrDict(name="PI-1", currency="USD", party_account_currency="DOP", conversion_rate="60")]
         stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, invoices]),
                                db=SimpleNamespace(get_value=Mock(return_value="DOP")),
@@ -572,6 +573,60 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(pe_module.Decimal(result["isr_withheld_amount"]), pe_module.Decimal("450"))
         self.assertEqual(pe_module.Decimal(result["itbis_withheld_amount"]), pe_module.Decimal("180"))
         self.assertIn("exchange_rate", stub.get_all.call_args_list[2].kwargs["fields"])
+
+    def test_purchase_reporting_uses_only_confirmed_actual_withholdings_per_payment(self):
+        payments = [
+            AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank", paid_to_account_currency="DOP"),
+            AttrDict(name="PE-2", posting_date="2026-12-18", mode_of_payment="Bank", paid_to_account_currency="DOP"),
+        ]
+        references = [
+            AttrDict(
+                parent="PE-1",
+                reference_name="PI-1",
+                allocated_amount="3540.00",
+                exchange_rate="1",
+                dgii_actual_withholdings_confirmed=1,
+                dgii_ir17_actual_taxable_amount="100.00",
+                dgii_ir17_actual_withheld_amount="15.00",
+                dgii_itbis_actual_withheld_amount="6.00",
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                dgii_ir17_rate="15.00",
+            ),
+            AttrDict(
+                parent="PE-2",
+                reference_name="PI-1",
+                allocated_amount="3540.00",
+                exchange_rate="1",
+                dgii_actual_withholdings_confirmed=0,
+                dgii_ir17_actual_taxable_amount="100.00",
+                dgii_ir17_actual_withheld_amount="15.00",
+                dgii_itbis_actual_withheld_amount="6.00",
+            ),
+        ]
+        invoices = [AttrDict(name="PI-1", currency="USD", party_account_currency="DOP", conversion_rate="60")]
+        stub = SimpleNamespace(
+            get_all=Mock(
+                side_effect=[
+                    payments,
+                    [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")],
+                    references,
+                    invoices,
+                ]
+            ),
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        result = pe_module.get_purchase_invoice_payment_entries_for_period(
+            "C", "2026-12-01", "2026-12-31", stub
+        )["PI-1"]
+
+        self.assertEqual(len(result), 2)
+        self.assertEqual(pe_module.Decimal(result[0]["taxable_amount"]), pe_module.Decimal("6000.00"))
+        self.assertEqual(pe_module.Decimal(result[0]["isr_withheld_amount"]), pe_module.Decimal("900.00"))
+        self.assertEqual(pe_module.Decimal(result[0]["itbis_withheld_amount"]), pe_module.Decimal("360.00"))
+        self.assertEqual(pe_module.Decimal(result[1]["isr_withheld_amount"]), pe_module.Decimal("0.00"))
+        self.assertEqual(pe_module.Decimal(result[1]["itbis_withheld_amount"]), pe_module.Decimal("0.00"))
 
     def test_invoice_payment_reporting_uses_reference_exchange_rate_in_both_directions(self):
         for doctype, payment_type in (("Purchase Invoice", "Pay"), ("Sales Invoice", "Receive")):
@@ -630,7 +685,8 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
 
     def test_missing_invoice_rate_does_not_silently_convert_reported_withholding(self):
         payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank")]
-        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540", exchange_rate="1", dgii_ir17_withheld_amount="15")]
+        references = [AttrDict(parent="PE-1", reference_name="PI-1", allocated_amount="3540", exchange_rate="1",
+                               dgii_actual_withholdings_confirmed=1, dgii_ir17_actual_withheld_amount="15")]
         for rate in (None, "0", "-1"):
             with self.subTest(rate=rate):
                 stub = SimpleNamespace(get_all=Mock(side_effect=[payments, [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")], references, [AttrDict(name="PI-1", conversion_rate=rate)]]),
@@ -936,8 +992,9 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
             reference_name="PI-001",
             allocated_amount="1000.00",
             dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
-            dgii_ir17_taxable_amount="1000.00",
-            dgii_ir17_withheld_amount="150.00",
+            dgii_actual_withholdings_confirmed=1,
+            dgii_ir17_actual_taxable_amount="1000.00",
+            dgii_ir17_actual_withheld_amount="150.00",
             dgii_ir17_rate="15.00",
         )
         doc = AttrDict(

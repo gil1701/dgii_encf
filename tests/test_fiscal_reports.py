@@ -1627,6 +1627,31 @@ class FiscalReportTextTests(unittest.TestCase):
             self.assertEqual(fields[fieldname]["fieldtype"], "Currency")
             self.assertEqual(fields[fieldname]["non_negative"], 1)
             self.assertIn("payment_type == 'Receive'", fields[fieldname]["depends_on"])
+        purchase_actual_fields = {
+            "dgii_ir17_actual_taxable_amount",
+            "dgii_ir17_actual_withheld_amount",
+            "dgii_itbis_actual_withheld_amount",
+        }
+        self.assertTrue(purchase_actual_fields.issubset(fields))
+        for fieldname in purchase_actual_fields:
+            field = fields[fieldname]
+            self.assertEqual(field["dt"], "Payment Entry Reference")
+            self.assertEqual(field["fieldtype"], "Currency")
+            self.assertNotEqual(field.get("read_only", 0), 1)
+            self.assertEqual(field["non_negative"], 1)
+            self.assertEqual(field["allow_on_submit"], 0)
+            self.assertIn("payment_type == 'Pay'", field["depends_on"])
+        confirmation = fields["dgii_actual_withholdings_confirmed"]
+        self.assertEqual(confirmation["fieldtype"], "Check")
+        self.assertEqual(confirmation["default"], 0)
+        self.assertIn("soporte", confirmation["description"])
+        for fieldname in (
+            "dgii_ir17_taxable_amount",
+            "dgii_ir17_withheld_amount",
+            "dgii_itbis_withheld_amount",
+        ):
+            self.assertEqual(fields[fieldname]["read_only"], 1)
+            self.assertEqual(fields[fieldname]["hidden"], 1)
         hooks = (Path(__file__).parents[1] / "dgii_encf" / "hooks.py").read_text(encoding="utf-8")
         self.assertIn("validate_payment_entry_607_withholdings", hooks)
         legacy_item_fields = {

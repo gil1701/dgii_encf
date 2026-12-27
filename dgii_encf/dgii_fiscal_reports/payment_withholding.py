@@ -45,6 +45,9 @@ def prepare_payment_entry_withholdings(doc, method=None):
     invoice_states = _validate_purchase_invoice_allocations(doc, references) or {}
     invoices = {}
     previous_withholdings = {}
+    previous_actual_withholdings = {}
+    current_actual_withholdings = {}
+    actual_history_loaded = set()
     for reference in references:
         invoice_name = reference.get("reference_name")
         invoice = invoices.setdefault(invoice_name, frappe.get_doc("Purchase Invoice", invoice_name))
@@ -54,7 +57,29 @@ def prepare_payment_entry_withholdings(doc, method=None):
         previous = previous_withholdings.setdefault(
             invoice_name, _posted_invoice_withholdings(invoice_name, doc.name, doc.company)
         )
+        actual_previous = previous_actual_withholdings.setdefault(
+            invoice_name, {"taxable": Decimal("0.00"), "ISR": Decimal("0.00"), "ITBIS": Decimal("0.00")}
+        )
+        actual_values = (
+            _as_decimal(reference.get("dgii_ir17_actual_taxable_amount")),
+            _as_decimal(reference.get("dgii_ir17_actual_withheld_amount")),
+            _as_decimal(reference.get("dgii_itbis_actual_withheld_amount")),
+        )
+        if any(actual_values) and invoice_name not in actual_history_loaded:
+            actual_previous.update(_posted_actual_invoice_withholdings(invoice_name, doc.name, doc.company))
+            actual_history_loaded.add(invoice_name)
+        actual_current = current_actual_withholdings.setdefault(
+            invoice_name, {"taxable": Decimal("0.00"), "ISR": Decimal("0.00"), "ITBIS": Decimal("0.00")}
+        )
+        actual_prior = {
+            key: actual_previous[key] + actual_current[key]
+            for key in ("taxable", "ISR", "ITBIS")
+        }
         allocation = _as_decimal(reference.get("allocated_amount"))
+        _validate_actual_purchase_withholdings(reference, configured, actual_prior, invoice_name, allocation)
+        actual_current["taxable"] += _as_decimal(reference.get("dgii_ir17_actual_taxable_amount"))
+        actual_current["ISR"] += _as_decimal(reference.get("dgii_ir17_actual_withheld_amount"))
+        actual_current["ITBIS"] += _as_decimal(reference.get("dgii_itbis_actual_withheld_amount"))
         grand_total = (
             _invoice_total_in_party_currency(invoice, doc)
             if allocation > 0 and (configured["ISR"] > 0 or configured["ITBIS"] > 0)
@@ -307,6 +332,157 @@ def _invoice_retention_configuration(invoice):
     }
 
 
+def _validate_actual_purchase_withholdings(reference, configured, previous, invoice_name, allocation):
+    actual_taxable = _money(reference.get("dgii_ir17_actual_taxable_amount"))
+    actual_isr = _money(reference.get("dgii_ir17_actual_withheld_amount"))
+    actual_itbis = _money(reference.get("dgii_itbis_actual_withheld_amount"))
+    amounts = (actual_taxable, actual_isr, actual_itbis)
+    if any(amount < 0 for amount in amounts):
+        frappe.throw(
+            _("Los importes reales de retención no pueden ser negativos."),
+            frappe.ValidationError,
+        )
+
+    if not any(amounts):
+        return
+    if not _is_checked(reference.get("dgii_actual_withholdings_confirmed")):
+        frappe.throw(
+            _("Confirma que las retenciones de esta cuota coinciden con el soporte real antes de guardar."),
+            frappe.ValidationError,
+        )
+    if allocation <= 0:
+        frappe.throw(
+            _("No puedes registrar retenciones reales en una referencia sin importe asignado."),
+            frappe.ValidationError,
+        )
+    if actual_isr + actual_itbis > allocation + CENT:
+        frappe.throw(
+            _("Las retenciones reales de la cuota no pueden exceder el importe asignado a la factura {0}.").format(
+                invoice_name
+            ),
+            frappe.ValidationError,
+        )
+    if bool(actual_taxable) != bool(actual_isr):
+        frappe.throw(
+            _("Completa tanto la base sujeta como el ISR realmente retenido en esta cuota."),
+            frappe.ValidationError,
+        )
+
+    if actual_isr:
+        category = configured["category"]
+        rate = configured["rate"]
+        if not category or configured["ISR"] <= 0 or not is_valid_retention_rate(category, rate):
+            frappe.throw(
+                _("La factura {0} no tiene una categoría/tasa ISR nativa válida para validar el importe real.").format(
+                    invoice_name
+                ),
+                frappe.ValidationError,
+            )
+        remaining_isr = max(configured["ISR"] - previous["ISR"], Decimal("0.00"))
+        remaining_taxable = max(configured["taxable"] - previous["taxable"], Decimal("0.00"))
+        if actual_isr > remaining_isr + CENT:
+            frappe.throw(
+                _("El ISR real de esta cuota excede el saldo configurado para la factura {0}.").format(invoice_name),
+                frappe.ValidationError,
+            )
+        if actual_taxable > remaining_taxable + CENT:
+            frappe.throw(
+                _("La base ISR real de esta cuota excede el saldo sujeto configurado para la factura {0}.").format(
+                    invoice_name
+                ),
+                frappe.ValidationError,
+            )
+        expected_isr = _money(actual_taxable * rate)
+        if abs(expected_isr - actual_isr) > CENT * 2:
+            frappe.throw(
+                _("El ISR real no concuerda con la base y tasa de la categoría nativa configurada para {0}.").format(
+                    invoice_name
+                ),
+                frappe.ValidationError,
+            )
+
+    if actual_itbis:
+        remaining_itbis = max(configured["ITBIS"] - previous["ITBIS"], Decimal("0.00"))
+        if configured["ITBIS"] <= 0 or actual_itbis > remaining_itbis + CENT:
+            frappe.throw(
+                _("El ITBIS real de esta cuota excede el saldo configurado para la factura {0}.").format(invoice_name),
+                frappe.ValidationError,
+            )
+
+
+def _posted_actual_invoice_withholdings(invoice_name, exclude_payment_entry=None, company=None):
+    reference_meta = frappe.get_meta("Payment Entry Reference")
+    required_fields = (
+        "dgii_actual_withholdings_confirmed",
+        "dgii_ir17_actual_taxable_amount",
+        "dgii_ir17_actual_withheld_amount",
+        "dgii_itbis_actual_withheld_amount",
+    )
+    if not all(reference_meta.has_field(fieldname) for fieldname in required_fields):
+        return {"taxable": Decimal("0.00"), "ISR": Decimal("0.00"), "ITBIS": Decimal("0.00")}
+    if hasattr(frappe.db, "sql"):
+        rows = frappe.db.sql(
+            """
+            SELECT per.parent,
+                   per.dgii_ir17_actual_taxable_amount AS taxable,
+                   per.dgii_ir17_actual_withheld_amount AS isr,
+                   per.dgii_itbis_actual_withheld_amount AS itbis
+            FROM `tabPayment Entry Reference` per
+            INNER JOIN `tabPayment Entry` pe ON pe.name = per.parent
+            WHERE per.parenttype = 'Payment Entry'
+              AND per.docstatus = 1
+              AND per.reference_doctype = 'Purchase Invoice'
+              AND per.reference_name = %s
+              AND per.dgii_actual_withholdings_confirmed = 1
+              AND pe.company = %s
+              AND pe.docstatus = 1
+              AND pe.payment_type = 'Pay'
+              AND pe.name != %s
+            FOR UPDATE
+            """,
+            (invoice_name, company, exclude_payment_entry or ""),
+            as_dict=True,
+        )
+        return {
+            "taxable": sum((_as_decimal(row.taxable) for row in rows), Decimal("0.00")),
+            "ISR": sum((_as_decimal(row.isr) for row in rows), Decimal("0.00")),
+            "ITBIS": sum((_as_decimal(row.itbis) for row in rows), Decimal("0.00")),
+        }
+
+    references = frappe.get_all(
+        "Payment Entry Reference",
+        filters={
+            "parenttype": "Payment Entry",
+            "docstatus": 1,
+            "reference_doctype": "Purchase Invoice",
+            "reference_name": invoice_name,
+            "dgii_actual_withholdings_confirmed": 1,
+        },
+        fields=[
+            "parent",
+            "dgii_ir17_actual_taxable_amount",
+            "dgii_ir17_actual_withheld_amount",
+            "dgii_itbis_actual_withheld_amount",
+        ],
+    )
+    parent_names = list({row.parent for row in references if row.parent != exclude_payment_entry})
+    if not parent_names:
+        return {"taxable": Decimal("0.00"), "ISR": Decimal("0.00"), "ITBIS": Decimal("0.00")}
+    valid_parents = set(
+        frappe.get_all(
+            "Payment Entry",
+            filters={"name": ["in", parent_names], "company": company, "docstatus": 1, "payment_type": "Pay"},
+            pluck="name",
+        )
+    )
+    applicable = [row for row in references if row.parent in valid_parents]
+    return {
+        "taxable": sum((_as_decimal(row.get("dgii_ir17_actual_taxable_amount")) for row in applicable), Decimal("0.00")),
+        "ISR": sum((_as_decimal(row.get("dgii_ir17_actual_withheld_amount")) for row in applicable), Decimal("0.00")),
+        "ITBIS": sum((_as_decimal(row.get("dgii_itbis_actual_withheld_amount")) for row in applicable), Decimal("0.00")),
+    }
+
+
 def _invoice_total_in_party_currency(invoice, payment):
     total = _as_decimal(invoice.get("grand_total"))
     invoice_currency = invoice.get("currency")
@@ -515,6 +691,10 @@ def _set_doc_value(doc, fieldname, value):
         doc[fieldname] = value
     else:
         setattr(doc, fieldname, value)
+
+
+def _is_checked(value):
+    return str(value or "").strip().casefold() in {"1", "true", "yes", "on"}
 
 
 def _money(value):

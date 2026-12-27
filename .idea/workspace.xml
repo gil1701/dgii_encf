@@ -14,13 +14,21 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add services-only, goods-only, and mixed profiles, with synthetic service withholdings for XML testing. Resolve tax indicators from company-specific item tax templates and show selected items in the simulation result. Update usage guidance, regression tests, and IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_settings.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_test_simulator.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_test_simulator.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_withholding.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -49,23 +57,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000000219043" />
-      <entry key="MS500" value="1.0082159888409357" />
-      <entry key="S2" value="1.7612029137474572" />
-      <entry key="S5" value="4.427291750179398" />
-      <entry key="S10" value="9.057721058503288" />
-      <entry key="S30" value="25.613288752612668" />
-      <entry key="S60" value="41.70363342638434" />
-      <entry key="M2" value="56.92668345605435" />
-      <entry key="M5" value="71.42323698357401" />
-      <entry key="M10" value="82.43462730710596" />
-      <entry key="M15" value="90.93608778951162" />
-      <entry key="M30" value="107.6237548756182" />
-      <entry key="H1" value="122.58081655824927" />
-      <entry key="H2" value="134.72735997971589" />
-      <entry key="H4" value="151.3506002583171" />
-      <entry key="D1" value="574.6239591026614" />
-      <entry key="W1" value="6267.342004756771" />
+      <entry key="MS100" value="1.0031303632007211" />
+      <entry key="MS500" value="1.4021886497575864" />
+      <entry key="S2" value="3.6423475580287215" />
+      <entry key="S5" value="8.042477463206001" />
+      <entry key="S10" value="13.699864006349472" />
+      <entry key="S30" value="24.034304988063404" />
+      <entry key="S60" value="28.796733582945823" />
+      <entry key="M2" value="32.632719533854726" />
+      <entry key="M5" value="40.209775347608" />
+      <entry key="M10" value="53.52442164535144" />
+      <entry key="M15" value="69.86339122240096" />
+      <entry key="M30" value="115.21356816892227" />
+      <entry key="H1" value="168.34005843889227" />
+      <entry key="H2" value="212.81451765387413" />
+      <entry key="H4" value="250.085369324931" />
+      <entry key="D1" value="686.7858863831619" />
+      <entry key="W1" value="6373.061883867014" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -79,31 +87,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="2.804884581313875E-196" />
-      <entry key="H1" value="2.368494178714087E-98" />
-      <entry key="H2" value="2.176462131530157E-49" />
-      <entry key="H4" value="6.59766931984469E-25" />
-      <entry key="D1" value="1.662481236297793E-4" />
-      <entry key="W1" value="0.5225571783506677" />
+      <entry key="M30" value="9.046592587196657E-197" />
+      <entry key="H1" value="1.3451085717951584E-98" />
+      <entry key="H2" value="1.6401879787149192E-49" />
+      <entry key="H4" value="5.727456497784943E-25" />
+      <entry key="D1" value="1.623747996009179E-4" />
+      <entry key="W1" value="0.5208003037181939" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9659363289461511" />
-      <entry key="MS500" value="1.0012617173109717" />
-      <entry key="S2" value="1.7582176782616672" />
-      <entry key="S5" value="4.42419635537754" />
-      <entry key="S10" value="9.054411549154578" />
-      <entry key="S30" value="25.609934010966757" />
-      <entry key="S60" value="41.7008238565373" />
-      <entry key="M2" value="56.92473750191833" />
-      <entry key="M5" value="71.4222473346999" />
-      <entry key="M10" value="82.43403649976077" />
-      <entry key="M15" value="90.93563427484357" />
-      <entry key="M30" value="107.62345868334127" />
-      <entry key="H1" value="122.58063243683704" />
-      <entry key="H2" value="134.72725279847558" />
-      <entry key="H4" value="151.3505379007152" />
-      <entry key="D1" value="574.6240846633277" />
-      <entry key="W1" value="6267.864505578887" />
+      <entry key="MS100" value="0.9490397496358013" />
+      <entry key="MS500" value="1.387200272803357" />
+      <entry key="S2" value="3.6319803570924525" />
+      <entry key="S5" value="8.033228752928359" />
+      <entry key="S10" value="13.692227896087207" />
+      <entry key="S30" value="24.030031252426234" />
+      <entry key="S60" value="28.794208062910737" />
+      <entry key="M2" value="32.63130007554922" />
+      <entry key="M5" value="40.20908032223274" />
+      <entry key="M10" value="53.52394710991165" />
+      <entry key="M15" value="69.86296091221007" />
+      <entry key="M30" value="115.2131853526462" />
+      <entry key="H1" value="168.33976285034595" />
+      <entry key="H2" value="212.8143243560008" />
+      <entry key="H4" value="250.08525380684353" />
+      <entry key="D1" value="686.7859979890648" />
+      <entry key="W1" value="6373.582626407548" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -209,14 +217,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-    </task>
-    <task id="LOCAL-00009" summary="Implementa reportes fiscales DGII 606/607&#10;&#10;Agrega generación y validación de TXT para los formatos 606 y 607, con carga de facturas, campos fiscales y ajustes manuales de reporte.&#10;&#10;Clasifica y valida formas de pago contra cuentas contables configuradas, e incorpora reparación de clasificaciones de pagos POS.&#10;&#10;Añade el módulo, formularios e interfaz de Reportes Fiscales; actualiza documentación, empaquetado, fixtures, traducciones y pruebas. Ajusta también la configuración del proyecto en `.idea`.">
-      <option name="closed" value="true" />
-      <created>1796379973816</created>
-      <option name="number" value="00009" />
-      <option name="presentableId" value="LOCAL-00009" />
-      <option name="project" value="LOCAL" />
-      <updated>1796379973816</updated>
+      <workItem from="1798368094244" duration="4617000" />
     </task>
     <task id="LOCAL-00010" summary="Corrige la conciliación de pagos redondeados en reportes 606&#10;&#10;Valida los ajustes de redondeo de ERPNext y concilia los pagos con el total redondeado en el 606, sin alterar el 607.&#10;&#10;Incluye módulos Python en la distribución del paquete y documenta la regla; agrega pruebas para ajustes válidos, inválidos y moneda extranjera.  &#10;Actualiza `.idea/workspace.xml`.">
       <option name="closed" value="true" />
@@ -602,15 +603,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798337237694</updated>
     </task>
-    <option name="localTasksCounter" value="58" />
+    <task id="LOCAL-00058" summary="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798368114773</created>
+      <option name="number" value="00058" />
+      <option name="presentableId" value="LOCAL-00058" />
+      <option name="project" value="LOCAL" />
+      <updated>1798368114773</updated>
+    </task>
+    <option name="localTasksCounter" value="59" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
-    <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata." />
     <MESSAGE value="fix: support traditional NCF references for e-CF credit notes&#10;&#10;Keep returns without fiscal references as native accounting returns without reserving a sequence or creating an ECF Document. Validate original invoices and their e-CF or traditional NCF references, and include the original number, date, and amount in e-CF 34. Prefer saved buyer identity in generated XML, update the testing guide and integration plan, add regression coverage, and refresh workspace metadata." />
     <MESSAGE value="feat: add annual IR-2 workpaper&#10;&#10;Add account mapping and annual workpaper DocTypes with ledger balance summaries, account details, and unmapped-account tracking. Link the forms from Fiscal Reports, include them in installation and packaging, and document the workflow with regression coverage.&#10;&#10;Ignore disabled item tax templates when resolving group defaults, and let existing item tax templates with a tax category suppress automatic defaults." />
     <MESSAGE value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
@@ -634,7 +641,9 @@
     <MESSAGE value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
     <MESSAGE value="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata." />
     <MESSAGE value="feat: add DGII taxpayer directory and explicit withholding reporting&#10;&#10;Add a private, searchable taxpayer directory with scheduled/manual updates and large-file uploads. Record 607 withholdings per received invoice payment and report explicit period amounts in 606/607 without estimating; allow prior-period invoices when a period includes a recorded withholding. Add directory navigation, translations, hooks, regression coverage, documentation, and the ERP host to the provider mock allowlist." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add DGII taxpayer directory and explicit withholding reporting&#10;&#10;Add a private, searchable taxpayer directory with scheduled/manual updates and large-file uploads. Record 607 withholdings per received invoice payment and report explicit period amounts in 606/607 without estimating; allow prior-period invoices when a period includes a recorded withholding. Add directory navigation, translations, hooks, regression coverage, documentation, and the ERP host to the provider mock allowlist." />
+    <MESSAGE value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add services-only, goods-only, and mixed profiles, with synthetic service withholdings for XML testing. Resolve tax indicators from company-specific item tax templates and show selected items in the simulation result. Update usage guidance, regression tests, and IDE workspace metadata." />
+    <MESSAGE value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
