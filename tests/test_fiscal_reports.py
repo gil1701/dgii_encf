@@ -127,6 +127,23 @@ class FiscalReportDeletionTests(unittest.TestCase):
 
 
 class FiscalReportTextTests(unittest.TestCase):
+    def test_606_tax_code_003_is_classified_as_isc(self):
+        totals = _tax_totals(
+            {
+                "conversion_rate": "1",
+                "taxes": [
+                    {
+                        "description": "Servicios de seguros en general",
+                        "tax_amount": "16.00",
+                        "dgii_additional_tax_code": "003 - Impuesto Selectivo al Consumo",
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(totals["isc"], Decimal("16.00"))
+        self.assertEqual(totals["other"], Decimal("0.00"))
+
     def test_606_tax_totals_keep_itbis_charge_when_description_says_retention(self):
         totals = _tax_totals(
             {

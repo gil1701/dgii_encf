@@ -1152,7 +1152,12 @@ def _tax_totals(invoice):
         code = _tax_code(tax.get("dgii_additional_tax_code"))
         if code == "001" or "propina" in description:
             result["legal_tip"] += amount
-        elif code == "004" or code and 6 <= int(code) <= 39 or "isc" in description or "selectivo" in description:
+        elif (
+            code in {"003", "004"}
+            or code and 6 <= int(code) <= 39
+            or "isc" in description
+            or "selectivo" in description
+        ):
             result["isc"] += amount
         elif code or amount:
             result["other"] += amount
