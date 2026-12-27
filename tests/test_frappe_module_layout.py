@@ -45,6 +45,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "DGII Fiscal Report IR17 Payment",
                     "DGII IR1 Account Mapping",
                     "DGII IR1 Account Mapping Line",
+                    "DGII IR1 Workpaper",
+                    "DGII IR1 Workpaper Line",
+                    "DGII IR1 Workpaper Account",
+                    "DGII IR1 Unmapped Account",
                     "DGII IR2 Account Mapping",
                     "DGII IR2 Account Mapping Line",
                     "DGII IR2 Catalog Line",
@@ -88,6 +92,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "DGII Fiscal Report IR17 Payment": "Pago aplicado IR-17",
                 "DGII IR1 Account Mapping": "Mapeo de cuentas IR-1",
                 "DGII IR1 Account Mapping Line": "Cuenta y partida IR-1",
+                "DGII IR1 Workpaper": "Papel de trabajo anual IR-1",
+                "DGII IR1 Workpaper Line": "Casilla del papel de trabajo IR-1",
+                "DGII IR1 Workpaper Account": "Cuenta incluida en papel IR-1",
+                "DGII IR1 Unmapped Account": "Cuenta sin mapear IR-1",
                 "DGII IR2 Account Mapping": "Mapeo de cuentas IR-2",
                 "DGII IR2 Account Mapping Line": "Cuenta y partida IR-2",
                 "DGII IR2 Catalog Line": "Catálogo de partidas IR-2",
@@ -209,6 +217,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         }
         self.assertLessEqual(workspace_links, installed_doctypes)
         self.assertIn("DGII Taxpayer Directory", hook_values["doctype_js"])
+        self.assertIn("DGII IR1 Workpaper", hook_values["doctype_js"])
         self.assertIn(
             "/assets/dgii_encf/js/dgii_taxpayer_lookup.js",
             hook_values["app_include_js"],
@@ -350,6 +359,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ir17_format = next(item for item in print_formats if item["name"] == "DGII IR-17 Papel de Trabajo")
         self.assertEqual(ir17_format["doc_type"], "DGII Fiscal Report IR17")
         self.assertIn("ir17_workpaper_print_html(doc.name)", ir17_format["html"])
+        ir1_format = next(item for item in print_formats if item["name"] == "DGII IR-1 Papel de Trabajo")
+        self.assertEqual(ir1_format["doc_type"], "DGII IR1 Workpaper")
+        self.assertIn("ir1_workpaper_print_html(doc.name)", ir1_format["html"])
 
         ir17_doctypes = app_package / "dgii_fiscal_reports" / "doctype"
         self.assertEqual(
@@ -846,6 +858,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(fiscal_links[2]["link_type"], "DocType")
         sidebar_links = {item.get("link_to") for item in sidebar_items}
         self.assertIn("DGII IR1 Account Mapping", sidebar_links)
+        self.assertIn("DGII IR1 Workpaper", sidebar_links)
         self.assertEqual(fiscal_links[4]["link_to"], "DGII IR2 Account Mapping")
         self.assertEqual(fiscal_links[5]["link_to"], "DGII IR2 Workpaper")
 
@@ -875,6 +888,19 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ir17_printing = module_path / "ir17_printing.py"
         self.assertTrue(ir17_printing.is_file())
         self.assertIn("def render_ir17_workpaper_html", ir17_printing.read_text(encoding="utf-8"))
+        ir1_reporting = (module_path / "ir1_reporting.py").read_text(encoding="utf-8")
+        self.assertIn("def build_ir1_workpaper", ir1_reporting)
+        self.assertIn("IR1_TOTAL_FORMULAS", ir1_reporting)
+        ir1_controller = (
+            module_path / "doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def load_ir1_workpaper", ir1_controller)
+        self.assertIn("def ir1_workpaper_print_html", ir1_controller)
+        ir1_workpaper_doctype = json.loads(
+            (module_path / "doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("irb_line_rows", {field["fieldname"] for field in ir1_workpaper_doctype["fields"]})
+        self.assertIn("ira_line_rows", {field["fieldname"] for field in ir1_workpaper_doctype["fields"]})
 
         report_module = (module_path / "doctype/dgii_fiscal_report/dgii_fiscal_report.py").read_text(encoding="utf-8")
         self.assertIn("def load_report_documents", report_module)

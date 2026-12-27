@@ -13,6 +13,7 @@ from dgii_encf.dgii_fiscal_reports.ir1_account_mapping import (
 	validate_ir1_line_catalog_rows,
 	validate_ir1_account_mapping_rows,
 )
+from dgii_encf.dgii_fiscal_reports.ir1_catalog import get_ir1_line
 
 
 class IR1AccountMappingTests(unittest.TestCase):
@@ -41,12 +42,12 @@ class IR1AccountMappingTests(unittest.TestCase):
 			[
 				{"account": "Cash", "annex_code": "IRA", "line_code": "1", "line_label": "Efectivo"},
 				{"account": "Sales", "annex_code": "IRB", "line_code": "1", "line_label": "Ingresos"},
-				{"account": "Cost of Goods Sold", "annex_code": "IRB", "line_code": "2", "line_label": "Costos"},
+				{"account": "Inventory", "annex_code": "IRB", "line_code": "15", "line_label": "INVENTARIO INICIAL"},
 			],
 			{
 				"Cash": {"company": "Persona", "root_type": "Asset", "is_group": 0},
 				"Sales": {"company": "Persona", "root_type": "Income", "is_group": 0},
-				"Cost of Goods Sold": {"company": "Persona", "root_type": "Expense", "is_group": 0},
+				"Inventory": {"company": "Persona", "root_type": "Expense", "is_group": 0},
 			},
 			"Persona",
 		)
@@ -179,6 +180,25 @@ class IR1AccountMappingTests(unittest.TestCase):
 		)
 		self.assertEqual(mapping.permission_type, "read")
 
+	def test_mapping_rejects_formula_lines_and_incompatible_ira_root_types(self):
+		line = get_ir1_line("IR-1-2018", "IRB", "14")
+		with self.assertRaisesRegex(ValueError, "casilla IRB 14 es calculada"):
+			validate_ir1_account_mapping_rows(
+				[{"account": "Income Total", "annex_code": "IRB", "line_code": "14", "line_label": line["label"]}],
+				{"Income Total": {"company": "Persona", "root_type": "Income", "is_group": 0}},
+				"Persona",
+				catalog_version="IR-1-2018",
+			)
+
+		line = get_ir1_line("IR-1-2018", "IRA", "1")
+		with self.assertRaisesRegex(ValueError, "no corresponde al tipo de cuenta Equity"):
+			validate_ir1_account_mapping_rows(
+				[{"account": "Equity", "annex_code": "IRA", "line_code": "1", "line_label": line["label"]}],
+				{"Equity": {"company": "Persona", "root_type": "Equity", "is_group": 0}},
+				"Persona",
+				catalog_version="IR-1-2018",
+			)
+
 	def test_line_options_load_all_official_items_for_the_selected_version_without_duplicates(self):
 		class MappingDocument:
 			catalog_version = "IR-1-2018"
@@ -198,9 +218,10 @@ class IR1AccountMappingTests(unittest.TestCase):
 		with patch.object(account_mapping.frappe, "get_doc", return_value=mapping):
 			options = get_ir1_line_options("DFR-IR1-MAP-2026-00001", "IRB")
 
-		self.assertEqual(len(options), 67)
-		self.assertEqual(len({row["line_code"] for row in options}), 67)
+		self.assertEqual(len(options), 57)
+		self.assertEqual(len({row["line_code"] for row in options}), 57)
 		self.assertEqual(options[8], {"line_code": "9", "line_label": "INGRESOS POR SALARIOS"})
+		self.assertNotIn("14", {row["line_code"] for row in options})
 
 	def test_account_form_accepts_official_line_from_selected_mapping_version(self):
 		account = {

@@ -112,6 +112,7 @@ class DGIIIR1AccountMapping(Document):
 				[row.as_dict() for row in self.get("accounts") or []],
 				account_details,
 				self.company,
+				catalog_version=self.catalog_version if self.catalog_version in get_supported_ir1_versions() else None,
 			)
 		except ValueError as error:
 			frappe.throw(_(str(error)))

@@ -57,6 +57,19 @@
  },
  {
   "doctype": "Print Format",
+  "name": "DGII IR-1 Papel de Trabajo",
+  "doc_type": "DGII IR1 Workpaper",
+  "module": "dgii_encf",
+  "standard": "No",
+  "custom_format": 1,
+  "print_format_type": "Jinja",
+  "raw_printing": 0,
+  "disabled": 0,
+  "html": "{{ ir1_workpaper_print_html(doc.name) }}",
+  "css": ""
+ },
+ {
+  "doctype": "Print Format",
   "name": "DGII e-CF Secuencia autorizada",
   "doc_type": "ECF Sequence",
   "module": "dgii_encf",

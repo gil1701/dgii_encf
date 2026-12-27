@@ -38,6 +38,16 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Papel de trabajo anual IR-1",
+   "link_count": 0,
+   "link_to": "DGII IR1 Workpaper",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Mapeo de cuentas IR-2 (RNC)",
    "link_count": 0,
    "link_to": "DGII IR2 Account Mapping",

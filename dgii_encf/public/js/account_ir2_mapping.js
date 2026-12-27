@@ -14,6 +14,26 @@ const IR1_FIELDS = [
 	"dgii_ir1_line_code",
 	"dgii_ir1_line_label",
 ];
+const IR1_FORMULA_LINES = {
+	"IR-1-2018": {
+		IRA: ["17", "21", "28"],
+		IRB: ["14", "20", "27", "36", "45", "51", "55", "63", "66", "67"],
+	},
+	"IR-1-2017": {
+		IRA: ["17", "21", "28"],
+		IRB: ["9", "14", "15", "21", "28", "37", "46", "52", "56", "64", "68", "69"],
+	},
+};
+
+function get_ir1_catalog_filters(version, annex) {
+	const filters = {
+		form_version: version || "__select_mapping__",
+		annex_code: annex || "__select_annex__",
+	};
+	const calculatedLines = IR1_FORMULA_LINES[version]?.[annex] || [];
+	if (calculatedLines.length) filters.line_code = ["not in", calculatedLines];
+	return filters;
+}
 
 function toggle_ir2_fields(frm, visible) {
 	IR2_FIELDS.forEach((fieldname) => frm.toggle_display(fieldname, visible));
@@ -144,10 +164,7 @@ frappe.ui.form.on("Account", {
 			filters: { company: frm.doc.company || "__select_company__" },
 		}));
 		frm.set_query("dgii_ir1_catalog_line", () => ({
-			filters: {
-				form_version: frm.__ir1_form_version || "__select_mapping__",
-				annex_code: frm.doc.dgii_ir1_annex_code || "__select_annex__",
-			},
+			filters: get_ir1_catalog_filters(frm.__ir1_form_version, frm.doc.dgii_ir1_annex_code),
 		}));
 		frm.set_query("dgii_ir2_account_mapping", () => ({
 			filters: { company: frm.doc.company },

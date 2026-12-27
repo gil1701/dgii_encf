@@ -31,10 +31,10 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 31)
+        self.assertEqual(result["doctypes"], 35)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 5)
-        self.assertGreaterEqual(database.exists.call_count, 31 + result["custom_fields"] + 5)
+        self.assertEqual(result["print_formats"], 6)
+        self.assertGreaterEqual(database.exists.call_count, 35 + result["custom_fields"] + 6)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -44,6 +44,10 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "DGII IR1 Account Mapping Line"),
             ("DocType", "DGII IR1 Account Mapping Catalog Line"),
             ("DocType", "DGII IR1 Catalog Line"),
+            ("DocType", "DGII IR1 Workpaper"),
+            ("DocType", "DGII IR1 Workpaper Line"),
+            ("DocType", "DGII IR1 Workpaper Account"),
+            ("DocType", "DGII IR1 Unmapped Account"),
             ("DocType", "DGII IR2 Account Mapping"),
             ("DocType", "DGII IR2 Account Mapping Line"),
             ("DocType", "DGII IR2 Catalog Line"),
@@ -66,6 +70,7 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Print Format", "DGII e-CF RI"),
             ("Print Format", "DGII e-CF envío diferido temporal"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
+            ("Print Format", "DGII IR-1 Papel de Trabajo"),
             ("Print Format", "DGII e-CF Secuencia autorizada"),
         }
         database = SimpleNamespace(
@@ -103,11 +108,16 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII e-CF RI",
             "DGII e-CF envío diferido temporal",
             "DGII IR-17 Papel de Trabajo",
+            "DGII IR-1 Papel de Trabajo",
             "DGII e-CF Secuencia autorizada",
             "DGII IR1 Account Mapping",
             "DGII IR1 Account Mapping Line",
             "DGII IR1 Account Mapping Catalog Line",
             "DGII IR1 Catalog Line",
+            "DGII IR1 Workpaper",
+            "DGII IR1 Workpaper Line",
+            "DGII IR1 Workpaper Account",
+            "DGII IR1 Unmapped Account",
             "DGII IR2 Account Mapping",
             "DGII IR2 Account Mapping Line",
             "DGII IR2 Catalog Line",

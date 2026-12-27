@@ -7,6 +7,10 @@ from dgii_encf.dgii_fiscal_reports.ir1_catalog import (
 	iter_ir1_catalog_lines,
 	validate_ir1_catalog_line,
 )
+from dgii_encf.dgii_fiscal_reports.ir1_reporting import (
+	expected_ir1_root_type,
+	is_calculated_ir1_line,
+)
 
 
 BALANCE_SHEET_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
@@ -69,6 +73,8 @@ def validate_ir1_account_line_selection(selection, catalog_rows, mapping_rows=No
 	line_label = _clean(_get(selection, "line_label"))
 	if catalog_version:
 		line = validate_ir1_catalog_line(catalog_version, annex_code, line_code, line_label)
+		if is_calculated_ir1_line(catalog_version, annex_code, line_code):
+			raise ValueError(f"La casilla {annex_code} {line_code} es calculada y no admite cuentas mapeadas.")
 		return line
 	if annex_code not in IR1_ANNEXES:
 		raise ValueError("El anexo IR-1 debe ser IRA o IRB.")
@@ -89,6 +95,8 @@ def validate_ir1_account_line_selection(selection, catalog_rows, mapping_rows=No
 		raise ValueError(f"El código de partida {line_code} no está disponible en el catálogo {annex_code}.")
 	if line_label != available[line_code]:
 		raise ValueError(f"La descripción de la partida {annex_code} {line_code} no coincide con la opción configurada.")
+	if is_calculated_ir1_line(catalog_version, annex_code, line_code):
+		raise ValueError(f"La casilla {annex_code} {line_code} es calculada y no admite cuentas mapeadas.")
 
 
 @frappe.whitelist()
@@ -104,7 +112,9 @@ def get_ir1_line_options(mapping_name, annex_code):
 	catalog_version = _clean(_get(mapping, "catalog_version"))
 	if catalog_version in get_supported_ir1_versions():
 		for row in iter_ir1_catalog_lines(catalog_version):
-			if row["annex_code"] == annex_code:
+			if row["annex_code"] == annex_code and not is_calculated_ir1_line(
+				catalog_version, annex_code, row["line_code"]
+			):
 				options.setdefault(row["line_code"], row["line_label"])
 
 	for source in (mapping.get("line_catalog") or [], mapping.get("accounts") or []):
@@ -113,7 +123,7 @@ def get_ir1_line_options(mapping_name, annex_code):
 				continue
 			line_code = _clean(_get(row, "line_code"))
 			line_label = _clean(_get(row, "line_label"))
-			if line_code and line_label:
+			if line_code and line_label and not is_calculated_ir1_line(catalog_version, annex_code, line_code):
 				options.setdefault(line_code, line_label)
 
 	return [
@@ -122,7 +132,7 @@ def get_ir1_line_options(mapping_name, annex_code):
 	]
 
 
-def validate_ir1_account_mapping_rows(mapping_rows, account_details, company):
+def validate_ir1_account_mapping_rows(mapping_rows, account_details, company, catalog_version=None):
 	"""Validate IR-1 account mappings without assuming official line codes."""
 	seen_accounts = set()
 	line_labels = {}
@@ -136,6 +146,8 @@ def validate_ir1_account_mapping_rows(mapping_rows, account_details, company):
 			raise ValueError("Cada mapeo IR-1 debe incluir cuenta, código y descripción de partida.")
 		if annex_code not in IR1_ANNEXES:
 			raise ValueError("El anexo IR-1 debe ser IRA o IRB.")
+		if is_calculated_ir1_line(catalog_version, annex_code, line_code):
+			raise ValueError(f"La casilla {annex_code} {line_code} es calculada y no admite cuentas mapeadas.")
 		if account in seen_accounts:
 			raise ValueError(f"La cuenta {account} no puede asignarse a más de una partida.")
 		seen_accounts.add(account)
@@ -147,10 +159,12 @@ def validate_ir1_account_mapping_rows(mapping_rows, account_details, company):
 			raise ValueError(f"No se pueden mapear cuentas agrupadoras: {account}.")
 
 		root_type = _clean(_get(account_detail, "root_type"))
+		expected_root_type = expected_ir1_root_type(annex_code, line_code)
 		allowed_root_types = BALANCE_SHEET_ROOT_TYPES if annex_code == "IRA" else INCOME_STATEMENT_ROOT_TYPES
-		if root_type not in allowed_root_types:
+		if root_type not in allowed_root_types or expected_root_type and root_type != expected_root_type:
 			raise ValueError(
-				f"El anexo {annex_code} no corresponde al tipo de cuenta {root_type or '(sin tipo)'} de {account}."
+				f"El anexo o casilla {annex_code} {line_code} no corresponde al tipo de cuenta "
+				f"{root_type or '(sin tipo)'} de {account}."
 			)
 
 		line_key = (annex_code, line_code)

@@ -47,6 +47,7 @@ jinja = {
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
         "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
+        "dgii_encf.dgii_fiscal_reports.doctype.dgii_ir1_workpaper.dgii_ir1_workpaper.ir1_workpaper_print_html",
     ],
 }
 
@@ -74,6 +75,7 @@ doctype_js = {
     "DGII IR1 Account Mapping": "public/js/dgii_ir1_account_mapping.js",
     "DGII IR2 Account Mapping": "public/js/dgii_ir2_account_mapping.js",
     "DGII IR2 Workpaper": "public/js/dgii_ir2_workpaper.js",
+    "DGII IR1 Workpaper": "public/js/dgii_ir1_workpaper.js",
     "Account": "public/js/account_ir2_mapping.js",
 }
 
@@ -293,6 +295,7 @@ fixtures = [
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
                     "DGII IR-17 Papel de Trabajo",
+                    "DGII IR-1 Papel de Trabajo",
                     "DGII e-CF Secuencia autorizada",
                 ],
             ]

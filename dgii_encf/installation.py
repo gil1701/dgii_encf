@@ -21,6 +21,7 @@ PRINT_FORMATS = (
     "DGII e-CF recibido RI",
     "DGII e-CF envío diferido temporal",
     "DGII IR-17 Papel de Trabajo",
+    "DGII IR-1 Papel de Trabajo",
     "DGII e-CF Secuencia autorizada",
 )
 REQUIRED_DOCTYPES = {
@@ -54,6 +55,10 @@ REQUIRED_DOCTYPES = {
     "DGII IR2 Workpaper Line",
     "DGII IR2 Workpaper Account",
     "DGII IR2 Unmapped Account",
+    "DGII IR1 Workpaper",
+    "DGII IR1 Workpaper Line",
+    "DGII IR1 Workpaper Account",
+    "DGII IR1 Unmapped Account",
 }
 REQUIRED_DOCTYPE_FIELDS = {
     "ECF Sequence": {"description"},

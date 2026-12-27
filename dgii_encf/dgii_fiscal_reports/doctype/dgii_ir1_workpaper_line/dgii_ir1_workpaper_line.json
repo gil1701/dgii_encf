@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["annex_code", "line_code", "line_label", "account_count", "amount", "is_calculated"],
+ "fields": [
+  {"fieldname":"annex_code","fieldtype":"Data","in_list_view":1,"label":"Anexo","read_only":1},
+  {"fieldname":"line_code","fieldtype":"Data","in_list_view":1,"label":"Casilla","read_only":1},
+  {"fieldname":"line_label","fieldtype":"Data","in_list_view":1,"label":"Descripción oficial","read_only":1},
+  {"fieldname":"account_count","fieldtype":"Int","in_list_view":1,"label":"Cuentas agrupadas","read_only":1},
+  {"fieldname":"amount","fieldtype":"Currency","in_list_view":1,"label":"Importe de revisión","options":"currency","read_only":1},
+  {"fieldname":"is_calculated","fieldtype":"Check","in_list_view":1,"label":"Total calculado","read_only":1}
+ ],
+ "istable": 1,
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR1 Workpaper Line",
+ "permissions": []
+}

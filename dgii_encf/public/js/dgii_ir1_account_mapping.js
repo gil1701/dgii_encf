@@ -1,3 +1,24 @@
+const IR1_FORMULA_LINES = {
+	"IR-1-2018": {
+		IRA: ["17", "21", "28"],
+		IRB: ["14", "20", "27", "36", "45", "51", "55", "63", "66", "67"],
+	},
+	"IR-1-2017": {
+		IRA: ["17", "21", "28"],
+		IRB: ["9", "14", "15", "21", "28", "37", "46", "52", "56", "64", "68", "69"],
+	},
+};
+
+function get_ir1_line_filters(version, annex) {
+	const filters = {
+		form_version: version || "__unsupported__",
+		annex_code: annex || "__select_annex__",
+	};
+	const calculatedLines = IR1_FORMULA_LINES[version]?.[annex] || [];
+	if (calculatedLines.length) filters.line_code = ["not in", calculatedLines];
+	return filters;
+}
+
 frappe.ui.form.on("DGII IR1 Account Mapping", {
 	setup(frm) {
 		frm.set_query("account", "accounts", () => ({
@@ -9,10 +30,7 @@ frappe.ui.form.on("DGII IR1 Account Mapping", {
 		frm.set_query("line_catalog", "accounts", (doc, cdt, cdn) => {
 			const row = locals[cdt][cdn];
 			return {
-				filters: {
-					form_version: doc.catalog_version || doc.form_version || "__unsupported__",
-					annex_code: row.annex_code || "__select_annex__",
-				},
+				filters: get_ir1_line_filters(doc.catalog_version || doc.form_version, row.annex_code),
 			};
 		});
 	},

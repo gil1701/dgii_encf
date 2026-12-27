@@ -10,6 +10,10 @@ IR1_DOCTYPES = (
 	"DGII IR1 Account Mapping Line",
 	"DGII IR1 Account Mapping Catalog Line",
 	"DGII IR1 Catalog Line",
+	"DGII IR1 Workpaper",
+	"DGII IR1 Workpaper Line",
+	"DGII IR1 Workpaper Account",
+	"DGII IR1 Unmapped Account",
 )
 
 
@@ -97,6 +101,7 @@ class IR1AccountMappingLayoutTests(unittest.TestCase):
 		}
 		self.assertIn("DGII IR1 Account Mapping", workspace_links)
 		self.assertIn("DGII IR2 Account Mapping", workspace_links)
+		self.assertIn("DGII IR1 Workpaper", workspace_links)
 
 		installation_source = (APP_ROOT / "installation.py").read_text(encoding="utf-8")
 		for doctype_name in IR1_DOCTYPES:
@@ -135,7 +140,9 @@ class IR1AccountMappingLayoutTests(unittest.TestCase):
 		self.assertIn('frm.set_query("dgii_ir1_account_mapping"', account_form)
 		self.assertIn('frappe.db.get_list("DGII IR1 Account Mapping Line"', account_form)
 		self.assertIn('frm.set_query("dgii_ir1_catalog_line"', account_form)
-		self.assertIn('form_version: frm.__ir1_form_version', account_form)
+		self.assertIn("get_ir1_catalog_filters(frm.__ir1_form_version", account_form)
+		self.assertIn('"IR-1-2018"', account_form)
+		self.assertIn('"IR-1-2017"', account_form)
 		self.assertIn('"DGII IR1 Catalog Line"', account_form)
 		self.assertIn("dgii_ir1_annex_code(frm)", account_form)
 		self.assertIn("dgii_ir1_catalog_line(frm)", account_form)

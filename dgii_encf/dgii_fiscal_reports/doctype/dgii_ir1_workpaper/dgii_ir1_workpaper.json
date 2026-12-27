@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "DFR-IR1-WP-.YYYY.-.#####",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company", "fiscal_year", "account_mapping", "finance_book", "currency", "form_version",
+  "start_date", "end_date", "section_break_status", "generation_status", "generated_at", "mapping_revision",
+  "mapped_account_count", "unmapped_account_count", "unmapped_line_count", "section_break_irb", "irb_line_rows",
+  "section_break_ira", "ira_line_rows", "section_break_accounts", "account_rows", "section_break_unmapped", "unmapped_rows"
+ ],
+ "fields": [
+  {"fieldname":"company","fieldtype":"Link","label":"Empresa","options":"Company","reqd":1},
+  {"fieldname":"fiscal_year","fieldtype":"Link","label":"Año fiscal","options":"Fiscal Year","reqd":1},
+  {"fieldname":"account_mapping","fieldtype":"Link","label":"Mapeo de cuentas IR-1","options":"DGII IR1 Account Mapping","reqd":1},
+  {"fieldname":"finance_book","fieldtype":"Link","label":"Libro financiero","options":"Finance Book","description":"Vacío usa los asientos del libro financiero predeterminado."},
+  {"fieldname":"currency","fieldtype":"Link","label":"Moneda de la empresa","options":"Currency","read_only":1},
+  {"fieldname":"form_version","fieldtype":"Data","label":"Versión del formulario/catálogo IR-1","read_only":1},
+  {"fieldname":"start_date","fieldtype":"Date","label":"Inicio del período","read_only":1},
+  {"fieldname":"end_date","fieldtype":"Date","label":"Cierre del período","read_only":1},
+  {"fieldname":"section_break_status","fieldtype":"Section Break","label":"Papel de trabajo para revisión"},
+  {"fieldname":"generation_status","fieldtype":"Select","label":"Estado","options":"Borrador\nDatos cargados","default":"Borrador","read_only":1},
+  {"fieldname":"generated_at","fieldtype":"Datetime","label":"Saldos consultados el","read_only":1},
+  {"fieldname":"mapping_revision","fieldtype":"Data","label":"Última modificación del mapeo utilizado","read_only":1},
+  {"fieldname":"mapped_account_count","fieldtype":"Int","label":"Cuentas incluidas en el mapeo","read_only":1},
+  {"fieldname":"unmapped_account_count","fieldtype":"Int","label":"Cuentas con saldo sin clasificar","read_only":1},
+  {"fieldname":"unmapped_line_count","fieldtype":"Int","label":"Casillas sin cuenta asignada","read_only":1},
+  {"fieldname":"section_break_irb","fieldtype":"Section Break","label":"Anexo B — Estado de resultados","description":"Se presenta primero, en el orden indicado por la guía de envío DGII. Los importes son saldos contables mapeados; revisa las cuentas pendientes antes de usarlos."},
+  {"fieldname":"irb_line_rows","fieldtype":"Table","label":"Casillas Anexo B (IRB)","options":"DGII IR1 Workpaper Line","read_only":1},
+  {"fieldname":"section_break_ira","fieldtype":"Section Break","label":"Anexo A — Detalle de bienes","description":"Incluye los saldos de cierre mapeados al catálogo IRA seleccionado."},
+  {"fieldname":"ira_line_rows","fieldtype":"Table","label":"Casillas Anexo A (IRA)","options":"DGII IR1 Workpaper Line","read_only":1},
+  {"fieldname":"section_break_accounts","fieldtype":"Section Break","label":"Detalle de cuentas incluidas"},
+  {"fieldname":"account_rows","fieldtype":"Table","label":"Saldos por cuenta","options":"DGII IR1 Workpaper Account","read_only":1},
+  {"fieldname":"section_break_unmapped","fieldtype":"Section Break","label":"Revisión pendiente: cuentas no mapeadas"},
+  {"fieldname":"unmapped_rows","fieldtype":"Table","label":"Cuentas con saldo sin clasificar","options":"DGII IR1 Unmapped Account","read_only":1}
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "links": [],
+ "module": "dgii_fiscal_reports",
+ "name": "DGII IR1 Workpaper",
+ "permissions": [
+  {"create":1,"delete":0,"read":1,"role":"Accounts User","write":1},
+  {"create":1,"delete":1,"read":1,"role":"Accounts Manager","write":1},
+  {"create":1,"delete":1,"read":1,"role":"System Manager","write":1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

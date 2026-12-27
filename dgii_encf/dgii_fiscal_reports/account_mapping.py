@@ -95,6 +95,7 @@ def validate_account_ir1_mapping(doc, method=None):
 				}
 			},
 			doc.get("company"),
+			catalog_version=catalog_version if catalog_version in get_supported_ir1_versions() else None,
 		)
 	except ValueError as error:
 		frappe.throw(_(str(error)))
