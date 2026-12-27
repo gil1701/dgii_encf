@@ -11,6 +11,7 @@ from dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report
     _get_period_itbis_withheld_amount,
     _get_purchase_invoice_rows,
     _get_sales_invoice_rows,
+    _tax_totals,
     _identification,
     _save_report_attachment,
     _save_report_txt_file,
@@ -126,6 +127,39 @@ class FiscalReportDeletionTests(unittest.TestCase):
 
 
 class FiscalReportTextTests(unittest.TestCase):
+    def test_606_tax_totals_keep_itbis_charge_when_description_says_retention(self):
+        totals = _tax_totals(
+            {
+                "conversion_rate": "1",
+                "taxes": [
+                    {
+                        "account_head": "ITBIS - OPSO",
+                        "description": "Retención 100% ITBIS a Proveedor RST",
+                        "tax_amount": "1789.56",
+                        "add_deduct_tax": "Add",
+                    },
+                    {
+                        "account_head": "230010 - ITBIS retenidos 100% - OPSO",
+                        "description": "ITBIS retenidos 100%",
+                        "tax_amount": "1789.56",
+                        "add_deduct_tax": "Deduct",
+                    },
+                    {
+                        "account_head": "Withholding payable - OPSO",
+                        "description": "Withholding tax",
+                        "tax_amount": "1491.30",
+                        "add_deduct_tax": "Deduct",
+                        "is_tax_withholding_account": 1,
+                        "dgii_withholding_type": "ISR",
+                    },
+                ],
+            }
+        )
+
+        self.assertEqual(totals["itbis"], Decimal("1789.56"))
+        self.assertEqual(totals["itbis_withheld"], Decimal("1789.56"))
+        self.assertEqual(totals["isr_withheld"], Decimal("1491.30"))
+
     def test_606_does_not_estimate_itbis_withholding_for_partial_payment(self):
         amount = _get_period_itbis_withheld_amount([{"amount": "59.00", "itbis_withheld_amount": "0.00"}])
 

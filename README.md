@@ -151,6 +151,8 @@ En cada referencia de compra de un `Payment Entry` tipo `Pay`, abre la fila y re
 
 Las columnas históricas de auditoría calculadas automáticamente desde la factura quedan ocultas y no se usan como retención efectivamente practicada. Solo las referencias confirmadas de `Payment Entry` contabilizados alimentan 606 e IR-17; los pagos cancelados y las cuotas sin importes explícitos o sin confirmar no producen retención en esos reportes. Los pagos históricos anteriores a esta captura no se convierten automáticamente de estimaciones a importes reales: verifica el soporte y registra/corrige la información mediante el procedimiento contable autorizado.
 
+Al calcular el ITBIS facturado del 606, una fila `Add` se conserva como impuesto aunque su descripción contenga la palabra «retención»; la clasificación de una fila como cargo o deducción respeta su tipo y sus marcas DGII explícitas. El ITBIS/ISR retenido reportado continúa proviniendo de retenciones reales confirmadas por pago, no de deducciones previstas en la plantilla de impuestos de la factura.
+
 El detalle 606 también incluye e-CF autogenerados tipo 41/47 desde `Purchase Invoice` y tipo 43 desde `ECF Minor Expense`, únicamente cuando DGII los consultó en el ambiente seleccionado y aceptó o aceptó condicionalmente. E41 usa el RNC/cédula del proveedor; E43 y E47 usan el RNC de la empresa emisora. Para E43 elige manualmente la clasificación y distribuye el gasto entre bienes/servicios. En E47 el ISR retenido no se copia al 606: la orientación DGII indica declararlo por 609 e IR-17, según corresponda.
 
 #### Límite de pagos en efectivo a proveedores

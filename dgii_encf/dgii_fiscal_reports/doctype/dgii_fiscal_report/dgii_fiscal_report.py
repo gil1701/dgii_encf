@@ -1110,13 +1110,23 @@ def _tax_totals(invoice):
         if amount in (None, ""):
             amount = _decimal(tax.get("tax_amount")) * conversion_rate
         amount = _decimal(amount)
-        is_withholding = bool(tax.get("is_tax_withholding_account")) or any(
-            word in description for word in ("reten", "withhold")
+        withholding_flag = str(tax.get("is_tax_withholding_account") or "").strip().casefold()
+        withholding_type = str(tax.get("dgii_withholding_type") or "").strip().upper()
+        if withholding_type not in {"ITBIS", "ISR"}:
+            withholding_type = ""
+        is_addition = str(tax.get("add_deduct_tax") or "").strip().casefold() == "add"
+        is_withholding = (
+            withholding_flag in {"1", "true", "yes", "on"}
+            or withholding_type in {"ITBIS", "ISR"}
+            or (
+                not is_addition
+                and any(word in description for word in ("reten", "withhold"))
+            )
         )
         if is_withholding:
-            if "itbis" in description:
+            if withholding_type == "ITBIS" or (not withholding_type and "itbis" in description):
                 result["itbis_withheld"] += abs(amount)
-            elif "isr" in description:
+            elif withholding_type == "ISR" or (not withholding_type and "isr" in description):
                 result["isr_withheld"] += abs(amount)
             continue
         if "itbis" in description:

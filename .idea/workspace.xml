@@ -14,13 +14,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" afterDir="false" />
-    </list>
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: distinguish ITBIS charges from native withholdings&#10;&#10;Treat added Purchase Invoice taxes as charges during native withholding detection, and retain ITBIS charge rows whose descriptions mention retention when calculating invoice ITBIS. Add regression coverage for reconciliation behavior and refresh IDE workspace metadata." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -48,23 +42,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0011614381344611" />
-      <entry key="MS500" value="1.3032721705512702" />
-      <entry key="S2" value="3.08417551474992" />
-      <entry key="S5" value="6.973519572497721" />
-      <entry key="S10" value="11.801058375231847" />
-      <entry key="S30" value="19.30763631723966" />
-      <entry key="S60" value="22.9233044735945" />
-      <entry key="M2" value="27.449035691486436" />
-      <entry key="M5" value="38.12014206108338" />
-      <entry key="M10" value="53.613534282367354" />
-      <entry key="M15" value="65.8923613271757" />
-      <entry key="M30" value="98.86030640987953" />
-      <entry key="H1" value="159.08151451654558" />
-      <entry key="H2" value="233.60128960722525" />
-      <entry key="H4" value="302.334827644781" />
-      <entry key="D1" value="768.6080876263403" />
-      <entry key="W1" value="6446.299054403391" />
+      <entry key="MS100" value="1.0000000000965454" />
+      <entry key="MS500" value="1.0099922835653024" />
+      <entry key="S2" value="1.606473527365901" />
+      <entry key="S5" value="4.322251737481592" />
+      <entry key="S10" value="9.412302036068414" />
+      <entry key="S30" value="21.742301734192477" />
+      <entry key="S60" value="28.449043600228055" />
+      <entry key="M2" value="34.21699359478187" />
+      <entry key="M5" value="47.62770643073219" />
+      <entry key="M10" value="66.76329129213521" />
+      <entry key="M15" value="81.88114531409458" />
+      <entry key="M30" value="118.98968061542632" />
+      <entry key="H1" value="182.1351494539362" />
+      <entry key="H2" value="260.40872187733555" />
+      <entry key="H4" value="333.018692586386" />
+      <entry key="D1" value="803.4892640249303" />
+      <entry key="W1" value="6480.564266850047" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -78,31 +72,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="1.373164534164188E-197" />
-      <entry key="H1" value="5.240540879682504E-99" />
-      <entry key="H2" value="1.023771442415128E-49" />
-      <entry key="H4" value="4.524978212596602E-25" />
-      <entry key="D1" value="1.561209110479416E-4" />
-      <entry key="W1" value="0.5178863158959816" />
+      <entry key="M30" value="1.130266387044263E-197" />
+      <entry key="H1" value="4.754504144048789E-99" />
+      <entry key="H2" value="9.751413428936414E-50" />
+      <entry key="H4" value="4.4162003897781815E-25" />
+      <entry key="D1" value="1.5548904285177522E-4" />
+      <entry key="W1" value="0.5175863607195919" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.953752123973135" />
-      <entry key="MS500" value="1.2910900594107466" />
-      <entry key="S2" value="3.077115520540906" />
-      <entry key="S5" value="6.967012968743836" />
-      <entry key="S10" value="11.795470139046522" />
-      <entry key="S30" value="19.30455090376488" />
-      <entry key="S60" value="22.92146453429388" />
-      <entry key="M2" value="27.447927203511362" />
-      <entry key="M5" value="38.1195191966796" />
-      <entry key="M10" value="53.61309159255237" />
-      <entry key="M15" value="65.89199593580896" />
-      <entry key="M30" value="98.86002212158186" />
-      <entry key="H1" value="159.08126906427572" />
-      <entry key="H2" value="233.60109864938678" />
-      <entry key="H4" value="302.334699811641" />
-      <entry key="D1" value="768.6081886308626" />
-      <entry key="W1" value="6446.816882373629" />
+      <entry key="MS100" value="0.9526379981352749" />
+      <entry key="MS500" value="1.0002250432935718" />
+      <entry key="S2" value="1.6025242244643514" />
+      <entry key="S5" value="4.318172638075164" />
+      <entry key="S10" value="9.40791862997797" />
+      <entry key="S30" value="21.73894496772132" />
+      <entry key="S60" value="28.44685095025626" />
+      <entry key="M2" value="34.21567356676983" />
+      <entry key="M5" value="47.626962206203444" />
+      <entry key="M10" value="66.76276081390375" />
+      <entry key="M15" value="81.88070678494864" />
+      <entry key="M30" value="118.98935016497164" />
+      <entry key="H1" value="182.13487829819812" />
+      <entry key="H2" value="260.40851569504287" />
+      <entry key="H4" value="333.0185556634044" />
+      <entry key="D1" value="803.4893625913818" />
+      <entry key="W1" value="6481.08179460895" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -208,15 +202,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="7431000" />
-    </task>
-    <task id="LOCAL-00012" summary="Actualiza `.idea/workspace.xml`">
-      <option name="closed" value="true" />
-      <created>1796405379632</created>
-      <option name="number" value="00012" />
-      <option name="presentableId" value="LOCAL-00012" />
-      <option name="project" value="LOCAL" />
-      <updated>1796405379632</updated>
+      <workItem from="1798368094244" duration="7747000" />
     </task>
     <task id="LOCAL-00013" summary="Permite activar y pausar la facturación electrónica&#10;&#10;Expone el estado como checkbox en `ECF Settings` y valida las transiciones en el servidor, evitando pausas durante envíos a DGII y conflictos entre sesiones.&#10;&#10;Permite el flujo estándar de ERPNext y la eliminación de facturas sin vínculo fiscal, mientras protege documentos asociados a e-CF. Actualiza la documentación y agrega pruebas del interruptor y del aislamiento.&#10;&#10;Actualiza el inventario de pruebas en `dgii_encf.egg-info/SOURCES.txt` y la configuración del proyecto en `.idea/workspace.xml`.">
       <option name="closed" value="true" />
@@ -602,14 +588,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798380131922</updated>
     </task>
-    <option name="localTasksCounter" value="61" />
+    <task id="LOCAL-00061" summary="fix: distinguish ITBIS charges from native withholdings&#10;&#10;Treat added Purchase Invoice taxes as charges during native withholding detection, and retain ITBIS charge rows whose descriptions mention retention when calculating invoice ITBIS. Add regression coverage for reconciliation behavior and refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798381033495</created>
+      <option name="number" value="00061" />
+      <option name="presentableId" value="LOCAL-00061" />
+      <option name="project" value="LOCAL" />
+      <updated>1798381033495</updated>
+    </task>
+    <option name="localTasksCounter" value="62" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
     <MESSAGE value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata." />
@@ -634,7 +627,8 @@
     <MESSAGE value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata." />
     <MESSAGE value="fix: report only verified payment withholdings&#10;&#10;Capture actual ISR/ITBIS amounts and taxable base per purchase-payment reference, require support confirmation, and validate them against configured invoice balances. Use confirmed values in 606 and IR-17; hide legacy calculated snapshots and update documentation, regression coverage, and IDE metadata." />
     <MESSAGE value="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata." />
+    <MESSAGE value="fix: distinguish ITBIS charges from native withholdings&#10;&#10;Treat added Purchase Invoice taxes as charges during native withholding detection, and retain ITBIS charge rows whose descriptions mention retention when calculating invoice ITBIS. Add regression coverage for reconciliation behavior and refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: distinguish ITBIS charges from native withholdings&#10;&#10;Treat added Purchase Invoice taxes as charges during native withholding detection, and retain ITBIS charge rows whose descriptions mention retention when calculating invoice ITBIS. Add regression coverage for reconciliation behavior and refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
