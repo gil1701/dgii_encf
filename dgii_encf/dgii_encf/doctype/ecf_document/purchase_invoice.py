@@ -17,6 +17,11 @@ from dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice_totals import (
     received_ecf_totals_differences,
     validate_received_ecf_totals,
 )
+from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+    annotate_native_withholding_types,
+    native_withholding_account_types_for_invoice,
+    purchase_ecf_gross_totals,
+)
 from dgii_encf.dgii_encf.inbound_services import (
     match_supplier_by_rnc,
     normalize_tax_id,
@@ -482,18 +487,46 @@ def _warn_received_ecf_totals(invoice, received, invoice_itbis, ecf_itbis):
         )
         return
 
+    invoice_total = invoice.get("grand_total")
+    withholding_rows = invoice.get("taxes") or []
+    withholdings_reconciled = True
+    if withholding_rows:
+        try:
+            account_types = native_withholding_account_types_for_invoice(invoice, "Purchase Invoice")
+            tax_rows = annotate_native_withholding_types(
+                withholding_rows, account_types, source_doctype="Purchase Invoice"
+            )
+            invoice_total = purchase_ecf_gross_totals(
+                invoice_total,
+                invoice.get("base_grand_total"),
+                tax_rows,
+                invoice.get("conversion_rate") or 1,
+            )["grand_total"]
+        except ValueError:
+            withholdings_reconciled = False
+
     differences = received_ecf_totals_differences(
-        invoice.get("grand_total"), invoice_itbis, received.get("total"), ecf_itbis
+        invoice_total, invoice_itbis, received.get("total"), ecf_itbis
     )
     if differences:
         details = "<br>".join(
             _("{0}: factura {1}; e-CF {2} DOP").format(label, invoice_amount, ecf_amount)
             for label, invoice_amount, ecf_amount in differences
         )
-        frappe.msgprint(
-            _("Los importes difieren. Revise las retenciones y otros ajustes; la diferencia no impide contabilizar.")
-            + "<br>" + details
-        )
+        if withholdings_reconciled:
+            message = _(
+                "Los importes difieren después de considerar las retenciones identificadas. "
+                "Revise otros ajustes; la diferencia no impide contabilizar."
+            )
+        else:
+            message = _(
+                "Los importes difieren. Revise las retenciones y otros ajustes; "
+                "la diferencia no impide contabilizar."
+            )
+            message += "<br>" + _(
+                "No se pudieron conciliar automáticamente todas las retenciones; revise su clasificación DGII."
+            )
+        frappe.msgprint(message + "<br>" + details)
 
 
 def validate_purchase_invoice_ecf_before_submit(invoice, method=None):

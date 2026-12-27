@@ -333,6 +333,80 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
         self.assertIn("118.00", message)
         self.assertIn("retencion", message.lower())
 
+    def test_totals_warning_does_not_report_difference_explained_by_withholdings(self):
+        fake_frappe = SimpleNamespace(msgprint=Mock())
+        invoice = self._invoice(
+            currency="DOP",
+            grand_total="8450.70",
+            base_grand_total="8450.70",
+            conversion_rate="1",
+            taxes=[
+                {
+                    "account_head": "ITBIS - Company",
+                    "description": "ITBIS 18%",
+                    "tax_amount": "1789.56",
+                    "add_deduct_tax": "Add",
+                },
+                {
+                    "account_head": "ITBIS retenido - Company",
+                    "description": "Retención de ITBIS",
+                    "tax_amount": "1789.56",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 1,
+                    "dgii_withholding_type": "ITBIS",
+                },
+                {
+                    "account_head": "ISR retenido - Company",
+                    "description": "Withholding Tax - RST",
+                    "tax_amount": "1491.30",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 1,
+                    "dgii_withholding_type": "ISR",
+                },
+            ],
+        )
+        received = Document(currency="DOP", total="11731.56")
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda text: text),
+            patch.object(purchase_invoice, "native_withholding_account_types_for_invoice", return_value={}),
+        ):
+            purchase_invoice._warn_received_ecf_totals(invoice, received, "1789.56", "1789.56")
+
+        fake_frappe.msgprint.assert_not_called()
+
+    def test_unclassified_withholding_keeps_warning_and_does_not_block(self):
+        fake_frappe = SimpleNamespace(msgprint=Mock())
+        invoice = self._invoice(
+            currency="DOP",
+            grand_total="100.00",
+            taxes=[
+                {
+                    "account_head": "Other payable - Company",
+                    "description": "Tax withholding",
+                    "tax_amount": "15.00",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 1,
+                },
+            ],
+        )
+        received = Document(currency="DOP", total="115.00")
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda text: text),
+            patch.object(purchase_invoice, "native_withholding_account_types_for_invoice", return_value={}),
+        ):
+            purchase_invoice._warn_received_ecf_totals(invoice, received, None, None)
+
+        message = fake_frappe.msgprint.call_args.args[0]
+        self.assertIn("factura 100.00", message)
+        self.assertIn("clasificación DGII", message)
+
     def test_totals_warning_does_not_compare_different_currencies(self):
         fake_frappe = SimpleNamespace(msgprint=Mock())
         invoice = self._invoice(currency="USD", grand_total="10.00")
