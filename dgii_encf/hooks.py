@@ -240,6 +240,7 @@ fixtures = [
                     "Purchase Invoice-dgii_606_report_overrides",
                     "Sales Invoice-dgii_607_report_overrides",
                     "Tax Withholding Category-dgii_withholding_type",
+                    "Tax Withholding Category-dgii_606_isr_retention_type",
                     "Tax Withholding Category-dgii_ir17_retention_category",
                     "Payment Entry Reference-dgii_ir17_retention_category",
                     "Payment Entry Reference-dgii_ir17_taxable_amount",

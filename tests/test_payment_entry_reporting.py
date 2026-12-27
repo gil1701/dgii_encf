@@ -628,6 +628,45 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(pe_module.Decimal(result[1]["isr_withheld_amount"]), pe_module.Decimal("0.00"))
         self.assertEqual(pe_module.Decimal(result[1]["itbis_withheld_amount"]), pe_module.Decimal("0.00"))
 
+    def test_purchase_reporting_uses_invoice_snapshots_when_no_actual_override_is_confirmed(self):
+        payments = [AttrDict(name="PE-1", posting_date="2026-12-05", mode_of_payment="Bank", paid_to_account_currency="DOP")]
+        references = [
+            AttrDict(
+                parent="PE-1",
+                reference_name="PI-1",
+                allocated_amount="8450.70",
+                exchange_rate="1",
+                dgii_actual_withholdings_confirmed=0,
+                dgii_ir17_actual_taxable_amount="0.00",
+                dgii_ir17_actual_withheld_amount="0.00",
+                dgii_itbis_actual_withheld_amount="0.00",
+                dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+                dgii_ir17_taxable_amount="9942.00",
+                dgii_ir17_withheld_amount="1491.30",
+                dgii_itbis_withheld_amount="1789.56",
+                dgii_ir17_rate="15.00",
+            )
+        ]
+        invoices = [AttrDict(name="PI-1", currency="DOP", party_account_currency="DOP", conversion_rate="1")]
+        stub = SimpleNamespace(
+            get_all=Mock(side_effect=[
+                payments,
+                [AttrDict(name="Bank", dgii_encf_payment_method="Transferencia")],
+                references,
+                invoices,
+            ]),
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+        )
+
+        result = pe_module.get_purchase_invoice_payment_entries_for_period(
+            "C", "2026-12-01", "2026-12-31", stub
+        )["PI-1"][0]
+
+        self.assertEqual(pe_module.Decimal(result["taxable_amount"]), pe_module.Decimal("9942.00"))
+        self.assertEqual(pe_module.Decimal(result["isr_withheld_amount"]), pe_module.Decimal("1491.30"))
+        self.assertEqual(pe_module.Decimal(result["itbis_withheld_amount"]), pe_module.Decimal("1789.56"))
+
     def test_invoice_payment_reporting_uses_reference_exchange_rate_in_both_directions(self):
         for doctype, payment_type in (("Purchase Invoice", "Pay"), ("Sales Invoice", "Receive")):
             for allocation, reference_rate, expected in (("3540", "1", "3540"), ("59", "60", "3540")):

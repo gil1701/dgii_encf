@@ -111,6 +111,107 @@ class PaymentWithholdingTests(unittest.TestCase):
         self.assertEqual(result["ITBIS"]["taxable"], withholding.Decimal("18.00"))
         self.assertEqual(result["ITBIS"]["withheld"], withholding.Decimal("18.00"))
 
+    def test_606_isr_type_comes_from_tax_withholding_category_configuration(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(
+                    status="Settled",
+                    tax_withholding_category="ISR professional services",
+                )
+            ]
+        )
+        category = Row(
+            dgii_withholding_type="ISR",
+            dgii_606_isr_retention_type="2 - Honorarios por servicios",
+        )
+        frappe_stub = SimpleNamespace(get_cached_doc=Mock(return_value=category))
+
+        with patch.object(withholding, "frappe", frappe_stub):
+            retention_type = withholding.get_invoice_606_isr_retention_type(invoice)
+
+        self.assertEqual(retention_type, "2 - Honorarios por servicios")
+
+    def test_606_direct_honoraria_equivalence_reuses_ir6_category(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(status="Settled", tax_withholding_category="ISR professional services")
+            ]
+        )
+        category = Row(
+            dgii_withholding_type="ISR",
+            dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            dgii_606_isr_retention_type="",
+        )
+        frappe_stub = SimpleNamespace(get_cached_doc=Mock(return_value=category))
+
+        with patch.object(withholding, "frappe", frappe_stub):
+            retention_type = withholding.get_invoice_606_isr_retention_type(invoice)
+
+        self.assertEqual(retention_type, "2 - Honorarios por servicios")
+
+    def test_606_direct_bovine_equivalence_reuses_ir6_category(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(status="Settled", tax_withholding_category="Bovine ISR")
+            ]
+        )
+        category = Row(
+            dgii_withholding_type="ISR",
+            dgii_ir17_retention_category="21 - Compra de ganado bovino a proveedores informales",
+            dgii_606_isr_retention_type="",
+        )
+        frappe_stub = SimpleNamespace(get_cached_doc=Mock(return_value=category))
+
+        with patch.object(withholding, "frappe", frappe_stub):
+            retention_type = withholding.get_invoice_606_isr_retention_type(invoice)
+
+        self.assertEqual(retention_type, "9 - Retenciones subsector de ganadería de carne bovina")
+
+    def test_606_rejects_conflicting_explicit_code_for_direct_ir6_equivalence(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(status="Settled", tax_withholding_category="ISR professional services")
+            ]
+        )
+        category = Row(
+            dgii_withholding_type="ISR",
+            dgii_ir17_retention_category="2 - Honorarios por servicios independientes",
+            dgii_606_isr_retention_type="3 - Otras rentas",
+        )
+        frappe_stub = SimpleNamespace(
+            get_cached_doc=Mock(return_value=category),
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("classification mismatch")),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "_", side_effect=lambda message: message),
+        ):
+            with self.assertRaisesRegex(ValueError, "classification mismatch"):
+                withholding.get_invoice_606_isr_retention_type(invoice)
+
+    def test_606_accepts_bovine_subsector_type_nine_from_tax_withholding_category(self):
+        invoice = Row(
+            tax_withholding_entries=[
+                Row(status="Settled", tax_withholding_category="Bovine ISR")
+            ]
+        )
+        category = Row(
+            dgii_withholding_type="ISR",
+            dgii_606_isr_retention_type="9 - Retenciones subsector de ganadería de carne bovina",
+        )
+        frappe_stub = SimpleNamespace(
+            get_cached_doc=Mock(return_value=category),
+            ValidationError=Exception,
+            throw=Mock(side_effect=ValueError("invalid 606 type")),
+        )
+
+        with patch.object(withholding, "frappe", frappe_stub):
+            retention_type = withholding.get_invoice_606_isr_retention_type(invoice)
+
+        self.assertEqual(retention_type, "9 - Retenciones subsector de ganadería de carne bovina")
+
     def test_construction_payment_enables_native_tax_withholding_category(self):
         doc = Row(
             payment_type="Pay",
@@ -321,6 +422,115 @@ class PaymentWithholdingTests(unittest.TestCase):
             reference["dgii_actual_withholdings_confirmed"] = 0
             with self.assertRaisesRegex(ValueError, "[Cc]onfirma.*soporte"):
                 withholding.prepare_payment_entry_withholdings(doc)
+
+    def test_receive_payment_snapshots_sales_invoice_withholdings_without_accounting_deductions(self):
+        reference = Row(
+            reference_doctype="Sales Invoice",
+            reference_name="SINV-001",
+            allocated_amount="500.00",
+            dgii_607_itbis_withheld_amount="0.00",
+            dgii_607_isr_withheld_amount="0.00",
+        )
+        doc = Row(
+            name="PE-RECEIVE-001",
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            paid_from_account_currency="DOP",
+            paid_amount="500.00",
+            references=[reference],
+            taxes=[],
+        )
+        invoice = Row(
+            name="SINV-001",
+            company="TEST-COMPANY",
+            docstatus=1,
+            is_return=0,
+            currency="DOP",
+            company_currency="DOP",
+            grand_total="1000.00",
+            base_grand_total="1000.00",
+            outstanding_amount="1000.00",
+            conversion_rate="1",
+        )
+        native = {
+            "ITBIS": {"taxable": withholding.Decimal("180.00"), "withheld": withholding.Decimal("180.00")},
+            "ISR": {"taxable": withholding.Decimal("1000.00"), "withheld": withholding.Decimal("150.00")},
+        }
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            throw=Mock(side_effect=_validation_error),
+        )
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "native_withholding_totals", return_value=native),
+            patch.object(
+                withholding,
+                "_posted_sales_invoice_withholdings",
+                return_value={"allocated": withholding.Decimal("0.00"), "ITBIS": withholding.Decimal("0.00"), "ISR": withholding.Decimal("0.00")},
+                create=True,
+            ),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(reference.dgii_607_itbis_withheld_amount, withholding.Decimal("90.00"))
+        self.assertEqual(reference.dgii_607_isr_withheld_amount, withholding.Decimal("75.00"))
+        self.assertEqual(doc.taxes, [])
+        self.assertEqual(doc.paid_amount, "500.00")
+
+    def test_receive_final_partial_payment_uses_remaining_invoice_withholding(self):
+        reference = Row(
+            reference_doctype="Sales Invoice",
+            reference_name="SINV-001",
+            allocated_amount="500.00",
+        )
+        doc = Row(
+            name="PE-RECEIVE-002",
+            company="TEST-COMPANY",
+            payment_type="Receive",
+            paid_from_account_currency="DOP",
+            references=[reference],
+            taxes=[],
+        )
+        invoice = Row(
+            name="SINV-001",
+            company="TEST-COMPANY",
+            docstatus=1,
+            is_return=0,
+            currency="DOP",
+            company_currency="DOP",
+            grand_total="1000.00",
+            base_grand_total="1000.00",
+            outstanding_amount="500.00",
+            conversion_rate="1",
+        )
+        frappe_stub = SimpleNamespace(
+            ValidationError=Exception,
+            get_doc=Mock(return_value=invoice),
+            db=SimpleNamespace(get_value=Mock(return_value="DOP")),
+            throw=Mock(side_effect=_validation_error),
+        )
+        native = {
+            "ITBIS": {"taxable": withholding.Decimal("180.00"), "withheld": withholding.Decimal("180.00")},
+            "ISR": {"taxable": withholding.Decimal("1000.00"), "withheld": withholding.Decimal("150.00")},
+        }
+        previous = {
+            "allocated": withholding.Decimal("500.00"),
+            "ITBIS": withholding.Decimal("90.00"),
+            "ISR": withholding.Decimal("75.00"),
+        }
+
+        with (
+            patch.object(withholding, "frappe", frappe_stub),
+            patch.object(withholding, "native_withholding_totals", return_value=native),
+            patch.object(withholding, "_posted_sales_invoice_withholdings", return_value=previous),
+        ):
+            withholding.prepare_payment_entry_withholdings(doc)
+
+        self.assertEqual(reference.dgii_607_itbis_withheld_amount, withholding.Decimal("90.00"))
+        self.assertEqual(reference.dgii_607_isr_withheld_amount, withholding.Decimal("75.00"))
 
     def test_actual_installment_withholding_cannot_exceed_remaining_invoice_balance(self):
         reference = Row(

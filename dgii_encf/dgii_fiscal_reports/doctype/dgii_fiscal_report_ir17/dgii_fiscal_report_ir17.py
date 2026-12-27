@@ -332,7 +332,15 @@ def _get_payment_sources(company, start_date, end_date):
     references = []
     payment_names = list(entry_by_name)
     withholding_entries = []
-    reference_fields = ["parent", "reference_name", "allocated_amount", "dgii_ir17_retention_category", "dgii_ir17_rate"]
+    reference_fields = [
+        "parent",
+        "reference_name",
+        "allocated_amount",
+        "dgii_ir17_retention_category",
+        "dgii_ir17_taxable_amount",
+        "dgii_ir17_withheld_amount",
+        "dgii_ir17_rate",
+    ]
     reference_meta = frappe.get_meta("Payment Entry Reference")
     for fieldname in (
         "dgii_actual_withholdings_confirmed",
@@ -380,11 +388,20 @@ def _get_payment_sources(company, start_date, end_date):
     invoice_names = set()
     for reference in references:
         entry = entry_by_name.get(reference.parent)
-        if (
-            not entry
-            or not _is_checked(reference.get("dgii_actual_withholdings_confirmed"))
-            or _decimal(reference.get("dgii_ir17_actual_withheld_amount")) <= 0
-        ):
+        if not entry:
+            continue
+        actuals_confirmed = _is_checked(reference.get("dgii_actual_withholdings_confirmed"))
+        taxable_amount = (
+            reference.get("dgii_ir17_actual_taxable_amount")
+            if actuals_confirmed
+            else reference.get("dgii_ir17_taxable_amount")
+        )
+        withheld_amount = (
+            reference.get("dgii_ir17_actual_withheld_amount")
+            if actuals_confirmed
+            else reference.get("dgii_ir17_withheld_amount")
+        )
+        if _decimal(withheld_amount) <= 0:
             continue
         invoice_names.add(reference.reference_name)
         payment_sources.append(
@@ -395,9 +412,9 @@ def _get_payment_sources(company, start_date, end_date):
                 "payment_method": payment_methods.get(entry.get("mode_of_payment"), ""),
                 "retention_category": reference.dgii_ir17_retention_category,
                 "payment_amount": reference.allocated_amount,
-                "taxable_amount": reference.dgii_ir17_actual_taxable_amount,
+                "taxable_amount": taxable_amount,
                 "retention_rate": _decimal(reference.dgii_ir17_rate or 0) / 100,
-                "withheld_amount": reference.dgii_ir17_actual_withheld_amount,
+                "withheld_amount": withheld_amount,
             }
         )
     for entry in entries:

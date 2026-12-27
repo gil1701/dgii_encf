@@ -20,11 +20,29 @@ CENT = Decimal("0.01")
 CONSTRUCTION_ISR_RATE = Decimal("0.03")
 CONSTRUCTION_ISR_PRE_JULY_2026_RATE = Decimal("0.02")
 CONSTRUCTION_DISTRIBUTION_RATE = Decimal("0.02")
+IR17_TO_606_RETENTION_TYPES = {
+    "1 - Alquileres": "1 - Alquileres",
+    "2 - Honorarios por servicios independientes": "2 - Honorarios por servicios",
+    "12 - Pagos a proveedores del Estado (Ley 253-12)": "7 - Retención por proveedores del Estado",
+    "13 - Juegos telefónicos": "8 - Juegos telefónicos",
+    "19 - Intereses de entidades financieras a personas jurídicas residentes": (
+        "5 - Intereses pagados a personas jurídicas residentes"
+    ),
+    "20 - Intereses de entidades financieras a personas físicas residentes": (
+        "6 - Intereses pagados a personas físicas residentes"
+    ),
+    "21 - Compra de ganado bovino a proveedores informales": (
+        "9 - Retenciones subsector de ganadería de carne bovina"
+    ),
+}
 
 
 def prepare_payment_entry_withholdings(doc, method=None):
     """Prepare DGII metadata and use ERPNext Tax Withholding Entry as the amount source."""
     _remove_generated_tax_rows(doc)
+    if doc.get("payment_type") == "Receive":
+        _prepare_sales_invoice_607_withholdings(doc)
+        return
     if doc.get("payment_type") != "Pay":
         if doc.get("dgii_construction_withholding"):
             frappe.throw(_("La retención de maestros/ajusteros solo aplica a pagos tipo Pay."), frappe.ValidationError)
@@ -486,12 +504,15 @@ def _posted_actual_invoice_withholdings(invoice_name, exclude_payment_entry=None
 def _invoice_total_in_party_currency(invoice, payment):
     total = _as_decimal(invoice.get("grand_total"))
     invoice_currency = invoice.get("currency")
-    party_currency = payment.get("paid_to_account_currency")
-    if not party_currency and payment.get("paid_to"):
-        party_currency = frappe.db.get_value("Account", payment.get("paid_to"), "account_currency")
+    is_receive = payment.get("payment_type") == "Receive"
+    currency_field = "paid_from_account_currency" if is_receive else "paid_to_account_currency"
+    account_field = "paid_from" if is_receive else "paid_to"
+    party_currency = payment.get(currency_field)
+    if not party_currency and payment.get(account_field):
+        party_currency = frappe.db.get_value("Account", payment.get(account_field), "account_currency")
     if not invoice_currency or not party_currency:
         frappe.throw(
-            _("No se puede determinar la moneda de la factura {0} o de la cuenta del proveedor para prorratear la retención.").format(invoice.get("name") or ""),
+            _("No se puede determinar la moneda de la factura {0} o de la cuenta de la contraparte para prorratear la retención.").format(invoice.get("name") or ""),
             frappe.ValidationError,
         )
     if invoice_currency == party_currency:
@@ -503,11 +524,160 @@ def _invoice_total_in_party_currency(invoice, payment):
     rate = _as_decimal(invoice.get("conversion_rate"))
     if not company_currency or party_currency != company_currency or rate <= 0:
         frappe.throw(
-            _("No se puede determinar la conversión entre la moneda de la factura y la cuenta del proveedor."),
+            _("No se puede determinar la conversión entre la moneda de la factura y la cuenta de la contraparte."),
             frappe.ValidationError,
         )
     base_total = _as_decimal(invoice.get("base_grand_total"))
     return base_total if base_total > 0 else total * rate
+
+
+def _prepare_sales_invoice_607_withholdings(doc):
+    references = [
+        reference
+        for reference in (doc.get("references") or [])
+        if reference.get("reference_doctype") == "Sales Invoice"
+    ]
+    if not references:
+        return
+
+    invoices = {}
+    previous_by_invoice = {}
+    current_by_invoice = {}
+    for reference in references:
+        invoice_name = reference.get("reference_name")
+        if invoice_name not in invoices:
+            if hasattr(frappe.db, "sql"):
+                frappe.db.sql(
+                    "SELECT name FROM `tabSales Invoice` WHERE name = %s FOR UPDATE",
+                    invoice_name,
+                )
+            invoices[invoice_name] = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = invoices[invoice_name]
+        if (
+            int(invoice.get("docstatus") or 0) != 1
+            or invoice.get("company") != doc.get("company")
+            or _is_checked(invoice.get("is_return"))
+        ):
+            frappe.throw(
+                _("La referencia {0} debe ser una factura de venta sometida y de la misma empresa.").format(invoice_name),
+                frappe.ValidationError,
+            )
+
+        native = native_withholding_totals(invoice)
+        conversion_rate = _as_decimal(invoice.get("conversion_rate") or 1)
+        if conversion_rate <= 0 and any(native[kind]["withheld"] > 0 for kind in ("ITBIS", "ISR")):
+            frappe.throw(
+                _("La factura {0} necesita una tasa de conversión positiva para distribuir las retenciones.").format(invoice_name),
+                frappe.ValidationError,
+            )
+        conversion_rate = conversion_rate or Decimal("1")
+        configured = {
+            "ITBIS": _money(native["ITBIS"]["withheld"] / conversion_rate),
+            "ISR": _money(native["ISR"]["withheld"] / conversion_rate),
+        }
+        _set_reference_value(reference, "dgii_607_itbis_withheld_amount", 0)
+        _set_reference_value(reference, "dgii_607_isr_withheld_amount", 0)
+        if not any(configured.values()):
+            continue
+
+        total = _invoice_total_in_party_currency(invoice, doc)
+        allocation = _as_decimal(reference.get("allocated_amount"))
+        if total <= 0 or allocation <= 0:
+            continue
+
+        previous = previous_by_invoice.setdefault(
+            invoice_name,
+            _posted_sales_invoice_withholdings(invoice_name, doc.get("name"), doc.get("company")),
+        )
+        current = current_by_invoice.setdefault(
+            invoice_name,
+            {"allocated": Decimal("0.00"), "ITBIS": Decimal("0.00"), "ISR": Decimal("0.00")},
+        )
+        if previous["allocated"] + current["allocated"] + allocation > total + CENT:
+            frappe.throw(
+                _("Las asignaciones de pago exceden el total pendiente de la factura {0}.").format(invoice_name),
+                frappe.ValidationError,
+            )
+
+        final_allocation = previous["allocated"] + current["allocated"] + allocation >= total - CENT
+        ratio = min(allocation / total, Decimal("1.00"))
+        amounts = {}
+        for kind in ("ITBIS", "ISR"):
+            remaining = max(configured[kind] - previous[kind] - current[kind], Decimal("0.00"))
+            amounts[kind] = min(
+                remaining if final_allocation else _money(configured[kind] * ratio),
+                remaining,
+            )
+
+        _set_reference_value(reference, "dgii_607_itbis_withheld_amount", amounts["ITBIS"])
+        _set_reference_value(reference, "dgii_607_isr_withheld_amount", amounts["ISR"])
+        current["allocated"] += allocation
+        current["ITBIS"] += amounts["ITBIS"]
+        current["ISR"] += amounts["ISR"]
+
+
+def _posted_sales_invoice_withholdings(invoice_name, exclude_payment_entry=None, company=None):
+    if hasattr(frappe.db, "sql"):
+        rows = frappe.db.sql(
+            """
+            SELECT per.allocated_amount,
+                   per.dgii_607_itbis_withheld_amount,
+                   per.dgii_607_isr_withheld_amount
+            FROM `tabPayment Entry Reference` per
+            INNER JOIN `tabPayment Entry` pe ON pe.name = per.parent
+            WHERE per.parenttype = 'Payment Entry'
+              AND per.docstatus = 1
+              AND per.reference_doctype = 'Sales Invoice'
+              AND per.reference_name = %s
+              AND pe.company = %s
+              AND pe.docstatus = 1
+              AND pe.payment_type = 'Receive'
+              AND pe.name != %s
+            FOR UPDATE
+            """,
+            (invoice_name, company, exclude_payment_entry or ""),
+            as_dict=True,
+        )
+    else:
+        references = frappe.get_all(
+            "Payment Entry Reference",
+            filters={
+                "parenttype": "Payment Entry",
+                "docstatus": 1,
+                "reference_doctype": "Sales Invoice",
+                "reference_name": invoice_name,
+            },
+            fields=[
+                "parent",
+                "allocated_amount",
+                "dgii_607_itbis_withheld_amount",
+                "dgii_607_isr_withheld_amount",
+            ],
+        )
+        parent_names = list(
+            {row.parent for row in references if row.parent != exclude_payment_entry}
+        )
+        if not parent_names:
+            rows = []
+        else:
+            valid_parents = set(
+                frappe.get_all(
+                    "Payment Entry",
+                    filters={
+                        "name": ["in", parent_names],
+                        "company": company,
+                        "docstatus": 1,
+                        "payment_type": "Receive",
+                    },
+                    pluck="name",
+                )
+            )
+            rows = [row for row in references if row.parent in valid_parents]
+    return {
+        "allocated": sum((_as_decimal(row.get("allocated_amount")) for row in rows), Decimal("0.00")),
+        "ITBIS": sum((_as_decimal(row.get("dgii_607_itbis_withheld_amount")) for row in rows), Decimal("0.00")),
+        "ISR": sum((_as_decimal(row.get("dgii_607_isr_withheld_amount")) for row in rows), Decimal("0.00")),
+    }
 
 
 def native_withholding_totals(doc):
@@ -604,6 +774,50 @@ def native_withholding_totals(doc):
             result["ITBIS"]["taxable"] = _money(itbis_totals["base_amount"])
             result["ITBIS"]["withheld"] = _money(itbis_totals["base_amount"])
     return result
+
+
+def get_invoice_606_isr_retention_type(invoice):
+    """Return the 606 code, reusing the IR-6 category only for direct equivalents."""
+    configured_types = {}
+    for entry in invoice.get("tax_withholding_entries") or []:
+        if str(entry.get("status") or "").strip() in {"Cancelled", "Duplicate"}:
+            continue
+        category_name = str(entry.get("tax_withholding_category") or "").strip()
+        if not category_name:
+            continue
+        category = frappe.get_cached_doc("Tax Withholding Category", category_name)
+        if str(category.get("dgii_withholding_type") or "").strip().upper() != "ISR":
+            continue
+        configured_type = str(category.get("dgii_606_isr_retention_type") or "").strip()
+        ir17_type = str(category.get("dgii_ir17_retention_category") or "").strip()
+        mapped_type = IR17_TO_606_RETENTION_TYPES.get(ir17_type, "")
+        configured_code = configured_type.split(" - ", 1)[0].strip()
+        mapped_code = mapped_type.split(" - ", 1)[0].strip()
+        if mapped_type and configured_type and configured_code != mapped_code:
+            frappe.throw(
+                _("La clasificación ISR 606 de {0} contradice su categoría IR-6; deja vacío el tipo 606 para usar la equivalencia directa o corrige la configuración.").format(
+                    category_name
+                ),
+                frappe.ValidationError,
+            )
+        retention_type = mapped_type or configured_type
+        if not retention_type:
+            continue
+        code = retention_type.split(" - ", 1)[0].strip()
+        if code not in {str(value) for value in range(1, 10)}:
+            frappe.throw(
+                _("La categoría {0} tiene un tipo ISR 606 inválido; selecciona un código del 1 al 9.").format(
+                    category_name
+                ),
+                frappe.ValidationError,
+            )
+        configured_types[code] = retention_type
+    if len(configured_types) > 1:
+        frappe.throw(
+            _("La factura contiene varias clasificaciones ISR 606; usa una sola clasificación por factura."),
+            frappe.ValidationError,
+        )
+    return next(iter(configured_types.values()), "")
 
 
 def _posted_invoice_withholdings(invoice_name, exclude_payment_entry=None, company=None):

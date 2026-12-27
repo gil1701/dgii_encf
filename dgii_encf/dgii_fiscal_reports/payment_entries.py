@@ -514,14 +514,20 @@ def get_purchase_invoice_payment_entries_for_period(company, start_date, end_dat
         if not payment or invoice_rate is None:
             continue
         actuals_confirmed = _is_checked(reference.get("dgii_actual_withholdings_confirmed"))
-        actual_taxable = (
-            _as_decimal(reference.get("dgii_ir17_actual_taxable_amount")) if actuals_confirmed else Decimal("0.00")
+        actual_taxable = _as_decimal(
+            reference.get("dgii_ir17_actual_taxable_amount")
+            if actuals_confirmed
+            else reference.get("dgii_ir17_taxable_amount")
         )
-        actual_isr = (
-            _as_decimal(reference.get("dgii_ir17_actual_withheld_amount")) if actuals_confirmed else Decimal("0.00")
+        actual_isr = _as_decimal(
+            reference.get("dgii_ir17_actual_withheld_amount")
+            if actuals_confirmed
+            else reference.get("dgii_ir17_withheld_amount")
         )
-        actual_itbis = (
-            _as_decimal(reference.get("dgii_itbis_actual_withheld_amount")) if actuals_confirmed else Decimal("0.00")
+        actual_itbis = _as_decimal(
+            reference.get("dgii_itbis_actual_withheld_amount")
+            if actuals_confirmed
+            else reference.get("dgii_itbis_withheld_amount")
         )
         if invoice_rate <= 0:
             if any((actual_itbis, actual_taxable, actual_isr)):

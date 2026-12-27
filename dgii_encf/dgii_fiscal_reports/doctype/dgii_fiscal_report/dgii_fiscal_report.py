@@ -643,6 +643,8 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
     report_rows = []
     ignored = 0
     unaccepted_ecf = 0
+    from dgii_encf.dgii_fiscal_reports.payment_withholding import get_invoice_606_isr_retention_type
+
     for invoice_ref in invoices:
         invoice = frappe.get_doc("Purchase Invoice", invoice_ref.name)
         supplier_tax_id = invoice.get("tax_id") or frappe.db.get_value("Supplier", invoice.supplier, "tax_id")
@@ -707,6 +709,9 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             (_decimal(payment.get("isr_withheld_amount")) for payment in current_period_payments),
             Decimal("0.00"),
         )
+        configured_isr_retention_type = (
+            get_invoice_606_isr_retention_type(invoice) if item_isr_withheld > 0 else ""
+        )
         payment_amount = sum(
             (_decimal(payment.get("amount")) for payment in current_period_payments),
             Decimal("0.00"),
@@ -721,12 +726,12 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             for payment in current_period_payments
             if payment.get("posting_date")
         ]
-        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
+        accounting_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * conversion_rate
         rounding_adjustment = _get_valid_base_rounding_adjustment(
-            invoice, gross_total, rounded_total, conversion_rate
+            invoice, accounting_total, rounded_total, conversion_rate
         )
         outstanding = get_invoice_outstanding_amount(invoice)
         if not invoice.get("is_return"):
@@ -737,18 +742,20 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             payment_basis_total = (
                 rounded_total
                 if rounded_total or rounding_adjustment is not None
-                else gross_total
+                else accounting_total
             )
             outstanding = max(payment_basis_total - paid_to_date, Decimal("0.00"))
         payment_summary = summarize_payment_entries(
             payment_entries.get(invoice.name, []),
-            gross_total,
+            accounting_total,
             outstanding_total=outstanding,
             rounded_total=rounded_total,
             rounding_adjustment=rounding_adjustment,
             rounding_tolerance=CURRENCY_ROUNDING_TOLERANCE * conversion_rate,
             require_valid_rounding_adjustment=True,
         )
+        withholding_adjustment = taxes["withholding_deductions"]
+        gross_total = accounting_total + withholding_adjustment if not invoice.get("is_return") else accounting_total
         expense_type = invoice.get("dgii_606_expense_type") or get_purchase_invoice_606_expense_type(invoice)
         goods_amount = _decimal(invoice.get("dgii_606_goods_amount"))
         services_amount = _decimal(invoice.get("dgii_606_services_amount"))
@@ -782,7 +789,7 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             "itbis_advance": _money_string(taxes["itbis"]),
             "itbis_perceived": "0.00",
             "isr_retention_type": (
-                invoice.get("dgii_606_isr_retention_type") or ""
+                configured_isr_retention_type or invoice.get("dgii_606_isr_retention_type") or ""
                 if item_isr_withheld > 0
                 else ""
             ),
@@ -1102,6 +1109,7 @@ def _tax_totals(invoice):
         "itbis": Decimal("0.00"),
         "itbis_withheld": Decimal("0.00"),
         "isr_withheld": Decimal("0.00"),
+        "withholding_deductions": Decimal("0.00"),
         "isc": Decimal("0.00"),
         "other": Decimal("0.00"),
         "legal_tip": Decimal("0.00"),
@@ -1119,7 +1127,9 @@ def _tax_totals(invoice):
         withholding_type = str(tax.get("dgii_withholding_type") or "").strip().upper()
         if withholding_type not in {"ITBIS", "ISR"}:
             withholding_type = ""
-        is_addition = str(tax.get("add_deduct_tax") or "").strip().casefold() == "add"
+        tax_operation = str(tax.get("add_deduct_tax") or "").strip().casefold()
+        is_addition = tax_operation == "add"
+        is_deduction = tax_operation == "deduct"
         is_withholding = (
             withholding_flag in {"1", "true", "yes", "on"}
             or withholding_type in {"ITBIS", "ISR"}
@@ -1129,6 +1139,8 @@ def _tax_totals(invoice):
             )
         )
         if is_withholding:
+            if is_deduction or amount < 0:
+                result["withholding_deductions"] += abs(amount)
             if withholding_type == "ITBIS" or (not withholding_type and "itbis" in description):
                 result["itbis_withheld"] += abs(amount)
             elif withholding_type == "ISR" or (not withholding_type and "isr" in description):

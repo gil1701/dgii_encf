@@ -1167,7 +1167,8 @@
   "fieldtype": "Select",
   "insert_after": "dgii_606_itbis_cost",
   "label": "Tipo de retención ISR para Formato 606",
-  "options": "\n1 - Alquileres\n2 - Honorarios por servicios\n3 - Otras rentas\n4 - Otras rentas (rentas presuntas)\n5 - Intereses pagados a personas jurídicas residentes\n6 - Intereses pagados a personas físicas residentes\n7 - Retención por proveedores del Estado\n8 - Juegos telefónicos",
+  "description": "Usa una clasificación 606 explícita cuando la categoría IR-6 no tenga equivalencia directa. Para equivalencias directas, el 606 se deriva de la categoría IR-6; los códigos incompatibles se rechazan.",
+  "options": "\n1 - Alquileres\n2 - Honorarios por servicios\n3 - Otras rentas\n4 - Otras rentas (rentas presuntas)\n5 - Intereses pagados a personas jurídicas residentes\n6 - Intereses pagados a personas físicas residentes\n7 - Retención por proveedores del Estado\n8 - Juegos telefónicos\n9 - Retenciones subsector de ganadería de carne bovina",
   "allow_on_submit": 1,
   "module": "dgii_encf",
   "name": "Purchase Invoice-dgii_606_isr_retention_type"
@@ -1270,10 +1271,11 @@
   "options": "currency",
   "insert_after": "dgii_itbis_withheld_amount",
   "label": "ITBIS retenido por cliente en este pago (moneda de factura)",
-  "description": "Importe efectivamente retenido por el cliente en esta asignación. Regístralo con soporte; no se calcula ni prorratea automáticamente.",
+  "description": "Snapshot automático de la retención ITBIS configurada en la factura, distribuido según esta asignación. No crea asientos ni sustituye la conciliación con el certificado real del cliente.",
   "depends_on": "eval:parent.payment_type == 'Receive' && doc.reference_doctype == 'Sales Invoice'",
   "in_list_view": 1,
   "non_negative": 1,
+  "read_only": 1,
   "allow_on_submit": 0,
   "module": "dgii_encf",
   "name": "Payment Entry Reference-dgii_607_itbis_withheld_amount"
@@ -1286,10 +1288,11 @@
   "options": "currency",
   "insert_after": "dgii_607_itbis_withheld_amount",
   "label": "ISR retenido por cliente en este pago (moneda de factura)",
-  "description": "Importe efectivamente retenido por el cliente en esta asignación. Regístralo con soporte; no se calcula ni prorratea automáticamente.",
+  "description": "Snapshot automático de la retención ISR configurada en la factura, distribuido según esta asignación. No crea asientos ni sustituye la conciliación con el certificado real del cliente.",
   "depends_on": "eval:parent.payment_type == 'Receive' && doc.reference_doctype == 'Sales Invoice'",
   "in_list_view": 1,
   "non_negative": 1,
+  "read_only": 1,
   "allow_on_submit": 0,
   "module": "dgii_encf",
   "name": "Payment Entry Reference-dgii_607_isr_withheld_amount"
@@ -1510,6 +1513,19 @@
   "options": "\nITBIS\nISR",
   "module": "dgii_encf",
   "name": "Tax Withholding Category-dgii_withholding_type"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Tax Withholding Category",
+  "fieldname": "dgii_606_isr_retention_type",
+  "fieldtype": "Select",
+  "insert_after": "dgii_withholding_type",
+  "label": "Tipo de retención ISR para 606",
+  "description": "Clasificación del ISR usada en el Formato 606 (códigos 1–9). Para equivalencias directas se deriva de IR-6; para los demás conceptos debe configurarse aquí.",
+  "options": "\n1 - Alquileres\n2 - Honorarios por servicios\n3 - Otras rentas\n4 - Otras rentas (rentas presuntas)\n5 - Intereses pagados a personas jurídicas residentes\n6 - Intereses pagados a personas físicas residentes\n7 - Retención por proveedores del Estado\n8 - Juegos telefónicos\n9 - Retenciones subsector de ganadería de carne bovina",
+  "depends_on": "eval:doc.dgii_withholding_type == 'ISR'",
+  "module": "dgii_encf",
+  "name": "Tax Withholding Category-dgii_606_isr_retention_type"
  },
  {
   "doctype": "Custom Field",

@@ -71,7 +71,7 @@
   {"fieldname":"itbis_cost","fieldtype":"Currency","label":"ITBIS llevado al costo","options":"currency","depends_on":"eval:parent.report_type == '606'"},
   {"fieldname":"itbis_advance","fieldtype":"Currency","label":"ITBIS por adelantar (calculado)","options":"currency","read_only":1,"depends_on":"eval:parent.report_type == '606'"},
   {"fieldname":"itbis_perceived","fieldtype":"Currency","label":"ITBIS percibido (actualmente inactivo)","options":"currency","default":0,"read_only":1},
-  {"fieldname":"isr_retention_type","fieldtype":"Select","label":"Tipo de retención ISR","options":"\n1 - Alquileres\n2 - Honorarios por servicios\n3 - Otras rentas\n4 - Otras rentas (rentas presuntas)\n5 - Intereses pagados a personas jurídicas residentes\n6 - Intereses pagados a personas físicas residentes\n7 - Retención por proveedores del Estado\n8 - Juegos telefónicos","depends_on":"eval:parent.report_type == '606'"},
+  {"fieldname":"isr_retention_type","fieldtype":"Select","label":"Tipo de retención ISR","options":"\n1 - Alquileres\n2 - Honorarios por servicios\n3 - Otras rentas\n4 - Otras rentas (rentas presuntas)\n5 - Intereses pagados a personas jurídicas residentes\n6 - Intereses pagados a personas físicas residentes\n7 - Retención por proveedores del Estado\n8 - Juegos telefónicos\n9 - Retenciones subsector de ganadería de carne bovina","depends_on":"eval:parent.report_type == '606'"},
   {"fieldname":"isr_withheld","fieldtype":"Currency","label":"ISR retenido","options":"currency"},
   {"fieldname":"isr_perceived","fieldtype":"Currency","label":"ISR percibido (actualmente inactivo)","options":"currency","default":0,"read_only":1},
   {"fieldname":"isc_amount","fieldtype":"Currency","label":"Impuesto selectivo al consumo","options":"currency"},

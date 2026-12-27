@@ -7,7 +7,7 @@ CENT = Decimal("0.01")
 CURRENCY_ROUNDING_TOLERANCE = Decimal("0.50")
 EXPENSE_TYPES = {str(number) for number in range(1, 12)}
 INCOME_TYPES = {str(number) for number in range(1, 7)}
-RETENTION_TYPES = {str(number) for number in range(1, 9)}
+RETENTION_TYPES = {str(number) for number in range(1, 10)}
 PAYMENT_METHODS_606 = {str(number) for number in range(1, 8)}
 IDENTIFICATION_TYPES_606 = {"1", "2"}
 PAYMENT_METHODS_607 = {
@@ -622,13 +622,13 @@ def _serialize_606_row(row, period, errors=None):
     if isr_withheld and not payment_date:
         _add_validation_error(errors, "La retención de renta requiere la fecha de pago.")
     if isr_withheld and retention_type not in RETENTION_TYPES:
-        _add_validation_error(errors, "La retención de renta requiere un tipo de retención del 1 al 8.")
+        _add_validation_error(errors, "La retención de renta requiere un tipo de retención del 1 al 9.")
     if issue_date and not _is_prior_period_retention(
         issue_date, payment_date, period, (itbis_withheld, isr_withheld)
     ):
         _capture_validation(errors, lambda: _validate_document_period(issue_date, period), None)
     if retention_type and retention_type not in RETENTION_TYPES:
-        _add_validation_error(errors, "El tipo de retención del 606 debe estar entre 1 y 8.")
+        _add_validation_error(errors, "El tipo de retención del 606 debe estar entre 1 y 9.")
     if not isr_withheld:
         retention_type = ""
     elif retention_type in RETENTION_TYPES:

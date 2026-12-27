@@ -14,7 +14,27 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: distinguish ITBIS charges from withholdings&#10;&#10;Keep added ITBIS tax rows in invoice totals even when their descriptions mention retention, while honoring explicit DGII withholding flags and types. Add regression coverage and document 606 tax treatment; refresh IDE workspace metadata." />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: classify unpaid 606 invoices as credit purchases&#10;&#10;Use the gross invoice total as the payment basis when no rounded total is available, preserving credit classification for unpaid invoices. Add regression coverage and refresh IDE workspace metadata.">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_606_line/dgii_fiscal_report_606_line.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_ir17/dgii_fiscal_report_ir17.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report_line/dgii_fiscal_report_line.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_withholding.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ir17_tax_withholding_source.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_withholding.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_withholding.py" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -42,23 +62,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1330462762394695" />
-      <entry key="MS500" value="1.7040799531819195" />
-      <entry key="S2" value="3.4101611066042574" />
-      <entry key="S5" value="7.707694132624787" />
-      <entry key="S10" value="13.370858820549847" />
-      <entry key="S30" value="22.186626853257707" />
-      <entry key="S60" value="25.692739231418354" />
-      <entry key="M2" value="27.87896589062192" />
-      <entry key="M5" value="34.42167284455877" />
-      <entry key="M10" value="51.91788752442767" />
-      <entry key="M15" value="69.20840684464187" />
-      <entry key="M30" value="112.51190261625392" />
-      <entry key="H1" value="181.73546871803373" />
-      <entry key="H2" value="267.70768946716595" />
-      <entry key="H4" value="348.17908989842863" />
-      <entry key="D1" value="827.4129795406501" />
-      <entry key="W1" value="6503.543635693371" />
+      <entry key="MS100" value="1.001430163906249" />
+      <entry key="MS500" value="1.3236063462159713" />
+      <entry key="S2" value="2.6283533886590846" />
+      <entry key="S5" value="4.8643494897960995" />
+      <entry key="S10" value="8.268352230754893" />
+      <entry key="S30" value="15.262562047387814" />
+      <entry key="S60" value="18.676969468458875" />
+      <entry key="M2" value="22.078518507896906" />
+      <entry key="M5" value="34.86801876872318" />
+      <entry key="M10" value="72.12425972731991" />
+      <entry key="M15" value="113.57549019179959" />
+      <entry key="M30" value="213.4199930451296" />
+      <entry key="H1" value="338.80905587627745" />
+      <entry key="H2" value="474.41524344614527" />
+      <entry key="H4" value="595.1181436036936" />
+      <entry key="D1" value="1118.4986889867791" />
+      <entry key="W1" value="6795.688614052111" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -72,31 +92,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="7.852757046470409E-198" />
-      <entry key="H1" value="3.963016720623547E-99" />
-      <entry key="H2" value="8.902826436567158E-50" />
-      <entry key="H4" value="4.219674392983643E-25" />
-      <entry key="D1" value="1.543138185873729E-4" />
-      <entry key="W1" value="0.5170256784104785" />
+      <entry key="M30" value="2.750185072110612E-198" />
+      <entry key="H1" value="2.3452858554383715E-99" />
+      <entry key="H2" value="6.8487741769729205E-50" />
+      <entry key="H4" value="3.7010198147308043E-25" />
+      <entry key="D1" value="1.5097738419115047E-4" />
+      <entry key="W1" value="0.5154137276541128" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0811522296895881" />
-      <entry key="MS500" value="1.6895148818742785" />
-      <entry key="S2" value="3.4028416301746183" />
-      <entry key="S5" value="7.701015729855324" />
-      <entry key="S10" value="13.365109784075122" />
-      <entry key="S30" value="22.183479745849368" />
-      <entry key="S60" value="25.690922708350726" />
-      <entry key="M2" value="27.87798146942695" />
-      <entry key="M5" value="34.42117922661186" />
-      <entry key="M10" value="51.91750146841937" />
-      <entry key="M15" value="69.20805567811026" />
-      <entry key="M30" value="112.51160292384789" />
-      <entry key="H1" value="181.7352075582535" />
-      <entry key="H2" value="267.70748363262476" />
-      <entry key="H4" value="348.17895026564855" />
-      <entry key="D1" value="827.4130758941471" />
-      <entry key="W1" value="6504.060602623716" />
+      <entry key="MS100" value="0.9673177761982086" />
+      <entry key="MS500" value="1.3144631074071862" />
+      <entry key="S2" value="2.6237044295180385" />
+      <entry key="S5" value="4.860729736813992" />
+      <entry key="S10" value="8.265210781586383" />
+      <entry key="S30" value="15.260609094293518" />
+      <entry key="S60" value="18.67577179140112" />
+      <entry key="M2" value="22.077810495573882" />
+      <entry key="M5" value="34.86756911027878" />
+      <entry key="M10" value="72.12377931530531" />
+      <entry key="M15" value="113.57497480806512" />
+      <entry key="M30" value="213.41949082790126" />
+      <entry key="H1" value="338.8086354590461" />
+      <entry key="H2" value="474.4149302645578" />
+      <entry key="H4" value="595.117937450713" />
+      <entry key="D1" value="1118.4987683644447" />
+      <entry key="W1" value="6796.203967063153" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -202,15 +222,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="8619000" />
-    </task>
-    <task id="LOCAL-00014" summary="Separa y refuerza la generación de reportes fiscales 606 y 607&#10;&#10;Añade tipos de documento y accesos independientes para los formatos 606 y 607, con mejoras en sus datos, edición y validaciones fiscales.&#10;&#10;Refuerza la integración DGII con POSNext: valida dependencias y aplicaciones instaladas, crea respaldos antes de instalar y verifica APIs, instalación y pruebas.&#10;&#10;Actualiza la clasificación de pagos, los datos de facturas y la impresión e-CF; ajusta documentación, pruebas, empaquetado y configuración del proyecto.&#10;&#10;Elimina el entorno aislado de Docker y sus archivos de configuración.">
-      <option name="closed" value="true" />
-      <created>1796464606367</created>
-      <option name="number" value="00014" />
-      <option name="presentableId" value="LOCAL-00014" />
-      <option name="project" value="LOCAL" />
-      <updated>1796464606367</updated>
+      <workItem from="1798368094244" duration="12715000" />
     </task>
     <task id="LOCAL-00015" summary="Actualiza `.idea/workspace.xml`">
       <option name="closed" value="true" />
@@ -596,14 +608,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798381980493</updated>
     </task>
-    <option name="localTasksCounter" value="63" />
+    <task id="LOCAL-00063" summary="fix: classify unpaid 606 invoices as credit purchases&#10;&#10;Use the gross invoice total as the payment basis when no rounded total is available, preserving credit classification for unpaid invoices. Add regression coverage and refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798382491645</created>
+      <option name="number" value="00063" />
+      <option name="presentableId" value="LOCAL-00063" />
+      <option name="project" value="LOCAL" />
+      <updated>1798382491645</updated>
+    </task>
+    <option name="localTasksCounter" value="64" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: add IR-2 Anexo D cost-of-sales reconciliation&#10;&#10;Calculate Anexo D-39 and carry it to B1, casilla 5, from confirmed inventory, purchase, and ITBIS inputs with supporting references. Show Cost of Goods Sold ledger balances for reconciliation only and prevent mapping those accounts to ordinary Anexo B lines.&#10;&#10;Resolve catalog lines by version, annex, and code, merging existing duplicate records during synchronization. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: verify IR-2 catalog synchronization&#10;&#10;Synchronize and verify all 408 unique IR-2-2026 lines during installation and migration, with catalog regression coverage. Update fiscal guides and package documentation for the annual IR-2 workpaper, Anexo D reconciliation, and signed e-CF receipt details and pagination; refresh IDE metadata." />
     <MESSAGE value="feat: automate outbound purchase e-CF submission and printing&#10;&#10;Generate and sign e-CF 41/47 on purchase invoice submission, then enqueue transmission and status checks. Show DGII status and enable the printed representation from source invoices only when eligible; refresh sales invoice status actions.&#10;&#10;Handle missing base outstanding amounts safely, update workflow guidance and regression coverage, and refresh IDE metadata." />
@@ -628,7 +647,8 @@
     <MESSAGE value="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata." />
     <MESSAGE value="fix: distinguish ITBIS charges from native withholdings&#10;&#10;Treat added Purchase Invoice taxes as charges during native withholding detection, and retain ITBIS charge rows whose descriptions mention retention when calculating invoice ITBIS. Add regression coverage for reconciliation behavior and refresh IDE workspace metadata." />
     <MESSAGE value="fix: distinguish ITBIS charges from withholdings&#10;&#10;Keep added ITBIS tax rows in invoice totals even when their descriptions mention retention, while honoring explicit DGII withholding flags and types. Add regression coverage and document 606 tax treatment; refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: distinguish ITBIS charges from withholdings&#10;&#10;Keep added ITBIS tax rows in invoice totals even when their descriptions mention retention, while honoring explicit DGII withholding flags and types. Add regression coverage and document 606 tax treatment; refresh IDE workspace metadata." />
+    <MESSAGE value="fix: classify unpaid 606 invoices as credit purchases&#10;&#10;Use the gross invoice total as the payment basis when no rounded total is available, preserving credit classification for unpaid invoices. Add regression coverage and refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: classify unpaid 606 invoices as credit purchases&#10;&#10;Use the gross invoice total as the payment basis when no rounded total is available, preserving credit classification for unpaid invoices. Add regression coverage and refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
