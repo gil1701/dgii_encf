@@ -28,13 +28,28 @@ class InboundProviderMockTests(unittest.TestCase):
     def test_isolated_provider_default_matches_requested_test_issuer(self):
         self.assertEqual(DEFAULT_SUPPLIER_RNC, "00112226261")
 
-    def test_local_receiver_allows_configured_public_site_host_only(self):
-        for site_host in ("ecf.gutitravel.com.do", "ECF.GUTITRAVEL.COM.DO"):
+    def test_local_receiver_allows_explicit_test_site_hosts_only(self):
+        for site_host in (
+            "ecf.gutitravel.com.do",
+            "ECF.GUTITRAVEL.COM.DO",
+            "erp.oproser.com",
+            "ERP.OPROSER.COM",
+        ):
             with self.subTest(site_host=site_host):
                 _validate_local_receiver("http://frontend:8080", site_host)
 
         with self.assertRaisesRegex(ProviderMockError, "host del sitio"):
             _validate_local_receiver("http://frontend:8080", "other.example.com")
+
+    def test_local_receiver_still_rejects_nonlocal_receiver_urls(self):
+        for receiver_url in (
+            "https://frontend:8080",
+            "http://example.com",
+            "http://frontend:8080/fe/autenticacion/api/semilla",
+        ):
+            with self.subTest(receiver_url=receiver_url):
+                with self.assertRaises(ProviderMockError):
+                    _validate_local_receiver(receiver_url, "erp.oproser.com")
 
     def test_builds_signed_schema_valid_sample_for_inbound_reception(self):
         supplier_rnc = "101010101"

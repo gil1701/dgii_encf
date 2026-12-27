@@ -126,11 +126,18 @@ class FiscalReportDeletionTests(unittest.TestCase):
 
 
 class FiscalReportTextTests(unittest.TestCase):
-    def test_606_legacy_itbis_withholding_is_prorated_for_partial_payment(self):
+    def test_606_does_not_estimate_itbis_withholding_for_partial_payment(self):
+        amount = _get_period_itbis_withheld_amount([{"amount": "59.00", "itbis_withheld_amount": "0.00"}])
+
+        self.assertEqual(amount, Decimal("0.00"))
+
+    def test_606_sums_only_recorded_itbis_withholding_in_the_period(self):
         amount = _get_period_itbis_withheld_amount(
-            [{"amount": "59.00", "itbis_withheld_amount": "0.00"}],
-            Decimal("18.00"),
-            Decimal("118.00"),
+            [
+                {"amount": "59.00", "itbis_withheld_amount": "0.00"},
+                {"amount": "30.00", "itbis_withheld_amount": "4.50"},
+                {"amount": "29.00", "itbis_withheld_amount": "4.50"},
+            ]
         )
 
         self.assertEqual(amount, Decimal("9.00"))
@@ -504,6 +511,17 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(len(fields), 23)
         self.assertEqual((fields[2], fields[16], fields[22]), ("09", "02", "04"))
 
+    def test_606_accepts_prior_invoice_date_only_for_current_period_withholding(self):
+        row = self._valid_606_row()
+        row.update(issue_date="2024-12-15", payment_date="2025-01-20", itbis_withheld="18.00")
+
+        fields = build_606_txt("101010101", "202501", [row]).splitlines()[1].split("|")
+        self.assertEqual(fields[5:7], ["20241215", "20250120"])
+
+        row["itbis_withheld"] = "0.00"
+        with self.assertRaisesRegex(ValueError, "período AAAAMM"):
+            build_606_txt("101010101", "202501", [row])
+
     def test_606_rejects_nonzero_perceived_tax_fields(self):
         for field in ("itbis_perceived", "isr_perceived"):
             with self.subTest(field=field):
@@ -566,6 +584,18 @@ class FiscalReportTextTests(unittest.TestCase):
         fields = build_607_txt("101010101", "202501", [row]).splitlines()[1].split("|")
         self.assertEqual(fields[9], "18.00")
         self.assertEqual(fields[16], "118.00")
+
+    def test_607_accepts_prior_invoice_date_only_for_current_period_withholding(self):
+        row = self._valid_607_row()
+        row.update(issue_date="2024-12-15", retention_date="2025-01-20", itbis_withheld="18.00")
+
+        fields = build_607_txt("101010101", "202501", [row]).splitlines()[1].split("|")
+        self.assertEqual(fields[5:7], ["20241215", "20250120"])
+
+        row["itbis_withheld"] = "0.00"
+        row["retention_date"] = ""
+        with self.assertRaisesRegex(ReportValidationError, "período AAAAMM"):
+            build_607_txt("101010101", "202501", [row])
 
     def test_607_excludes_electronic_invoices_and_requires_manual_ncf(self):
         self.assertFalse(is_reportable_607_invoice({"dgii_ecf_type": "31", "dgii_607_ncf": "B0100000001"}))
@@ -725,12 +755,32 @@ class FiscalReportTextTests(unittest.TestCase):
             ncf="B0100000001",
             income_type="",
             invoice_fields={
-                "dgii_607_retention_date": "2025-01-20",
+                "dgii_607_retention_date": "2025-01-18",
                 "conversion_rate": "2",
+                "taxes": [
+                    frappe._dict(
+                        account_head="ITBIS - TEST",
+                        description="ITBIS",
+                        base_tax_amount_after_discount_amount="18.00",
+                    ),
+                    frappe._dict(
+                        account_head="ITBIS Retenido - TEST",
+                        description="ITBIS retenido",
+                        is_tax_withholding_account=1,
+                        base_tax_amount_after_discount_amount="-18.00",
+                    ),
+                ],
             },
             payment_entries=[
                 {"payment_method": "Efectivo", "amount": "50.00", "posting_date": "2025-01-19"},
                 {"payment_method": "Transferencia", "amount": "68.00", "posting_date": "2025-01-20"},
+            ],
+            retention_entries=[
+                {
+                    "itbis_withheld_amount": "18.00",
+                    "isr_withheld_amount": "0.00",
+                    "posting_date": "2025-01-20",
+                }
             ],
         )
 
@@ -740,6 +790,122 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["cash_amount"], "50.00")
         self.assertEqual(rows[0]["bank_amount"], "68.00")
         self.assertEqual(rows[0]["credit_amount"], "0.00")
+
+    def test_607_retention_date_uses_latest_customer_receipt_for_partial_payments(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            ncf="B0100000001",
+            invoice_fields={
+                "dgii_607_retention_date": "2025-01-16",
+                "taxes": [
+                    frappe._dict(
+                        account_head="ITBIS - TEST",
+                        description="ITBIS",
+                        base_tax_amount_after_discount_amount="18.00",
+                    ),
+                    frappe._dict(
+                        account_head="ITBIS Retenido - TEST",
+                        description="ITBIS retenido",
+                        is_tax_withholding_account=1,
+                        base_tax_amount_after_discount_amount="-18.00",
+                    ),
+                    frappe._dict(
+                        account_head="ISR Retenido - TEST",
+                        description="ISR retenido",
+                        is_tax_withholding_account=1,
+                        base_tax_amount_after_discount_amount="-15.00",
+                    ),
+                ],
+            },
+            payment_entries=[
+                {"payment_method": "Efectivo", "amount": "50.00", "posting_date": "2025-01-20"},
+                {"payment_method": "Transferencia", "amount": "68.00", "posting_date": "2025-01-25"},
+            ],
+            retention_entries=[
+                {
+                    "itbis_withheld_amount": "9.00",
+                    "isr_withheld_amount": "2.00",
+                    "posting_date": "2025-01-20",
+                },
+                {
+                    "itbis_withheld_amount": "9.00",
+                    "isr_withheld_amount": "3.00",
+                    "posting_date": "2025-01-25",
+                },
+            ],
+        )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["itbis_withheld"], "18.00")
+        self.assertEqual(rows[0]["isr_withheld"], "5.00")
+        self.assertEqual(rows[0]["payment_date"], "2025-01-25")
+        self.assertEqual(rows[0]["retention_date"], "2025-01-25")
+        fields = build_607_txt("101010101", "202501", rows).splitlines()[1].split("|")
+        self.assertEqual(fields[6], "20250125")
+
+    def test_607_does_not_report_invoice_tax_as_retention_without_recorded_customer_withholding(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            ncf="B0100000001",
+            invoice_fields={
+                "dgii_607_retention_date": "2025-01-20",
+                "taxes": [
+                    frappe._dict(
+                        account_head="ITBIS - TEST",
+                        description="ITBIS",
+                        base_tax_amount_after_discount_amount="18.00",
+                    ),
+                    frappe._dict(
+                        account_head="ITBIS Retenido - TEST",
+                        description="ITBIS retenido",
+                        is_tax_withholding_account=1,
+                        base_tax_amount_after_discount_amount="-18.00",
+                    ),
+                ],
+            },
+        )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["itbis_withheld"], "0.00")
+        self.assertEqual(rows[0]["isr_withheld"], "0.00")
+        self.assertFalse(rows[0]["retention_date"])
+        self.assertIn("B0100000001", build_607_txt("101010101", "202501", rows))
+
+    def test_607_reincludes_prior_invoice_only_for_retention_recorded_in_report_period(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            ncf="B0100000001",
+            invoice_fields={"posting_date": "2024-12-15"},
+            payment_entries=[
+                {"payment_method": "Transferencia", "amount": "59.00", "posting_date": "2025-01-25"}
+            ],
+            retention_entries=[
+                {
+                    "itbis_withheld_amount": "9.00",
+                    "isr_withheld_amount": "0.00",
+                    "posting_date": "2025-01-25",
+                }
+            ],
+        )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["issue_date"], "2024-12-15")
+        self.assertEqual(rows[0]["itbis_withheld"], "9.00")
+        self.assertEqual(rows[0]["retention_date"], "2025-01-25")
+        fields = build_607_txt("101010101", "202501", rows).splitlines()[1].split("|")
+        self.assertEqual(fields[5:7], ["20241215", "20250125"])
+
+    def test_607_does_not_reinclude_prior_invoice_for_payment_without_retention(self):
+        rows, *_ = self._load_sales_invoice_summary(
+            "118.00",
+            ncf="B0100000001",
+            invoice_fields={"posting_date": "2024-12-15"},
+            payment_entries=[
+                {"payment_method": "Transferencia", "amount": "118.00", "posting_date": "2025-01-25"}
+            ],
+        )
+
+        self.assertEqual(rows, [])
 
     def test_607_credit_note_amounts_are_positive_while_source_invoice_is_negative(self):
         rows, *_ = self._load_sales_invoice_summary(
@@ -765,14 +931,14 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertNotIn("-", txt_line)
 
     def test_606_load_maps_payment_entries_and_payment_date(self):
-        invoice_ref = frappe._dict(name="PI-TEST-0001", bill_date="2025-01-15", posting_date="2025-01-15")
+        invoice_ref = frappe._dict(name="PI-TEST-0001", bill_date="2024-12-15", posting_date="2024-12-15")
         invoice = frappe._dict(
             name="PI-TEST-0001",
             supplier="SUPPLIER-TEST",
             tax_id="000000000",
             bill_no="B0100000001",
-            bill_date="2025-01-15",
-            posting_date="2025-01-15",
+            bill_date="2024-12-15",
+            posting_date="2024-12-15",
             is_return=0,
             base_net_total="0.00",
             net_total="50.00",
@@ -806,7 +972,19 @@ class FiscalReportTextTests(unittest.TestCase):
 
         def fake_get_all(doctype, **kwargs):
             if doctype == "Purchase Invoice":
-                return [] if kwargs.get("filters", {}).get("bill_date") == ["is", "not set"] else [invoice_ref]
+                filters = kwargs.get("filters", {})
+                if "name" in filters:
+                    return [invoice_ref]
+                bill_date_filter = filters.get("bill_date")
+                if bill_date_filter == ["is", "not set"]:
+                    return []
+                if bill_date_filter and bill_date_filter[0] == "between":
+                    return (
+                        [invoice_ref]
+                        if bill_date_filter[1][0] <= invoice_ref.bill_date <= bill_date_filter[1][1]
+                        else []
+                    )
+                return []
             if doctype == "Payment Entry":
                 return []
             if doctype == "ECF Document":
@@ -820,7 +998,9 @@ class FiscalReportTextTests(unittest.TestCase):
                 "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
                 return_value={
                     "PI-TEST-0001": [
-                        {"payment_method": "Cheque", "amount": "118.00", "posting_date": "2025-01-20"}
+                        {"payment_method": "Cheque", "amount": "60.00", "posting_date": "2025-01-20"},
+                        {"payment_method": "Cheque", "amount": "48.00", "posting_date": "2025-01-25"},
+                        {"payment_method": "Cheque", "amount": "10.00", "posting_date": "2025-01-28"},
                     ]
                 },
             ),
@@ -830,11 +1010,25 @@ class FiscalReportTextTests(unittest.TestCase):
                     "PI-TEST-0001": [
                         {
                             "payment_method": "Cheque",
-                            "amount": "118.00",
+                            "amount": "60.00",
                             "posting_date": "2025-01-20",
+                            "itbis_withheld_amount": "9.00",
+                            "isr_withheld_amount": "2.00",
+                        },
+                        {
+                            "payment_method": "Cheque",
+                            "amount": "48.00",
+                            "posting_date": "2025-01-25",
+                            "itbis_withheld_amount": "9.00",
+                            "isr_withheld_amount": "3.00",
+                        },
+                        {
+                            "payment_method": "Cheque",
+                            "amount": "10.00",
+                            "posting_date": "2025-01-28",
                             "itbis_withheld_amount": "0.00",
-                            "isr_withheld_amount": "5.00",
-                        }
+                            "isr_withheld_amount": "0.00",
+                        },
                     ]
                 },
             ),
@@ -849,11 +1043,11 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["source_amount"], "100.00")
         self.assertEqual(rows[0]["gross_total"], "118.00")
         self.assertEqual(rows[0]["itbis_withheld"], "18.00")
-        self.assertEqual(rows[0]["issue_date"], "2025-01-15")
+        self.assertEqual(rows[0]["issue_date"], "2024-12-15")
         self.assertEqual(rows[0]["expense_type"], "2 - Trabajos, suministros y servicios")
         self.assertEqual(rows[0]["services_amount"], "40.00")
         self.assertEqual(rows[0]["goods_amount"], "60.00")
-        self.assertEqual(rows[0]["payment_date"], "2025-01-20")
+        self.assertEqual(rows[0]["payment_date"], "2025-01-25")
         self.assertEqual(rows[0]["payment_method"], "2 - Cheques/transferencias/depósito")
         self.assertEqual(rows[0]["itbis_proportionality"], "1.00")
         self.assertEqual(rows[0]["itbis_cost"], "2.00")
@@ -861,7 +1055,53 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual(rows[0]["isr_retention_type"], "2 - Honorarios por servicios")
         txt_fields = build_606_txt("101010101", "202501", rows).splitlines()[1].split("|")
         self.assertEqual(len(txt_fields), 23)
-        self.assertEqual(txt_fields[5:10], ["20250115", "20250120", "40.00", "60.00", "100.00"])
+        self.assertEqual(txt_fields[5:10], ["20241215", "20250125", "40.00", "60.00", "100.00"])
+
+    def test_606_does_not_reinclude_prior_invoice_for_payment_without_recorded_withholding(self):
+        invoice_ref = frappe._dict(name="PI-OLD-0001", bill_date="2024-12-15", posting_date="2024-12-15")
+        invoice = frappe._dict(
+            name="PI-OLD-0001",
+            supplier="SUPPLIER-TEST",
+            tax_id="101010101",
+            bill_no="B0100000001",
+            bill_date="2024-12-15",
+            posting_date="2024-12-15",
+            is_return=0,
+        )
+
+        def fake_get_all(doctype, **kwargs):
+            if doctype == "Purchase Invoice":
+                return [invoice_ref] if "name" in kwargs.get("filters", {}) else []
+            if doctype == "ECF Document":
+                return []
+            raise AssertionError(f"Consulta inesperada: {doctype}")
+
+        with (
+            patch.object(frappe, "get_all", side_effect=fake_get_all),
+            patch.object(frappe, "get_doc", return_value=invoice),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
+                return_value={"PI-OLD-0001": [{"amount": "118.00", "posting_date": "2025-01-20"}]},
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_purchase_invoice_payment_entries_for_period",
+                return_value={
+                    "PI-OLD-0001": [
+                        {
+                            "amount": "118.00",
+                            "posting_date": "2025-01-20",
+                            "itbis_withheld_amount": "0.00",
+                            "isr_withheld_amount": "0.00",
+                        }
+                    ]
+                },
+            ),
+        ):
+            rows, ignored, unaccepted = _get_purchase_invoice_rows(
+                "TEST-COMPANY", "2025-01-01", "2025-01-31", "TesteCF"
+            )
+
+        self.assertEqual((rows, ignored, unaccepted), ([], 0, 0))
 
     def test_607_load_shows_linked_invoice_and_payment_date_without_changing_txt(self):
         rows, *_ = self._load_sales_invoice_summary(
@@ -1335,6 +1575,8 @@ class FiscalReportTextTests(unittest.TestCase):
             fields["dgii_607_income_type"]["default"],
             "01 - Ingresos por operaciones (no financieros)",
         )
+        self.assertEqual(fields["dgii_607_retention_date"]["hidden"], 1)
+        self.assertEqual(fields["dgii_607_retention_date"]["read_only"], 1)
         for fieldname in (
             "dgii_607_retention_date",
             "dgii_606_expense_type",
@@ -1375,6 +1617,18 @@ class FiscalReportTextTests(unittest.TestCase):
             "Payment Entry Reference-dgii_withholding_manual",
         }
         self.assertTrue(legacy_field_names.isdisjoint({field["name"] for field in custom_fields}))
+        sales_withholding_fields = {
+            "dgii_607_itbis_withheld_amount",
+            "dgii_607_isr_withheld_amount",
+        }
+        self.assertTrue(sales_withholding_fields.issubset(fields))
+        for fieldname in sales_withholding_fields:
+            self.assertEqual(fields[fieldname]["dt"], "Payment Entry Reference")
+            self.assertEqual(fields[fieldname]["fieldtype"], "Currency")
+            self.assertEqual(fields[fieldname]["non_negative"], 1)
+            self.assertIn("payment_type == 'Receive'", fields[fieldname]["depends_on"])
+        hooks = (Path(__file__).parents[1] / "dgii_encf" / "hooks.py").read_text(encoding="utf-8")
+        self.assertIn("validate_payment_entry_607_withholdings", hooks)
         legacy_item_fields = {
             "dgii_withholding_indicator",
             "dgii_itbis_withheld",
@@ -1445,7 +1699,16 @@ class FiscalReportTextTests(unittest.TestCase):
 
     @staticmethod
     def _load_sales_invoice_summary(
-        gross_total, ncf, ecf_type=None, income_type="1", invoice_fields=None, payment_entries=None
+        gross_total,
+        ncf,
+        ecf_type=None,
+        income_type="1",
+        invoice_fields=None,
+        payment_entries=None,
+        retention_entries=None,
+        start_date="2025-01-01",
+        end_date="2025-01-31",
+        period="202501",
     ):
         invoice_name = "SINV-TEST-0001"
         invoice_ref = frappe._dict(name=invoice_name)
@@ -1488,27 +1751,64 @@ class FiscalReportTextTests(unittest.TestCase):
 
         def fake_get_all(doctype, **kwargs):
             if doctype == "Sales Invoice":
-                return [frappe._dict(name=invoice_name, conversion_rate=invoice.get("conversion_rate", 1))]
+                filters = kwargs.get("filters", {})
+                if "posting_date" in filters:
+                    operator, value = filters["posting_date"]
+                    matches = (
+                        value[0] <= invoice.posting_date <= value[1]
+                        if operator == "between"
+                        else invoice.posting_date <= value
+                    )
+                    if not matches:
+                        return []
+                if "name" in filters:
+                    names_filter = filters["name"]
+                    if isinstance(names_filter, list) and names_filter[0] == "in":
+                        return (
+                            [frappe._dict(name=invoice_name, conversion_rate=invoice.get("conversion_rate", 1))]
+                            if invoice_name in names_filter[1]
+                            else []
+                        )
+                if "posting_date" in filters or not filters:
+                    return [frappe._dict(name=invoice_name, conversion_rate=invoice.get("conversion_rate", 1))]
+                raise AssertionError(f"Consulta de Sales Invoice inesperada: {filters}")
             if doctype == "ECF Document":
                 return ecf_documents
             raise AssertionError(f"Consulta inesperada: {doctype}")
 
+        payment_entry_loader = Mock(return_value={invoice_name: payment_entries or []})
+        expected_invoice_rates = (
+            {invoice_name: invoice.get("conversion_rate") or 1}
+            if start_date <= str(invoice.get("posting_date")) <= end_date or retention_entries
+            else {}
+        )
         with (
             patch.object(frappe, "get_all", side_effect=fake_get_all),
             patch.object(frappe, "get_doc", return_value=invoice),
             patch(
                 "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
-                return_value={invoice_name: payment_entries or []},
+                payment_entry_loader,
+            ),
+            patch(
+                "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_sales_invoice_withholding_entries_for_period",
+                return_value={invoice_name: retention_entries} if retention_entries else {},
             ),
         ):
-            return _get_sales_invoice_rows(
+            result = _get_sales_invoice_rows(
                 "TEST-COMPANY",
-                "2025-01-01",
-                "2025-01-31",
-                "202501",
+                start_date,
+                end_date,
+                period,
                 "TesteCF",
                 include_ecf_for_audit=bool(ecf_type),
             )
+            payment_entry_loader.assert_called_once_with(
+                "TEST-COMPANY",
+                "Sales Invoice",
+                expected_invoice_rates,
+                payment_date_to=end_date,
+            )
+            return result
 
     def test_607_audit_txt_accepts_13_character_ecf_only_when_explicitly_enabled(self):
         row = self._valid_607_row()

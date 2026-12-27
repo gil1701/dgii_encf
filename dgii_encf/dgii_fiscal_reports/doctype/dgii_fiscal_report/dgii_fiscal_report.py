@@ -29,6 +29,7 @@ from dgii_encf.dgii_fiscal_reports.reporting import (
 from dgii_encf.dgii_fiscal_reports.payment_entries import (
     get_invoice_payment_entries,
     get_purchase_invoice_payment_entries_for_period,
+    get_sales_invoice_withholding_entries_for_period,
 )
 from dgii_encf.dgii_fiscal_reports.purchase_invoice import (
     get_purchase_invoice_606_amounts,
@@ -615,6 +616,7 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
     invoice_names_in_period = {invoice.name for invoice in invoices}
     invoices.extend(invoice for invoice in missing_bill_date if invoice.name not in invoice_names_in_period)
     invoice_names_in_period.update(invoice.name for invoice in invoices)
+    issue_period_invoice_names = set(invoice_names_in_period)
     paid_invoice_names = set(payments_in_period) - invoice_names_in_period
     if paid_invoice_names:
         paid_invoices = frappe.get_all(
@@ -653,6 +655,13 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
                 (ecf_type for ecf_type in ("41", "47") if ecf_type in generated_ecfs.get(invoice.name, {})),
                 "",
             )
+        current_period_payments = payments_in_period.get(invoice.name, [])
+        if (
+            invoice.name not in issue_period_invoice_names
+            and generated_type != "47"
+            and not _has_period_withholding(current_period_payments)
+        ):
+            continue
         generated_ecf = generated_ecfs.get(invoice.name, {}).get(generated_type)
         if generated_type in {"41", "47"}:
             if not generated_ecf or not is_accepted_ecf(generated_ecf, environment):
@@ -693,11 +702,7 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
         identification_type, supplier_tax_id = _identification(supplier_tax_id)
         taxes = _tax_totals(invoice)
         conversion_rate = _decimal(invoice.get("conversion_rate") or 1)
-        current_period_payments = payments_in_period.get(invoice.name, [])
-        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
-        item_itbis_withheld = _get_period_itbis_withheld_amount(
-            current_period_payments, taxes["itbis_withheld"], gross_total
-        )
+        item_itbis_withheld = _get_period_itbis_withheld_amount(current_period_payments)
         item_isr_withheld = sum(
             (_decimal(payment.get("isr_withheld_amount")) for payment in current_period_payments),
             Decimal("0.00"),
@@ -706,7 +711,17 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
             (_decimal(payment.get("amount")) for payment in current_period_payments),
             Decimal("0.00"),
         )
-        payment_dates = [payment.get("posting_date") for payment in current_period_payments if payment.get("posting_date")]
+        retention_payment_dates = [
+            payment.get("posting_date")
+            for payment in current_period_payments
+            if payment.get("posting_date") and _has_period_withholding([payment])
+        ]
+        payment_dates = retention_payment_dates or [
+            payment.get("posting_date")
+            for payment in current_period_payments
+            if payment.get("posting_date")
+        ]
+        gross_total = _invoice_base_amount(invoice, "base_grand_total", "grand_total")
         rounded_total = _decimal(invoice.get("base_rounded_total"))
         if not rounded_total:
             rounded_total = _decimal(invoice.get("rounded_total")) * conversion_rate
@@ -822,9 +837,28 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
         fields=["name", "conversion_rate"],
         order_by="posting_date asc, name asc",
     )
+    withholding_entries = get_sales_invoice_withholding_entries_for_period(company, start_date, end_date)
+    issue_period_invoice_names = {invoice.name for invoice in invoices}
+    prior_invoice_names = set(withholding_entries) - issue_period_invoice_names
+    if prior_invoice_names:
+        invoices.extend(
+            frappe.get_all(
+                "Sales Invoice",
+                filters={
+                    "company": company,
+                    "docstatus": 1,
+                    "name": ["in", sorted(prior_invoice_names)],
+                    "posting_date": ["<=", end_date],
+                },
+                fields=["name", "conversion_rate"],
+                order_by="posting_date asc, name asc",
+            )
+        )
     invoice_names = [invoice.name for invoice in invoices]
     invoice_rates = {invoice.name: invoice.get("conversion_rate") or 1 for invoice in invoices}
-    payment_entries = get_invoice_payment_entries(company, "Sales Invoice", invoice_rates)
+    payment_entries = get_invoice_payment_entries(
+        company, "Sales Invoice", invoice_rates, payment_date_to=end_date
+    )
     ecf_documents = {}
     if invoice_names:
         linked_documents = frappe.get_all(
@@ -901,12 +935,10 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             rounded_total = _decimal(invoice.get("rounded_total")) * _decimal(
                 invoice.get("conversion_rate") or 1
             )
-        invoice_outstanding = get_invoice_outstanding_amount(invoice)
         invoice_payments = payment_entries.get(invoice.name, [])
         invoice_amount = _invoice_base_amount(invoice, "base_net_total", "net_total")
         if is_credit_note:
             rounded_total = abs(rounded_total)
-            invoice_outstanding = abs(invoice_outstanding)
             invoice_amount = abs(invoice_amount)
             invoice_payments = [
                 {
@@ -915,12 +947,34 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
                 }
                 for payment in invoice_payments
             ]
+        paid_to_period_end = sum(
+            (max(_decimal(payment.get("amount") or payment.get("allocated_amount")), Decimal("0.00"))
+             for payment in invoice_payments),
+            Decimal("0.00"),
+        )
+        invoice_outstanding = max(gross_total - paid_to_period_end, Decimal("0.00"))
         payment_summary = summarize_payment_entries(
             invoice_payments,
             gross_total,
             outstanding_total=invoice_outstanding,
             rounded_total=rounded_total,
         )
+        period_withholding_entries = withholding_entries.get(invoice.name, [])
+        itbis_withheld = sum(
+            (abs(_decimal(entry.get("itbis_withheld_amount"))) for entry in period_withholding_entries),
+            Decimal("0.00"),
+        )
+        isr_withheld = sum(
+            (abs(_decimal(entry.get("isr_withheld_amount"))) for entry in period_withholding_entries),
+            Decimal("0.00"),
+        )
+        retention_dates = [
+            entry.get("posting_date")
+            for entry in period_withholding_entries
+            if abs(_decimal(entry.get("itbis_withheld_amount")))
+            or abs(_decimal(entry.get("isr_withheld_amount")))
+        ]
+        retention_date = max(retention_dates, default="")
         ecf_type = str(
             (ecf_document.get("ecf_type") if ecf_document else invoice.get("dgii_ecf_type")) or ""
         ).strip()
@@ -995,12 +1049,12 @@ def _get_sales_invoice_rows(company, start_date, end_date, period, environment, 
             "income_type": _income_type_label(invoice.get("dgii_607_income_type")),
             "issue_date": invoice.get("posting_date"),
             "payment_date": payment_summary["payment_date"],
-            "retention_date": invoice.get("dgii_607_retention_date"),
+            "retention_date": retention_date,
             "amount": _money_string(invoice_amount),
             "itbis_amount": _money_string(taxes["itbis"]),
-            "itbis_withheld": _money_string(taxes["itbis_withheld"]),
+            "itbis_withheld": _money_string(itbis_withheld),
             "itbis_perceived": "0.00",
-            "isr_withheld": _money_string(taxes["isr_withheld"]),
+            "isr_withheld": _money_string(isr_withheld),
             "isr_perceived": "0.00",
             "isc_amount": _money_string(taxes["isc"]),
             "other_taxes": _money_string(taxes["other"]),
@@ -1078,25 +1132,19 @@ def _tax_totals(invoice):
     return result
 
 
-def _get_period_itbis_withheld_amount(payment_entries, invoice_itbis_withheld, gross_total):
-    invoice_itbis_withheld = abs(_decimal(invoice_itbis_withheld))
-    gross_total = abs(_decimal(gross_total))
-    recorded_total = Decimal("0.00")
-    estimated_total = Decimal("0.00")
-    for payment in payment_entries or []:
-        recorded_amount = abs(_decimal(payment.get("itbis_withheld_amount")))
-        if recorded_amount:
-            recorded_total += recorded_amount
-            continue
+def _get_period_itbis_withheld_amount(payment_entries):
+    return sum(
+        (abs(_decimal(payment.get("itbis_withheld_amount"))) for payment in payment_entries or []),
+        Decimal("0.00"),
+    )
 
-        allocated_amount = max(_decimal(payment.get("amount")), Decimal("0.00"))
-        if invoice_itbis_withheld > 0 and gross_total > 0 and allocated_amount:
-            estimated_total += (invoice_itbis_withheld * allocated_amount / gross_total).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
 
-    remaining_invoice_withholding = max(invoice_itbis_withheld - recorded_total, Decimal("0.00"))
-    return recorded_total + min(estimated_total, remaining_invoice_withholding)
+def _has_period_withholding(payment_entries):
+    return any(
+        abs(_decimal(payment.get(field))) > 0
+        for payment in payment_entries or []
+        for field in ("itbis_withheld_amount", "isr_withheld_amount")
+    )
 
 
 def _tax_code(value):

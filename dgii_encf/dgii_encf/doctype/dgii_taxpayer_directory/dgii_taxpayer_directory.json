@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-24 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_file",
+  "automatic_updates",
+  "import_status",
+  "last_imported_at",
+  "last_automatic_attempt_at",
+  "file_date",
+  "record_count"
+ ],
+ "fields": [
+  {
+   "description": "Adjunta el TXT/CSV/ZIP oficial como privado. Para archivos mayores al límite estándar, usa Subir padrón grande (hasta 200 MiB); la carga por bloques no cambia el límite de otros adjuntos. Si falla la importación, el índice anterior se conserva.",
+   "fieldname": "source_file",
+   "fieldtype": "Attach",
+   "label": "Archivo del listado oficial DGII"
+  },
+  {
+   "default": "0",
+   "description": "Opt-in: al activarlo, el scheduler revisa cada hora y encola como máximo un intento cada 24 horas si el padrón no se ha actualizado recientemente. La descarga usa un enlace directo sin contrato técnico público confirmado; un HTTP 403 desactiva esta opción. Desactivarla cancela los trabajos automáticos que aún no hayan iniciado.",
+   "fieldname": "automatic_updates",
+   "fieldtype": "Check",
+   "label": "Actualizar padrón automáticamente"
+  },
+  {
+   "fieldname": "import_status",
+   "fieldtype": "Small Text",
+   "label": "Estado de importación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_imported_at",
+   "fieldtype": "Datetime",
+   "label": "Última importación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_automatic_attempt_at",
+   "fieldtype": "Datetime",
+   "label": "Último intento automático",
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_date",
+   "fieldtype": "Date",
+   "label": "Fecha en metadatos del ZIP",
+   "read_only": 1
+  },
+  {
+   "fieldname": "record_count",
+   "fieldtype": "Int",
+   "label": "Identificaciones indexadas",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-24 00:00:00.000000",
+ "module": "dgii_encf",
+ "name": "DGII Taxpayer Directory",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 0
+}

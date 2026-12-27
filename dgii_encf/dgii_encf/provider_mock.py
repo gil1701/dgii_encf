@@ -40,6 +40,7 @@ from dgii_encf.dgii_encf.inbound_services import (
 DEFAULT_TEST_PASSWORD = "local-provider-mock-only"
 DEFAULT_SUPPLIER_RNC = "00112226261"
 MAX_REQUEST_BYTES = 4096
+ALLOWED_TEST_SITE_HOSTS = {"ecf.gutitravel.com.do", "erp.oproser.com"}
 
 
 class ProviderMockError(Exception):
@@ -259,10 +260,11 @@ def _validate_local_receiver(receiver_url, site_host):
     if not (
         site_host == "localhost"
         or site_host.endswith(".local")
-        or site_host == "ecf.gutitravel.com.do"
+        or site_host in ALLOWED_TEST_SITE_HOSTS
     ):
         raise ProviderMockError(
-            "El host del sitio debe ser localhost, un nombre local terminado en .local o ecf.gutitravel.com.do."
+            "El host del sitio debe ser localhost, un nombre local terminado en .local, "
+            "ecf.gutitravel.com.do o erp.oproser.com."
         )
 
 

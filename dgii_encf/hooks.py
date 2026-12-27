@@ -53,6 +53,7 @@ jinja = {
 app_include_js = [
     "/assets/dgii_encf/js/ecf_type_labels.js",
     "/assets/dgii_encf/js/ecf_sequence_list.js",
+    "/assets/dgii_encf/js/dgii_taxpayer_lookup.js",
 ]
 
 doctype_js = {
@@ -65,6 +66,7 @@ doctype_js = {
     "Sales Invoice": "public/js/sales_invoice.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
     "Supplier": "public/js/supplier.js",
+    "DGII Taxpayer Directory": "public/js/dgii_taxpayer_directory.js",
     "ECF Minor Expense": "public/js/ecf_minor_expense.js",
     "DGII Fiscal Report 606": "public/js/dgii_fiscal_report_606.js",
     "DGII Fiscal Report 607": "public/js/dgii_fiscal_report_607.js",
@@ -130,6 +132,7 @@ doc_events = {
         "validate": [
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
             "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+            "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_607_withholdings",
             "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
         ],
         "on_submit": "dgii_encf.dgii_encf.dunning_integration.update_linked_dunnings_after_payment",
@@ -160,6 +163,10 @@ override_whitelisted_methods = {
 }
 
 scheduler_events = {
+    "hourly": [
+        "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.schedule_automatic_directory_update",
+        "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.cleanup_expired_large_directory_uploads",
+    ],
     "cron": {
         "*/1 * * * *": [
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.poll_pending_sales_invoice_ecf_statuses",
@@ -239,6 +246,8 @@ fixtures = [
                     "Payment Entry Reference-dgii_ir17_withheld_amount",
                     "Payment Entry Reference-dgii_ir17_rate",
                     "Payment Entry Reference-dgii_itbis_withheld_amount",
+                    "Payment Entry Reference-dgii_607_itbis_withheld_amount",
+                    "Payment Entry Reference-dgii_607_isr_withheld_amount",
                     "Mode of Payment-dgii_encf_payment_method",
                     "Sales Invoice Payment-dgii_encf_payment_method",
                     "Payment Entry-dgii_payment_method",

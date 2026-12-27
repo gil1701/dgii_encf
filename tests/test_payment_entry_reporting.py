@@ -128,7 +128,7 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         )
         with patch.object(pe_module, "frappe", frappe_stub):
             result = pe_module.get_invoice_payment_entries(
-                "TEST-COMPANY", "Sales Invoice", {"SINV-001": "2.5"}
+                "TEST-COMPANY", "Sales Invoice", {"SINV-001": "2.5"}, payment_date_to="2025-01-31"
             )
 
         self.assertEqual(result["SINV-001"][0]["payment_method"], "Transferencia")
@@ -136,7 +136,88 @@ class PaymentEntryFiscalReportingTests(unittest.TestCase):
         self.assertEqual(result["SINV-001"][0]["posting_date"], "2025-01-20")
         self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["payment_type"], "Receive")
         self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["docstatus"], 1)
+        self.assertEqual(get_all.call_args_list[2].kwargs["filters"]["posting_date"], ["<=", "2025-01-31"])
         self.assertEqual(get_all.call_args_list[3].args[0], "Mode of Payment")
+
+    def test_sales_withholdings_use_explicit_posted_receive_reference_amounts(self):
+        payments = [AttrDict(name="PE-RECEIVE-1", posting_date="2025-02-20")]
+        references = [
+            AttrDict(
+                parent="PE-RECEIVE-1",
+                reference_name="SINV-OLD",
+                dgii_607_itbis_withheld_amount="2.50",
+                dgii_607_isr_withheld_amount="4.00",
+            ),
+            AttrDict(
+                parent="PE-RECEIVE-1",
+                reference_name="SINV-NO-WITHHOLDING",
+                dgii_607_itbis_withheld_amount="0.00",
+                dgii_607_isr_withheld_amount="0.00",
+            ),
+        ]
+        invoices = [AttrDict(name="SINV-OLD", conversion_rate="1.5")]
+        get_all = Mock(side_effect=[payments, references, invoices])
+        frappe_stub = SimpleNamespace(
+            get_all=get_all,
+            get_meta=Mock(return_value=SimpleNamespace(has_field=lambda fieldname: True)),
+            throw=Mock(side_effect=ValueError),
+            ValidationError=ValueError,
+        )
+
+        with patch.object(pe_module, "frappe", frappe_stub):
+            result = pe_module.get_sales_invoice_withholding_entries_for_period(
+                "TEST-COMPANY", "2025-02-01", "2025-02-28"
+            )
+
+        self.assertEqual(
+            result,
+            {
+                "SINV-OLD": [
+                    {
+                        "payment_entry": "PE-RECEIVE-1",
+                        "posting_date": "2025-02-20",
+                        "itbis_withheld_amount": "3.750",
+                        "isr_withheld_amount": "6.000",
+                    }
+                ]
+            },
+        )
+        payment_filters = get_all.call_args_list[0].kwargs["filters"]
+        self.assertEqual(payment_filters["payment_type"], "Receive")
+        self.assertEqual(payment_filters["posting_date"], ["between", ["2025-02-01", "2025-02-28"]])
+        self.assertEqual(get_all.call_args_list[1].kwargs["filters"]["reference_doctype"], "Sales Invoice")
+
+    def test_sales_withholding_reference_rejects_negative_or_non_sales_values(self):
+        for payment_type, reference_doctype, values in (
+            ("Receive", "Sales Invoice", {"dgii_607_itbis_withheld_amount": "-1.00"}),
+            ("Pay", "Sales Invoice", {"dgii_607_isr_withheld_amount": "1.00"}),
+            ("Receive", "Purchase Invoice", {"dgii_607_itbis_withheld_amount": "1.00"}),
+        ):
+            with self.subTest(payment_type=payment_type, reference_doctype=reference_doctype):
+                doc = AttrDict(
+                    payment_type=payment_type,
+                    references=[AttrDict(reference_doctype=reference_doctype, **values)],
+                )
+                with (
+                    patch.object(pe_module, "_", side_effect=lambda text: text),
+                    patch.object(pe_module.frappe, "throw", side_effect=ValueError("invalid sales withholding")),
+                ):
+                    with self.assertRaisesRegex(ValueError, "invalid sales withholding"):
+                        pe_module.validate_payment_entry_607_withholdings(doc)
+
+    def test_sales_withholding_reference_accepts_nonnegative_receive_amounts(self):
+        doc = AttrDict(
+            payment_type="Receive",
+            references=[
+                AttrDict(
+                    reference_doctype="Sales Invoice",
+                    dgii_607_itbis_withheld_amount="10.00",
+                    dgii_607_isr_withheld_amount="0.00",
+                )
+            ],
+        )
+
+        pe_module.validate_payment_entry_607_withholdings(doc)
 
     def test_posted_pos_invoice_payment_uses_base_amount_and_is_grouped_once(self):
         pos_invoice = AttrDict(name="POS-SINV-001", posting_date="2025-01-20")

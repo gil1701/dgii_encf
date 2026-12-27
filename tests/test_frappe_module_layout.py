@@ -128,6 +128,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "required_apps",
                 "app_title",
                 "fixtures",
+                "app_include_js",
                 "doctype_js",
                 "doctype_list_js",
                 "add_to_apps_screen",
@@ -181,6 +182,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Minor Expense",
                 "ECF Technical Contingency",
                 "ECF Deferred Submission",
+                "DGII Taxpayer Directory",
             },
         )
         workspace_link_labels = {
@@ -198,6 +200,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Settings": "Configuración e-CF",
                 "ECF Technical Contingency": "Contingencias técnicas e-CF",
                 "ECF Deferred Submission": "Documentos temporales de envío diferido",
+                "DGII Taxpayer Directory": "Directorio RNC DGII",
             },
         )
         installed_doctypes = {
@@ -205,6 +208,77 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             for doctype in (app_package / "dgii_encf" / "doctype").glob("*/*.json")
         }
         self.assertLessEqual(workspace_links, installed_doctypes)
+        self.assertIn("DGII Taxpayer Directory", hook_values["doctype_js"])
+        self.assertIn(
+            "/assets/dgii_encf/js/dgii_taxpayer_lookup.js",
+            hook_values["app_include_js"],
+        )
+        taxpayer_directory = json.loads(
+            (
+                app_package
+                / "dgii_encf"
+                / "doctype"
+                / "dgii_taxpayer_directory"
+                / "dgii_taxpayer_directory.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(taxpayer_directory["issingle"], 1)
+        self.assertEqual(taxpayer_directory["module"], "dgii_encf")
+        taxpayer_directory_fields = {
+            field["fieldname"]: field for field in taxpayer_directory["fields"]
+        }
+        self.assertEqual(taxpayer_directory_fields["automatic_updates"]["fieldtype"], "Check")
+        self.assertEqual(taxpayer_directory_fields["automatic_updates"]["default"], "0")
+        self.assertTrue(taxpayer_directory_fields["last_automatic_attempt_at"]["read_only"])
+        self.assertIn("Subir padrón grande", taxpayer_directory_fields["source_file"]["description"])
+        self.assertEqual(
+            {permission["role"] for permission in taxpayer_directory["permissions"]},
+            {"Accounts Manager", "System Manager"},
+        )
+        taxpayer_directory_script = (app_package / "public/js/dgii_taxpayer_directory.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "https://dgii.gov.do/app/WebApps/ConsultasWeb2/ConsultasWeb/consultas/rnc.aspx",
+            taxpayer_directory_script,
+        )
+        self.assertIn('__("Descargar y actualizar padrón")', taxpayer_directory_script)
+        self.assertIn('__("Subir padrón grande (hasta 200 MiB)")', taxpayer_directory_script)
+        self.assertIn('__("Importar archivo adjunto")', taxpayer_directory_script)
+        self.assertIn("upload_large_directory_chunk", taxpayer_directory_script)
+        self.assertIn("finish_large_directory_upload", taxpayer_directory_script)
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.enqueue_directory_download",
+            taxpayer_directory_script,
+        )
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.enqueue_directory_import",
+            taxpayer_directory_script,
+        )
+        taxpayer_directory_controller = (
+            app_package
+            / "dgii_encf"
+            / "doctype"
+            / "dgii_taxpayer_directory"
+            / "dgii_taxpayer_directory.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('frappe.enqueue(', taxpayer_directory_controller)
+        self.assertIn('enqueue_after_commit=True', taxpayer_directory_controller)
+        self.assertIn('"is_private"', taxpayer_directory_controller)
+        taxpayer_directory_source = (app_package / "dgii_encf/taxpayer_directory.py").read_text(encoding="utf-8")
+        self.assertIn(
+            "https://dgii.gov.do/app/WebApps/Consultas/RNC/RNC_CONTRIBUYENTES.zip",
+            taxpayer_directory_source,
+        )
+        self.assertIn("allow_redirects=False", taxpayer_directory_source)
+        self.assertIn("MAX_DIRECTORY_DOWNLOAD_SIZE", taxpayer_directory_source)
+        directory_upload_source = (app_package / "dgii_encf/directory_upload.py").read_text(encoding="utf-8")
+        self.assertIn("MAX_DIRECTORY_UPLOAD_SIZE = 200 * 1024 * 1024", directory_upload_source)
+        taxpayer_lookup_script = (app_package / "public/js/dgii_taxpayer_lookup.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('register_dgii_taxpayer_lookup("Customer", "customer_name")', taxpayer_lookup_script)
+        self.assertIn('register_dgii_taxpayer_lookup("Supplier", "supplier_name")', taxpayer_lookup_script)
 
         ecf_document = json.loads(
             (app_package / "dgii_encf" / "doctype" / "ecf_document" / "ecf_document.json").read_text(
@@ -322,6 +396,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Sequence",
                 "ECF Settings",
                 "DGII Electronic Issuer",
+                "DGII Taxpayer Directory",
             },
         )
         settings = json.loads(
@@ -415,6 +490,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             [
                 "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_dgii_method",
                 "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_ir17_references",
+                "dgii_encf.dgii_fiscal_reports.payment_entries.validate_payment_entry_607_withholdings",
                 "dgii_encf.dgii_fiscal_reports.payment_withholding.validate_construction_payment_entry",
             ],
         )
@@ -437,6 +513,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_pending_ecf_submission_retries",
             hook_values["scheduler_events"]["cron"]["*/1 * * * *"],
+        )
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.schedule_automatic_directory_update",
+            hook_values["scheduler_events"]["hourly"],
+        )
+        self.assertIn(
+            "dgii_encf.dgii_encf.doctype.dgii_taxpayer_directory.dgii_taxpayer_directory.cleanup_expired_large_directory_uploads",
+            hook_values["scheduler_events"]["hourly"],
         )
 
         setup_hook = "dgii_encf.dgii_encf.inbound_api.ensure_app_configuration"
@@ -511,6 +595,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("apps/dgii_encf/scripts/deploy_pos_next_integration.sh", readme)
         self.assertIn("bench --site <sitio> migrate", readme)
         self.assertIn("ajuste de redondeo coherente de ERPNext", readme)
+        self.assertIn("Actualizar padrón automáticamente", readme)
+        self.assertIn("HTTP 403", readme)
         self.assertIn("ANALISIS_INTEGRACION_ERPNEXT.md", readme)
 
     def test_pos_next_customizations_have_a_coordinated_install_and_verification_flow(self):
@@ -820,6 +906,8 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         app_include_js_paths = app_include_js if isinstance(app_include_js, list) else [app_include_js]
         self.assertIn("/assets/dgii_encf/js/ecf_type_labels.js", app_include_js_paths)
         self.assertTrue(labels_script_path.is_file())
+        self.assertIn("/assets/dgii_encf/js/dgii_taxpayer_lookup.js", app_include_js_paths)
+        self.assertTrue((app_package / "public/js/dgii_taxpayer_lookup.js").is_file())
 
         expected_labels = {
             "31": "Factura de Crédito Fiscal Electrónica",

@@ -31,10 +31,10 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 30)
+        self.assertEqual(result["doctypes"], 31)
         self.assertGreater(result["custom_fields"], 0)
         self.assertEqual(result["print_formats"], 5)
-        self.assertGreaterEqual(database.exists.call_count, 30 + result["custom_fields"] + 5)
+        self.assertGreaterEqual(database.exists.call_count, 31 + result["custom_fields"] + 5)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {

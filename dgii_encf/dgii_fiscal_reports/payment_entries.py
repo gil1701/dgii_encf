@@ -240,6 +240,93 @@ def get_invoice_payment_entries(company, reference_doctype, invoice_rates, payme
     return grouped
 
 
+def get_sales_invoice_withholding_entries_for_period(company, start_date, end_date, frappe_module=None):
+    """Return explicitly recorded customer withholdings on submitted invoice allocations in a period."""
+    frappe_api = frappe_module or frappe
+    fieldnames = [
+        fieldname
+        for fieldname in ("dgii_607_itbis_withheld_amount", "dgii_607_isr_withheld_amount")
+        if frappe_api.get_meta("Payment Entry Reference").has_field(fieldname)
+    ]
+    if not fieldnames:
+        return {}
+
+    payments = frappe_api.get_all(
+        "Payment Entry",
+        filters={
+            "company": company,
+            "docstatus": 1,
+            "payment_type": "Receive",
+            "posting_date": ["between", [start_date, end_date]],
+        },
+        fields=["name", "posting_date"],
+    )
+    payment_by_name = {payment.name: payment for payment in payments}
+    if not payment_by_name:
+        return {}
+
+    references = []
+    for offset in range(0, len(payment_by_name), 500):
+        references.extend(
+            frappe_api.get_all(
+                "Payment Entry Reference",
+                filters={
+                    "parenttype": "Payment Entry",
+                    "docstatus": 1,
+                    "parent": ["in", list(payment_by_name)[offset : offset + 500]],
+                    "reference_doctype": "Sales Invoice",
+                },
+                fields=["parent", "reference_name", *fieldnames],
+            )
+        )
+    if not references:
+        return {}
+
+    invoice_names = list({reference.reference_name for reference in references})
+    invoices = []
+    for offset in range(0, len(invoice_names), 500):
+        invoices.extend(
+            frappe_api.get_all(
+                "Sales Invoice",
+                filters={
+                    "name": ["in", invoice_names[offset : offset + 500]],
+                    "company": company,
+                    "docstatus": 1,
+                },
+                fields=["name", "conversion_rate"],
+            )
+        )
+    invoice_rates = {
+        invoice.name: _as_decimal(invoice.get("conversion_rate"))
+        for invoice in invoices
+    }
+
+    grouped = {}
+    for reference in references:
+        payment = payment_by_name.get(reference.parent)
+        invoice_rate = invoice_rates.get(reference.reference_name)
+        itbis_withheld = _as_decimal(reference.get("dgii_607_itbis_withheld_amount"))
+        isr_withheld = _as_decimal(reference.get("dgii_607_isr_withheld_amount"))
+        if not payment or invoice_rate is None or itbis_withheld <= 0 and isr_withheld <= 0:
+            continue
+        if invoice_rate <= 0:
+            frappe_api.throw(
+                _("La factura {0} necesita una tasa de conversión positiva para reportar sus retenciones 607.").format(
+                    reference.reference_name
+                ),
+                frappe_api.ValidationError,
+            )
+        grouped.setdefault(reference.reference_name, []).append(
+            {
+                "payment_entry": payment.name,
+                "posting_date": payment.posting_date,
+                "itbis_withheld_amount": str(itbis_withheld * invoice_rate),
+                "isr_withheld_amount": str(isr_withheld * invoice_rate),
+            }
+        )
+    return grouped
+
+
 def _invoice_currency_contexts(frappe_api, company, doctype, invoice_names):
     invoices = []
     names = list(invoice_names)
@@ -636,6 +723,25 @@ def validate_payment_entry_ir17_references(doc, method=None):
         if abs(expected - withheld) > _as_decimal("0.02"):
             frappe.throw(
                 _("La retención de la referencia no concuerda con la base y la tasa del concepto IR-17 seleccionado."),
+                frappe.ValidationError,
+            )
+
+
+def validate_payment_entry_607_withholdings(doc, method=None):
+    """Keep customer withholding snapshots limited to Receive allocations for sales invoices."""
+    for reference in doc.get("references") or []:
+        itbis_withheld = _as_decimal(reference.get("dgii_607_itbis_withheld_amount"))
+        isr_withheld = _as_decimal(reference.get("dgii_607_isr_withheld_amount"))
+        if itbis_withheld < 0 or isr_withheld < 0:
+            frappe.throw(
+                _("Los importes retenidos para el 607 deben ser positivos o cero."),
+                frappe.ValidationError,
+            )
+        if not itbis_withheld and not isr_withheld:
+            continue
+        if doc.get("payment_type") != "Receive" or reference.get("reference_doctype") != "Sales Invoice":
+            frappe.throw(
+                _("Las retenciones 607 solo se registran en referencias a facturas de venta de un pago recibido."),
                 frappe.ValidationError,
             )
 

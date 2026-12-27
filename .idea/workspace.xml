@@ -9,18 +9,29 @@
   ]
 }</component>
   <component name="AgentSessionsTreeProjectOrder">{}</component>
-  <component name="AirSandboxBuildReloadHold"><![CDATA[{}]]></component>
+  <component name="AirSandboxBuildReloadHold">{}</component>
   <component name="AutoImportSettings">
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/provider_mock.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/workspace/dgii/dgii.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/workspace/dgii/dgii.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_fiscal_report/dgii_fiscal_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/payment_entries.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/reporting.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_reports.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_reports.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_inbound_provider_mock.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inbound_provider_mock.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_payment_entry_reporting.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -49,23 +60,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0010271059002498" />
-      <entry key="MS500" value="1.3544092184521457" />
-      <entry key="S2" value="2.952305857152595" />
-      <entry key="S5" value="6.6291109694057315" />
-      <entry key="S10" value="13.42613295379156" />
-      <entry key="S30" value="37.52826739585695" />
-      <entry key="S60" value="67.34653408720233" />
-      <entry key="M2" value="106.7748620447996" />
-      <entry key="M5" value="152.8918524163659" />
-      <entry key="M10" value="175.57716416731748" />
-      <entry key="M15" value="185.0965228483451" />
-      <entry key="M30" value="197.43356423595654" />
-      <entry key="H1" value="206.5174519596806" />
-      <entry key="H2" value="221.97403543683996" />
-      <entry key="H4" value="275.6654522824899" />
-      <entry key="D1" value="923.6694818146683" />
-      <entry key="W1" value="6997.704985864457" />
+      <entry key="MS100" value="1.0000000000219043" />
+      <entry key="MS500" value="1.0082159888409357" />
+      <entry key="S2" value="1.7612029137474572" />
+      <entry key="S5" value="4.427291750179398" />
+      <entry key="S10" value="9.057721058503288" />
+      <entry key="S30" value="25.613288752612668" />
+      <entry key="S60" value="41.70363342638434" />
+      <entry key="M2" value="56.92668345605435" />
+      <entry key="M5" value="71.42323698357401" />
+      <entry key="M10" value="82.43462730710596" />
+      <entry key="M15" value="90.93608778951162" />
+      <entry key="M30" value="107.6237548756182" />
+      <entry key="H1" value="122.58081655824927" />
+      <entry key="H2" value="134.72735997971589" />
+      <entry key="H4" value="151.3506002583171" />
+      <entry key="D1" value="574.6239591026614" />
+      <entry key="W1" value="6267.342004756771" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -79,31 +90,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="4.8222984508109913E-163" />
-      <entry key="H1" value="9.820686934010099E-82" />
-      <entry key="H2" value="4.431858519803648E-41" />
-      <entry key="H4" value="9.414731327232331E-21" />
-      <entry key="D1" value="8.187657174502313E-4" />
-      <entry key="W1" value="0.6562185723763865" />
+      <entry key="M30" value="2.804884581313875E-196" />
+      <entry key="H1" value="2.368494178714087E-98" />
+      <entry key="H2" value="2.176462131530157E-49" />
+      <entry key="H4" value="6.59766931984469E-25" />
+      <entry key="D1" value="1.662481236297793E-4" />
+      <entry key="W1" value="0.5225571783506677" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9470496449734661" />
-      <entry key="MS500" value="1.340648747974545" />
-      <entry key="S2" value="2.9452385279126245" />
-      <entry key="S5" value="6.6228836103950846" />
-      <entry key="S10" value="13.419902181209757" />
-      <entry key="S30" value="37.52235805414031" />
-      <entry key="S60" value="67.34106237189484" />
-      <entry key="M2" value="106.77039822594959" />
-      <entry key="M5" value="152.88924017334202" />
-      <entry key="M10" value="175.57565272799923" />
-      <entry key="M15" value="185.09545785737765" />
-      <entry key="M30" value="197.43299481673318" />
-      <entry key="H1" value="206.5171537719165" />
-      <entry key="H2" value="221.97387416134265" />
-      <entry key="H4" value="275.66534921368816" />
-      <entry key="D1" value="923.6702381994832" />
-      <entry key="W1" value="6998.361142691533" />
+      <entry key="MS100" value="0.9659363289461511" />
+      <entry key="MS500" value="1.0012617173109717" />
+      <entry key="S2" value="1.7582176782616672" />
+      <entry key="S5" value="4.42419635537754" />
+      <entry key="S10" value="9.054411549154578" />
+      <entry key="S30" value="25.609934010966757" />
+      <entry key="S60" value="41.7008238565373" />
+      <entry key="M2" value="56.92473750191833" />
+      <entry key="M5" value="71.4222473346999" />
+      <entry key="M10" value="82.43403649976077" />
+      <entry key="M15" value="90.93563427484357" />
+      <entry key="M30" value="107.62345868334127" />
+      <entry key="H1" value="122.58063243683704" />
+      <entry key="H2" value="134.72725279847558" />
+      <entry key="H4" value="151.3505379007152" />
+      <entry key="D1" value="574.6240846633277" />
+      <entry key="W1" value="6267.864505578887" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -115,30 +126,54 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;//wsl.localhost/Ubuntu/home/odalis/dgii_encf&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.air.settings.ai.providers&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "HTTP Request.rest-api | #1.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "master",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "//wsl.localhost/Ubuntu/home/odalis/dgii_encf",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="\\wsl.localhost\Ubuntu\home\odalis\dgii_encf" />
       <recent name="\\wsl.localhost\Ubuntu-26.04\home\odalis\dgii_encf\DGII" />
       <recent name="C:\Users\Odalis\PycharmProjects\dgii_encf" />
     </key>
+  </component>
+  <component name="RunDashboard">
+    <option name="configurationStatuses">
+      <map>
+        <entry key="HttpClient.HttpRequestRunConfigurationType">
+          <value>
+            <map>
+              <entry key="rest-api | #1" value="STOPPED" />
+            </map>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="RunManager">
+    <configuration name="rest-api | #1" type="HttpClient.HttpRequestRunConfigurationType" factoryName="HTTP Request" temporary="true" nameIsGenerated="true" path="$APPLICATION_CONFIG_DIR$/scratches/rest-api.http" executionIdentifier="#1" runType="Run single request">
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="HTTP Request.rest-api | #1" />
+      </list>
+    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -183,15 +218,8 @@
       <workItem from="1797883487019" duration="516000" />
       <workItem from="1797884061705" duration="38000" />
       <workItem from="1797937325071" duration="38715000" />
-      <workItem from="1798103222899" duration="7629000" />
-    </task>
-    <task id="LOCAL-00007" summary="Agregada interruptor de activar y desactivar facturacion electronica">
-      <option name="closed" value="true" />
-      <created>1796264693719</created>
-      <option name="number" value="00007" />
-      <option name="presentableId" value="LOCAL-00007" />
-      <option name="project" value="LOCAL" />
-      <updated>1796264693719</updated>
+      <workItem from="1798103222899" duration="18632000" />
+      <workItem from="1798203239035" duration="14697000" />
     </task>
     <task id="LOCAL-00008" summary="Migré y compilé la integración `dgii_encf` + POSNext en el sitio público `ecf.gutitravel.com.do` dentro de `frappe-latest`. El sitio quedó recargado y operativo; no se modificó el stack separado `frappe`.&#10;&#10;**Changes**&#10;&#10;- Se generó respaldo previo de base de datos y archivos en `sites/ecf.gutitravel.com.do/private/backups`.&#10;- Se ejecutaron migración y build para `dgii_encf` y `pos_next`; ambos builds terminaron correctamente.&#10;- Se reiniciaron únicamente backend, queue-short, queue-long y scheduler de `frappe-latest` para cargar los cambios.&#10;&#10;**Verification**&#10;&#10;- Pasaron 242 pruebas de `dgii_encf`, 77 de POSNext y 13 pruebas de interfaz e-CF.&#10;- Ping interno y por frontend respondieron `pong`; `bench doctor` reportó 2 workers en línea.&#10;- El build de POSNext mostró advertencias de bundling no bloqueantes; no impidieron finalizar.&#10;&#10;La verificación de creación y flujo de facturas de venta en `frappe-latest` no reprodujo el error de importación de POSNext. Las pruebas y resolución de hooks pasaron; no creé ni envié una factura real en el sitio público.&#10;&#10;**Changes**&#10;&#10;- No modifiqué código, configuración ni datos del sitio.&#10;- Confirmé que los hooks de `Sales Invoice` de `dgii_encf` y POSNext resuelven, y que `pos_next.api.credit_notes` importa en un proceso limpio.&#10;&#10;**Verification**&#10;&#10;- Suite `dgii_encf`: **242 pruebas aprobadas**.&#10;- Pruebas POSNext enfocadas en e-CF: **57 aprobadas**, incluyendo pausa global sin consulta/consumo de secuencia y preservación del flujo activo.&#10;- Ping interno del backend: `pong`.&#10;&#10;**Notes**&#10;&#10;- No hice una creación real de factura en el sitio público porque al someterla podría reservar una secuencia y activar el envío a DGII. Las pruebas verifican las reglas y hooks, pero no sustituyen una transacción de extremo a extremo en un sitio de pruebas aislado.">
       <option name="closed" value="true" />
@@ -577,14 +605,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798074407571</updated>
     </task>
-    <option name="localTasksCounter" value="56" />
+    <task id="LOCAL-00056" summary="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798130367085</created>
+      <option name="number" value="00056" />
+      <option name="presentableId" value="LOCAL-00056" />
+      <option name="project" value="LOCAL" />
+      <updated>1798130367086</updated>
+    </task>
+    <option name="localTasksCounter" value="57" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: harden DGII signature and status endpoint handling&#10;&#10;Enforce the DGII XMLDSig structure and algorithms, and configure received e-CF status lookup only for TesteCF and production. Clear the previously generated CerteCF URL while preserving explicitly configured endpoints; document endpoint availability and certificate trust limitations, with regression coverage. Remove obsolete IDE shelf files and refresh workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="feat: archive fiscal history and gate e-CF fields by activation&#10;&#10;Create and verify a private audit archive before uninstall, cancelling removal if archiving fails. Hide operational e-CF fields across settings and related forms when invoicing is disabled, while preserving historical records and reactivation controls. Document the behavior, update integration criteria, and add regression coverage; refresh IDE workspace metadata." />
     <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="docs: add step-by-step e-CF testing guide&#10;&#10;Document a staged functional test workflow for e-CF in an isolated environment, including safety boundaries and related test coverage. Link the guide from the README and refresh IDE workspace metadata." />
@@ -609,7 +644,8 @@
     <MESSAGE value="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
+    <MESSAGE value="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

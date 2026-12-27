@@ -576,8 +576,6 @@ def _serialize_606_row(row, period, errors=None):
     issue_date = _capture_validation(
         errors, lambda: _format_date(row.get("issue_date"), "La fecha del comprobante"), ""
     )
-    if issue_date:
-        _capture_validation(errors, lambda: _validate_document_period(issue_date, period), None)
     payment_date = _capture_validation(
         errors, lambda: _format_date(row.get("payment_date"), "La fecha de pago", required=False), ""
     )
@@ -625,6 +623,10 @@ def _serialize_606_row(row, period, errors=None):
         _add_validation_error(errors, "La retención de renta requiere la fecha de pago.")
     if isr_withheld and retention_type not in RETENTION_TYPES:
         _add_validation_error(errors, "La retención de renta requiere un tipo de retención del 1 al 8.")
+    if issue_date and not _is_prior_period_retention(
+        issue_date, payment_date, period, (itbis_withheld, isr_withheld)
+    ):
+        _capture_validation(errors, lambda: _validate_document_period(issue_date, period), None)
     if retention_type and retention_type not in RETENTION_TYPES:
         _add_validation_error(errors, "El tipo de retención del 606 debe estar entre 1 y 8.")
     if not isr_withheld:
@@ -728,8 +730,6 @@ def _serialize_607_row(row, period, include_ecf_for_audit=False, errors=None):
     issue_date = _capture_validation(
         errors, lambda: _format_date(row.get("issue_date"), "La fecha del comprobante"), ""
     )
-    if issue_date:
-        _capture_validation(errors, lambda: _validate_document_period(issue_date, period), None)
     retention_errors = len(errors) if errors is not None else 0
     retention_date = _capture_validation(
         errors, lambda: _format_date(row.get("retention_date"), "La fecha de retención", required=False), ""
@@ -765,6 +765,10 @@ def _serialize_607_row(row, period, include_ecf_for_audit=False, errors=None):
     if retention_date_valid and withheld_values_valid:
         if (itbis_withheld or isr_withheld) and not retention_date:
             _add_validation_error(errors, "Las retenciones de ITBIS o ISR requieren la fecha de retención.")
+    if issue_date and not _is_prior_period_retention(
+        issue_date, retention_date, period, (itbis_withheld, isr_withheld)
+    ):
+        _capture_validation(errors, lambda: _validate_document_period(issue_date, period), None)
     if len(ncf) == 19 and not (legacy_period and (itbis_withheld or isr_withheld) and retention_date):
         _add_validation_error(
             errors,
@@ -860,6 +864,16 @@ def get_607_consumer_threshold(period):
 def _validate_document_period(formatted_date, period):
     if formatted_date[:6] != str(period):
         raise ValueError("La fecha del comprobante debe corresponder al período AAAAMM seleccionado.")
+
+
+def _is_prior_period_retention(issue_date, event_date, period, withholding_amounts):
+    return bool(
+        issue_date
+        and event_date
+        and issue_date[:6] < str(period)
+        and event_date[:6] == str(period)
+        and any(_as_decimal(amount) > 0 for amount in withholding_amounts)
+    )
 
 
 def _code(value):
