@@ -734,7 +734,12 @@ def _get_purchase_invoice_rows(company, start_date, end_date, environment):
                 (_decimal(payment.get("amount")) for payment in payment_entries.get(invoice.name, [])),
                 Decimal("0.00"),
             )
-            outstanding = max(rounded_total - paid_to_date, Decimal("0.00"))
+            payment_basis_total = (
+                rounded_total
+                if rounded_total or rounding_adjustment is not None
+                else gross_total
+            )
+            outstanding = max(payment_basis_total - paid_to_date, Decimal("0.00"))
         payment_summary = summarize_payment_entries(
             payment_entries.get(invoice.name, []),
             gross_total,

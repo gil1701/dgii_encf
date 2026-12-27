@@ -1429,6 +1429,21 @@ class FiscalReportTextTests(unittest.TestCase):
         self.assertEqual((ignored, unaccepted), (0, 0))
         self.assertEqual(rows[0]["payment_method"], "4 - Compra a crédito")
 
+    def test_606_load_classifies_unpaid_invoice_without_rounded_total_as_credit(self):
+        row, txt, payment_entries, frappe_stub = self._prepare_received_606_txt(
+            gross_total="100.00",
+            rounded_total="0.00",
+            rounding_adjustment="0.00",
+            payment_amount="0.00",
+            outstanding="100.00",
+            payment_method="",
+        )
+
+        self.assertEqual(row["payment_method"], "4 - Compra a crédito")
+        self.assertEqual(txt.splitlines()[1].split("|")[-1], "04")
+        payment_entries.assert_called_once()
+        frappe_stub.new_doc.assert_not_called()
+
     def test_606_load_suggests_mixed_invoice_split_from_lines_when_fields_are_empty(self):
         invoice_ref = frappe._dict(name="PI-TEST-MIXED", bill_date="2025-01-15", posting_date="2025-01-15")
         invoice = frappe._dict(
