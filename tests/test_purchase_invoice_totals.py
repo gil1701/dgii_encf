@@ -49,6 +49,26 @@ class ReceivedPurchaseInvoiceTotalTests(unittest.TestCase):
             "18.00",
         )
 
+    def test_includes_itbis_charge_when_description_contains_retention(self):
+        itbis = calculate_purchase_invoice_itbis(
+            [
+                {
+                    "account_head": "ITBIS - Company",
+                    "description": "Retención 100% ITBIS a Proveedor RST",
+                    "tax_amount": "18.00",
+                    "add_deduct_tax": "Add",
+                },
+                {
+                    "account_head": "ITBIS retenido - Company",
+                    "description": "ITBIS retenido",
+                    "tax_amount": "18.00",
+                    "add_deduct_tax": "Deduct",
+                },
+            ]
+        )
+
+        self.assertEqual(itbis, "18.00")
+
     def test_falls_back_to_total_taxes_when_no_itbis_tax_row_is_identifiable(self):
         itbis = calculate_purchase_invoice_itbis(
             [{"description": "Impuestos varios", "tax_amount": "18.00"}],

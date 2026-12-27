@@ -378,6 +378,68 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
 
         fake_frappe.msgprint.assert_not_called()
 
+    def test_submit_does_not_warn_for_withholding_template_with_retention_word_in_itbis_charge(self):
+        received = Document(
+            currency="DOP",
+            total="11731.56",
+            total_itbis="1789.56",
+            document_xml=None,
+        )
+        invoice = self._invoice(
+            currency="DOP",
+            grand_total="8450.70",
+            base_grand_total="8450.70",
+            conversion_rate="1",
+            dgii_received_document="ECF-RECEIVED-001",
+            taxes=[
+                {
+                    "account_head": "ITBIS - OPSO",
+                    "description": "Retención 100% ITBIS a Proveedor Acogido a RST (Servicios Profesionales)",
+                    "tax_amount": "1789.56",
+                    "add_deduct_tax": "Add",
+                },
+                {
+                    "account_head": "230010 - ITBIS retenidos 100% - OPSO",
+                    "description": "ITBIS retenidos 100%",
+                    "tax_amount": "1789.56",
+                    "add_deduct_tax": "Deduct",
+                    "category": "Total",
+                },
+                {
+                    "account_head": "2310 - Retención de impuestos en origen a pagar - OPSO",
+                    "description": "2310 - Retención de impuestos en origen a pagar - OPSO",
+                    "tax_amount": "1491.30",
+                    "add_deduct_tax": "Deduct",
+                    "category": "Total",
+                    "is_tax_withholding_account": 1,
+                },
+            ],
+        )
+        database = SimpleNamespace(
+            get_value=Mock(
+                side_effect=lambda doctype, *args, **kwargs: (
+                    received if doctype == "ECF Received Document" else None
+                )
+            )
+        )
+        fake_frappe = _frappe_stub(database)
+        fake_frappe.msgprint = Mock()
+        account_types = {
+            "230010 - ITBIS retenidos 100% - OPSO": "ITBIS",
+            "2310 - Retención de impuestos en origen a pagar - OPSO": "ISR",
+        }
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "validate_purchase_invoice_ecf"),
+            patch.object(purchase_invoice, "native_withholding_account_types_for_invoice", return_value=account_types),
+            patch.object(purchase_invoice, "_", lambda text: text),
+        ):
+            purchase_invoice.validate_purchase_invoice_ecf_before_submit(invoice)
+
+        fake_frappe.msgprint.assert_not_called()
+
     def test_unclassified_withholding_keeps_warning_and_does_not_block(self):
         fake_frappe = SimpleNamespace(msgprint=Mock())
         invoice = self._invoice(

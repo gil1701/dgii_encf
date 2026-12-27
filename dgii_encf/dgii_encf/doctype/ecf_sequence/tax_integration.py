@@ -245,7 +245,7 @@ def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1, sou
         for withholding_type in ("itbis", "isr")
     }
     for tax in tax_rows or []:
-        if not _is_native_withholding_row(tax):
+        if not _is_native_withholding_row(tax, source_doctype):
             continue
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
@@ -278,13 +278,16 @@ def native_withholding_deduction_totals_by_type(tax_rows, conversion_rate=1, sou
     return totals
 
 
-def _is_native_withholding_row(tax):
+def _is_native_withholding_row(tax, source_doctype=None):
     category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-    return (
-        _truthy(_get(tax, "is_tax_withholding_account"))
-        or bool(category_type)
-        or _is_withholding_tax(tax)
-    )
+    if _truthy(_get(tax, "is_tax_withholding_account")) or category_type:
+        return True
+    if (
+        source_doctype == "Purchase Invoice"
+        and str(_get(tax, "add_deduct_tax") or "").strip().casefold() == "add"
+    ):
+        return False
+    return _is_withholding_tax(tax)
 
 
 def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):

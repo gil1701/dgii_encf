@@ -14,8 +14,12 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: report only verified payment withholdings&#10;&#10;Capture actual ISR/ITBIS amounts and taxable base per purchase-payment reference, require support confirmation, and validate them against configured invoice balances. Use confirmed values in 606 and IR-17; hide legacy calculated snapshots and update documentation, regression coverage, and IDE metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice_totals.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_totals.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -44,23 +48,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.000396948386358" />
-      <entry key="MS500" value="1.3567342374271707" />
-      <entry key="S2" value="3.2517397468396085" />
-      <entry key="S5" value="6.310676280432834" />
-      <entry key="S10" value="9.004556868943185" />
-      <entry key="S30" value="12.097959397644782" />
-      <entry key="S60" value="14.38800059168131" />
-      <entry key="M2" value="19.189883448036465" />
-      <entry key="M5" value="28.416796766633812" />
-      <entry key="M10" value="35.1852809187892" />
-      <entry key="M15" value="41.219558486889284" />
-      <entry key="M30" value="68.45093261967087" />
-      <entry key="H1" value="125.34563374472968" />
-      <entry key="H2" value="192.4992985105843" />
-      <entry key="H4" value="252.7748204072815" />
-      <entry key="D1" value="710.113996762317" />
-      <entry key="W1" value="6389.745595372103" />
+      <entry key="MS100" value="1.0011614381344611" />
+      <entry key="MS500" value="1.3032721705512702" />
+      <entry key="S2" value="3.08417551474992" />
+      <entry key="S5" value="6.973519572497721" />
+      <entry key="S10" value="11.801058375231847" />
+      <entry key="S30" value="19.30763631723966" />
+      <entry key="S60" value="22.9233044735945" />
+      <entry key="M2" value="27.449035691486436" />
+      <entry key="M5" value="38.12014206108338" />
+      <entry key="M10" value="53.613534282367354" />
+      <entry key="M15" value="65.8923613271757" />
+      <entry key="M30" value="98.86030640987953" />
+      <entry key="H1" value="159.08151451654558" />
+      <entry key="H2" value="233.60128960722525" />
+      <entry key="H4" value="302.334827644781" />
+      <entry key="D1" value="768.6080876263403" />
+      <entry key="W1" value="6446.299054403391" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -74,31 +78,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="2.2537974015964303E-197" />
-      <entry key="H1" value="6.713859692418617E-99" />
-      <entry key="H2" value="1.15878025091748E-49" />
-      <entry key="H4" value="4.814104678910162E-25" />
-      <entry key="D1" value="1.5774087653442224E-4" />
-      <entry key="W1" value="0.518650605288429" />
+      <entry key="M30" value="1.373164534164188E-197" />
+      <entry key="H1" value="5.240540879682504E-99" />
+      <entry key="H2" value="1.023771442415128E-49" />
+      <entry key="H4" value="4.524978212596602E-25" />
+      <entry key="D1" value="1.561209110479416E-4" />
+      <entry key="W1" value="0.5178863158959816" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.959640682733014" />
-      <entry key="MS500" value="1.3450484585940365" />
-      <entry key="S2" value="3.243879357892624" />
-      <entry key="S5" value="6.304219338114308" />
-      <entry key="S10" value="8.999862843999635" />
-      <entry key="S30" value="12.095834932693943" />
-      <entry key="S60" value="14.38673998417753" />
-      <entry key="M2" value="19.189049158661394" />
-      <entry key="M5" value="28.4163061414184" />
-      <entry key="M10" value="35.18497764839451" />
-      <entry key="M15" value="41.219320129878454" />
-      <entry key="M30" value="68.45072327694884" />
-      <entry key="H1" value="125.34542698212375" />
-      <entry key="H2" value="192.499131747176" />
-      <entry key="H4" value="252.77470806034918" />
-      <entry key="D1" value="710.1141026202253" />
-      <entry key="W1" value="6390.264188085977" />
+      <entry key="MS100" value="0.953752123973135" />
+      <entry key="MS500" value="1.2910900594107466" />
+      <entry key="S2" value="3.077115520540906" />
+      <entry key="S5" value="6.967012968743836" />
+      <entry key="S10" value="11.795470139046522" />
+      <entry key="S30" value="19.30455090376488" />
+      <entry key="S60" value="22.92146453429388" />
+      <entry key="M2" value="27.447927203511362" />
+      <entry key="M5" value="38.1195191966796" />
+      <entry key="M10" value="53.61309159255237" />
+      <entry key="M15" value="65.89199593580896" />
+      <entry key="M30" value="98.86002212158186" />
+      <entry key="H1" value="159.08126906427572" />
+      <entry key="H2" value="233.60109864938678" />
+      <entry key="H4" value="302.334699811641" />
+      <entry key="D1" value="768.6081886308626" />
+      <entry key="W1" value="6446.816882373629" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -204,15 +208,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="5949000" />
-    </task>
-    <task id="LOCAL-00011" summary="Corrige la conciliación de pagos redondeados en reportes 606&#10;&#10;Valida los ajustes de redondeo de ERPNext y concilia los pagos con el total redondeado en el 606, sin alterar el 607.&#10;&#10;Incluye módulos Python en la distribución del paquete y documenta la regla; agrega pruebas para ajustes válidos, inválidos y moneda extranjera.  &#10;Actualiza `.idea/workspace.xml`.">
-      <option name="closed" value="true" />
-      <created>1796403610396</created>
-      <option name="number" value="00011" />
-      <option name="presentableId" value="LOCAL-00011" />
-      <option name="project" value="LOCAL" />
-      <updated>1796403610396</updated>
+      <workItem from="1798368094244" duration="7431000" />
     </task>
     <task id="LOCAL-00012" summary="Actualiza `.idea/workspace.xml`">
       <option name="closed" value="true" />
@@ -598,14 +594,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798378681622</updated>
     </task>
-    <option name="localTasksCounter" value="60" />
+    <task id="LOCAL-00060" summary="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798380131922</created>
+      <option name="number" value="00060" />
+      <option name="presentableId" value="LOCAL-00060" />
+      <option name="project" value="LOCAL" />
+      <updated>1798380131922</updated>
+    </task>
+    <option name="localTasksCounter" value="61" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: add annual IR-2 workpaper&#10;&#10;Add account mapping and annual workpaper DocTypes with ledger balance summaries, account details, and unmapped-account tracking. Link the forms from Fiscal Reports, include them in installation and packaging, and document the workflow with regression coverage.&#10;&#10;Ignore disabled item tax templates when resolving group defaults, and let existing item tax templates with a tax category suppress automatic defaults." />
     <MESSAGE value="feat: add official IR-2 account classification catalog&#10;&#10;Add the DGII IR-2-2026 catalog and searchable account-level classifications, validating annex and line selections against the chosen version. Preserve legacy mapping rows and historical versions while combining both sources in annual workpapers.&#10;&#10;Sync catalog lines during install and migration, and update IR-2 guidance, translations, and regression coverage." />
     <MESSAGE value="fix: render modified e-CF references in printed receipts&#10;&#10;Include signed XML reference details in the RI for credit and debit notes, preserving escaping and leaving invoices without references unchanged. Add rendering regression tests and update the integration plan and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
     <MESSAGE value="fix: complete DGII details in printed e-CF receipts&#10;&#10;Render signed XML modification descriptions, units, additional information, global adjustments, and declared page ranges with page subtotals. Use PNG QR codes and add printing regression coverage, integration-plan updates, and workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;" />
@@ -630,7 +633,8 @@
     <MESSAGE value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add services-only, goods-only, and mixed profiles, with synthetic service withholdings for XML testing. Resolve tax indicators from company-specific item tax templates and show selected items in the simulation result. Update usage guidance, regression tests, and IDE workspace metadata." />
     <MESSAGE value="feat: use site items in e-CF 31 TesteCF simulations&#10;&#10;Add selectable goods, services, and mixed profiles, with synthetic withholding data for service tests and tax indicators resolved from company-specific item tax templates. Document the simulation behavior and add profile, catalog-selection, and XML regression coverage; refresh IDE workspace metadata." />
     <MESSAGE value="fix: report only verified payment withholdings&#10;&#10;Capture actual ISR/ITBIS amounts and taxable base per purchase-payment reference, require support confirmation, and validate them against configured invoice balances. Use confirmed values in 606 and IR-17; hide legacy calculated snapshots and update documentation, regression coverage, and IDE metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: report only verified payment withholdings&#10;&#10;Capture actual ISR/ITBIS amounts and taxable base per purchase-payment reference, require support confirmation, and validate them against configured invoice balances. Use confirmed values in 606 and IR-17; hide legacy calculated snapshots and update documentation, regression coverage, and IDE metadata." />
+    <MESSAGE value="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: reconcile native withholdings on received e-CF invoices&#10;&#10;Reincorporate classified DGII ITBIS/ISR withholdings when comparing purchase invoice totals with received e-CF totals, while checking ITBIS separately and leaving accounting entries unchanged. Keep mismatches non-blocking and flag withholdings that cannot be classified automatically.&#10;&#10;Document the reconciliation behavior, add regression coverage, and refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

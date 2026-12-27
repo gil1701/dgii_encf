@@ -16,12 +16,22 @@ def calculate_purchase_invoice_itbis(taxes, total_taxes_and_charges=0):
         is_deduction = (
             str(tax.get("add_deduct_tax") or "").casefold() == "deduct"
             or bool(str(tax.get("dgii_withholding_type") or "").strip())
+            or str(tax.get("is_tax_withholding_account") or "").strip().casefold()
+            in {"1", "true", "yes", "on"}
         )
+        is_charge = str(tax.get("add_deduct_tax") or "").strip().casefold() == "add"
         has_deduction = has_deduction or is_deduction
         if (
             "itbis" not in description
             or is_deduction
-            or any(marker in description for marker in ("reten", "withhold"))
+            or (
+                not is_charge
+                and any(marker in description for marker in ("reten", "withhold"))
+            )
+            or any(
+                marker in str(tax.get("account_head") or "").casefold()
+                for marker in ("reten", "retenc", "withhold")
+            )
         ):
             continue
         itbis_rows.append(tax)
