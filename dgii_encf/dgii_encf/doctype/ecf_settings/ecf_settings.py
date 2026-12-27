@@ -578,7 +578,7 @@ def _authentication_error_message(error):
 
 
 @frappe.whitelist()
-def simulate_test_ecf31(settings_name, buyer_company):
+def simulate_test_ecf31(settings_name, buyer_company, invoice_profile="goods_and_services"):
     settings = frappe.get_doc("ECF Settings", settings_name)
     settings.check_permission("write")
     from dgii_encf.dgii_encf.doctype.ecf_settings.feature_control import ensure_electronic_invoicing_enabled
@@ -586,7 +586,7 @@ def simulate_test_ecf31(settings_name, buyer_company):
     ensure_electronic_invoicing_enabled(settings.company)
     from dgii_encf.dgii_encf.test_ecf_simulator import simulate_test_ecf31 as run_simulation
 
-    return run_simulation(settings_name, buyer_company)
+    return run_simulation(settings_name, buyer_company, invoice_profile)
 
 
 def _save_auth_response(settings, response):

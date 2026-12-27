@@ -17,8 +17,9 @@ from dgii_encf.dgii_encf.doctype.ecf_document.signing import (
     verify_xml_signature,
 )
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import generate_encf
-from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import build_ecf_xml
+from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import TAX_RATES, build_ecf_xml
 from dgii_encf.dgii_encf.doctype.ecf_received_document.approval import received_ecf_status
+from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import resolve_dgii_tax_indicator
 from dgii_encf.dgii_encf.inbound_services import (
     DOMINICAN_TIMEZONE,
     build_arecf_xml,
@@ -34,12 +35,22 @@ TEST_ECF_SEQUENCE_MAX = 20_000
 TEST_ECF_SEQUENCE_EXPIRY_DATE = "2028-12-31"
 POLL_ATTEMPTS = 6
 POLL_INTERVAL_SECONDS = 3
+SIMULATION_INVOICE_PROFILES = {
+    "services_only": "Servicios solamente (prueba de retenciones)",
+    "goods_and_services": "Bienes y servicios",
+    "goods_only": "Bienes solamente",
+}
+SIMULATED_SERVICE_ITBIS_WITHHOLDING_RATE = Decimal("1.00")
+SIMULATED_SERVICE_ISR_WITHHOLDING_RATE = Decimal("0.15")
 
 
-def build_random_ecf31(issuer, buyer, income_type="01"):
-    """Create a random, valid type-31 test invoice mapping and its unsigned DGII XML."""
+def build_random_ecf31(issuer, buyer, income_type="01", invoice_profile="goods_and_services", items=None):
+    """Build a synthetic type-31 XML using existing site items selected for a test profile."""
     issuer_rnc = normalize_tax_id(issuer.get("tax_id"))
     buyer_rnc = normalize_tax_id(buyer.get("tax_id"))
+    _validate_simulation_profile(invoice_profile)
+    selected_items = list(items or [])
+    _validate_profile_items(selected_items, invoice_profile)
     if issuer_rnc != TEST_ISSUER_RNC:
         raise ValueError(f"El RNC emisor de prueba debe ser {TEST_ISSUER_RNC}.")
     if len(buyer_rnc) not in {9, 11}:
@@ -55,23 +66,36 @@ def build_random_ecf31(issuer, buyer, income_type="01"):
     items = []
     net_total = Decimal("0.00")
     tax_total = Decimal("0.00")
-    item_names = ("Producto de prueba A", "Producto de prueba B", "Servicio de prueba")
-    for index in range(secrets.randbelow(3) + 1):
+    for index, source_item in enumerate(selected_items):
         quantity = secrets.randbelow(4) + 1
         rate = Decimal(secrets.randbelow(4900) + 100)  # DOP 100–4,999 per unit.
         amount = (rate * quantity).quantize(Decimal("0.01"))
-        tax = (amount * Decimal("0.18")).quantize(Decimal("0.01"))
+        tax_indicator = str(source_item.get("dgii_tax_indicator") or "1").strip()
+        if tax_indicator not in TAX_RATES:
+            raise ValueError(
+                f"El artículo {source_item.get('item_code') or source_item.get('name')} "
+                "no tiene un indicador de facturación DGII válido."
+            )
+        tax = (amount * TAX_RATES[tax_indicator] / Decimal("100")).quantize(Decimal("0.01"))
+        is_service_test = invoice_profile == "services_only"
+        itbis_withheld = (tax * SIMULATED_SERVICE_ITBIS_WITHHOLDING_RATE).quantize(Decimal("0.01")) if is_service_test else Decimal("0.00")
+        isr_withheld = (amount * SIMULATED_SERVICE_ISR_WITHHOLDING_RATE).quantize(Decimal("0.01")) if is_service_test else Decimal("0.00")
+        item_code = str(source_item.get("item_code") or source_item.get("name") or "").strip()
+        item_name = str(source_item.get("item_name") or item_code).strip()
         items.append(
             {
-                "item_code": f"TEST-{index + 1}",
-                "item_name": item_names[secrets.randbelow(len(item_names))],
-                "description": "Línea ficticia generada para prueba de recepción e-CF.",
+                "item_code": item_code,
+                "item_name": item_name,
+                "description": str(source_item.get("description") or "").strip(),
                 "qty": quantity,
                 "rate": str(rate),
                 "net_amount": str(amount),
                 "discount_amount": "0.00",
-                "dgii_tax_indicator": "1",
-                "is_stock_item": 0,
+                "dgii_tax_indicator": tax_indicator,
+                "is_stock_item": int(bool(source_item.get("is_stock_item"))),
+                "withholding_indicator": "1" if itbis_withheld or isr_withheld else "",
+                "itbis_withheld": str(itbis_withheld),
+                "isr_withheld": str(isr_withheld),
             }
         )
         net_total += amount
@@ -104,15 +128,116 @@ def build_random_ecf31(issuer, buyer, income_type="01"):
                 "tax_amount": str(tax_total),
                 "included_in_print_rate": 0,
             }
-        ],
+        ] if tax_total else [],
         "outstanding_amount": str(grand_total),
         "items": items,
+        "invoice_profile": invoice_profile,
     }
     unsigned_xml = build_ecf_xml(
         invoice,
         {"income_type": income_type or "01", "default_payment_form": "4"},
     )
     return unsigned_xml, invoice
+
+
+def select_simulation_items(available_items, invoice_profile):
+    """Select site catalog items matching the requested goods/services composition."""
+    _validate_simulation_profile(invoice_profile)
+    items = []
+    for item in available_items or []:
+        item_code = str(item.get("item_code") or item.get("name") or "").strip()
+        if not item_code:
+            continue
+        items.append(
+            {
+                "item_code": item_code,
+                "item_name": str(item.get("item_name") or item_code).strip(),
+                "description": str(item.get("description") or "").strip(),
+                "is_stock_item": int(_as_bool(item.get("is_stock_item"))),
+                "dgii_tax_indicator": str(item.get("dgii_tax_indicator") or "1").strip(),
+            }
+        )
+
+    goods = [item for item in items if item["is_stock_item"]]
+    services = [item for item in items if not item["is_stock_item"]]
+    if invoice_profile == "services_only":
+        candidates = services
+        if not candidates:
+            raise ValueError("No hay servicios disponibles en el catálogo del sitio para esta simulación.")
+        return _random_sample(candidates, 3)
+    if invoice_profile == "goods_only":
+        candidates = goods
+        if not candidates:
+            raise ValueError("No hay bienes disponibles en el catálogo del sitio para esta simulación.")
+        return _random_sample(candidates, 3)
+    if not goods:
+        raise ValueError("No hay bienes disponibles en el catálogo del sitio para la factura mixta.")
+    if not services:
+        raise ValueError("No hay servicios disponibles en el catálogo del sitio para la factura mixta.")
+    return [secrets.choice(goods), secrets.choice(services)]
+
+
+def load_site_simulation_items(company, invoice_profile):
+    """Load accessible sellable site items and resolve their company-specific DGII tax indicators."""
+    import frappe
+
+    catalog = frappe.get_list(
+        "Item",
+        filters={"disabled": 0, "is_sales_item": 1},
+        fields=["name", "item_name", "description", "is_stock_item"],
+        order_by="name asc",
+        limit_page_length=0,
+    )
+    selected_items = select_simulation_items(catalog, invoice_profile)
+    for selected_item in selected_items:
+        item_doc = frappe.get_cached_doc("Item", selected_item["item_code"])
+        template_name = _company_item_tax_template(item_doc, company, frappe.utils.getdate())
+        item_tax_template = frappe.get_cached_doc("Item Tax Template", template_name) if template_name else None
+        selected_item["dgii_tax_indicator"] = resolve_dgii_tax_indicator(
+            item_tax_template,
+            legacy_indicator=item_doc.get("dgii_tax_indicator"),
+        )
+    return selected_items
+
+
+def _company_item_tax_template(item, company, today):
+    applicable_rows = []
+    for row in item.get("taxes") or []:
+        if row.get("company") != company or not row.get("item_tax_template"):
+            continue
+        valid_from = row.get("valid_from")
+        if valid_from and str(valid_from) > str(today):
+            continue
+        applicable_rows.append((str(valid_from or ""), row.get("item_tax_template")))
+    return max(applicable_rows, default=("", ""))[1]
+
+
+def _random_sample(items, maximum):
+    sample_size = min(len(items), secrets.randbelow(min(maximum, len(items))) + 1)
+    return secrets.SystemRandom().sample(items, sample_size)
+
+
+def _validate_simulation_profile(invoice_profile):
+    if invoice_profile not in SIMULATION_INVOICE_PROFILES:
+        raise ValueError("Selecciona una composición de factura simulada válida.")
+
+
+def _validate_profile_items(items, invoice_profile):
+    if not items:
+        raise ValueError("La simulación requiere artículos existentes del catálogo del sitio.")
+    stock_values = {bool(_as_bool(item.get("is_stock_item"))) for item in items}
+    if invoice_profile == "services_only" and stock_values != {False}:
+        raise ValueError("La composición de servicios solamente no puede incluir bienes inventariables.")
+    if invoice_profile == "goods_only" and stock_values != {True}:
+        raise ValueError("La composición de bienes solamente no puede incluir servicios.")
+    if invoice_profile == "goods_and_services" and stock_values != {False, True}:
+        raise ValueError("La composición mixta requiere bienes y servicios.")
+
+
+def _as_bool(value):
+    if isinstance(value, str):
+        return value.strip().casefold() in {"1", "true", "yes", "sí", "si", "on"}
+    return bool(value)
 
 
 def poll_dgii_acceptance(client, track_id, sleep=time.sleep):
@@ -129,8 +254,8 @@ def poll_dgii_acceptance(client, track_id, sleep=time.sleep):
     return status, response
 
 
-def simulate_test_ecf31(settings_name, buyer_company):
-    """Submit a random e-CF 31 to official TesteCF, then deliver only accepted XML locally."""
+def simulate_test_ecf31(settings_name, buyer_company, invoice_profile="goods_and_services"):
+    """Submit a synthetic e-CF 31 using site items, then deliver only accepted XML locally."""
     import frappe
     from frappe import _
 
@@ -151,6 +276,11 @@ def simulate_test_ecf31(settings_name, buyer_company):
         deliver_signed_ecf_to_local_receiver,
     )
 
+    try:
+        _validate_simulation_profile(invoice_profile)
+    except ValueError as error:
+        frappe.throw(_(str(error)))
+
     issuer_settings = frappe.get_doc("ECF Settings", settings_name)
     issuer_settings.check_permission("write")
     if issuer_settings.environment != "TesteCF":
@@ -169,6 +299,10 @@ def simulate_test_ecf31(settings_name, buyer_company):
     buyer_rnc = normalize_tax_id(buyer.tax_id)
     if len(buyer_rnc) not in {9, 11}:
         frappe.throw(_("La empresa receptora debe tener un RNC/Cédula de 9 u 11 dígitos."))
+    try:
+        simulated_items = load_site_simulation_items(issuer_settings.company, invoice_profile)
+    except ValueError as error:
+        frappe.throw(_(str(error)))
     if not buyer_settings.certificate_file:
         frappe.throw(_("Adjunta en Configuración e-CF de la empresa receptora el certificado para firmar el ARECF."))
     if not buyer_settings.require_inbound_auth:
@@ -231,6 +365,8 @@ def simulate_test_ecf31(settings_name, buyer_company):
             "address": "",
         },
         issuer_settings.income_type,
+        invoice_profile=invoice_profile,
+        items=simulated_items,
     )
     signed_xml = sign_xml(unsigned_xml, issuer_certificate_data, issuer_password)
     validate_ecf_xml(
@@ -371,6 +507,11 @@ def simulate_test_ecf31(settings_name, buyer_company):
         "status": dgii_status,
         "received_document": received_name,
         "total": invoice["grand_total"],
+        "invoice_profile": invoice_profile,
+        "items": [
+            {"item_code": item["item_code"], "item_name": item["item_name"]}
+            for item in invoice["items"]
+        ],
         "message": _("DGII aceptó el e-CF y el sitio local confirmó su recepción técnica."),
     }
 

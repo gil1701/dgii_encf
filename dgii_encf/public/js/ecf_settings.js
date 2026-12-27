@@ -166,6 +166,11 @@ function revert_electronic_invoicing_toggle(frm, previous) {
 }
 
 function open_test_ecf31_dialog(frm) {
+	const invoiceProfiles = {
+		services_only: __("Servicios solamente (prueba de retenciones)"),
+		goods_and_services: __("Bienes y servicios"),
+		goods_only: __("Bienes solamente"),
+	};
 	const dialog = new frappe.ui.Dialog({
 		title: __("Simular factura e-CF 31 en TesteCF"),
 		fields: [
@@ -176,7 +181,18 @@ function open_test_ecf31_dialog(frm) {
 				options: "Company",
 				reqd: 1,
 				description: __(
-					"Se generarán datos ficticios. El XML se enviará primero a DGII TesteCF y solo si el resultado es Aceptado se remitirá al endpoint local."
+					"El XML usará códigos, nombres y descripciones de artículos existentes de este sitio; esos datos se enviarán a DGII TesteCF. Cantidades y precios serán sintéticos."
+				),
+			},
+			{
+				fieldname: "invoice_profile",
+				fieldtype: "Select",
+				label: __("Composición de la factura simulada"),
+				options: Object.values(invoiceProfiles).join("\n"),
+				default: invoiceProfiles.goods_and_services,
+				reqd: 1,
+				description: __(
+					"Solo el perfil de servicios agrega retenciones sintéticas: 100% del ITBIS calculado y 15% del subtotal del servicio. No son una determinación fiscal real. Si DGII TesteCF acepta el e-CF, se remitirá al endpoint local."
 				),
 			},
 		],
@@ -185,7 +201,13 @@ function open_test_ecf31_dialog(frm) {
 			dialog.hide();
 			frappe.call({
 				method: "dgii_encf.dgii_encf.doctype.ecf_settings.ecf_settings.simulate_test_ecf31",
-				args: { settings_name: frm.doc.name, buyer_company: values.buyer_company },
+				args: {
+					settings_name: frm.doc.name,
+					buyer_company: values.buyer_company,
+					invoice_profile: Object.keys(invoiceProfiles).find(
+						(profile) => invoiceProfiles[profile] === values.invoice_profile
+					),
+				},
 				freeze: true,
 				freeze_message: __("Generando el e-CF, consultando TesteCF y preparando la recepción local..."),
 			}).then((response) => {
@@ -198,6 +220,11 @@ function open_test_ecf31_dialog(frm) {
 						? `${__("Registro del e-CF recibido")}: ${frappe.utils.escape_html(result.received_document)}`
 						: "",
 					result.total ? `${__("Total")}: ${frappe.utils.escape_html(String(result.total))} DOP` : "",
+					result.items?.length
+						? `${__("Artículos")}: ${result.items
+							.map((item) => `${frappe.utils.escape_html(item.item_code)} — ${frappe.utils.escape_html(item.item_name)}`)
+							.join(", ")}`
+						: "",
 				].filter(Boolean).join("<br>");
 				frappe.msgprint({
 					title: __("Simulación de e-CF 31"),

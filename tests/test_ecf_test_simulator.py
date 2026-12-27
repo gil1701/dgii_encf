@@ -1,16 +1,21 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from lxml import etree
 
 from dgii_encf.dgii_encf.doctype.ecf_document.schema_validation import validate_ecf_xml
 from dgii_encf.dgii_encf.doctype.ecf_document.signing import sign_xml
 from dgii_encf.dgii_encf.test_ecf_simulator import (
+    SIMULATION_INVOICE_PROFILES,
     TEST_ECF_SEQUENCE_EXPIRY_DATE,
     TEST_ECF_SEQUENCE_MAX,
     TEST_ISSUER_RNC,
     build_random_ecf31,
     find_received_ecf_document,
+    load_site_simulation_items,
     poll_dgii_acceptance,
+    select_simulation_items,
 )
 from tests.test_ecf_generation import make_test_certificate
 
@@ -43,9 +48,41 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
             "address": "Avenida de Prueba 1",
         }
         self.buyer = {"tax_id": "131313131", "company_name": "Receptor de Prueba"}
+        self.site_items = [
+            {
+                "name": "SERVICIO-CONSULTORIA",
+                "item_name": "Consultoría de prueba",
+                "description": "Servicio disponible en el catálogo del sitio.",
+                "is_stock_item": 0,
+                "dgii_tax_indicator": "1",
+            },
+            {
+                "name": "BIEN-EQUIPO",
+                "item_name": "Equipo de prueba",
+                "description": "Bien disponible en el catálogo del sitio.",
+                "is_stock_item": 1,
+                "dgii_tax_indicator": "1",
+            },
+            {
+                "name": "BIEN-EXENTO",
+                "item_name": "Bien exento de prueba",
+                "description": "Segundo bien disponible en el catálogo del sitio.",
+                "is_stock_item": 1,
+                "dgii_tax_indicator": "4",
+            },
+        ]
+
+    def _build_invoice(self, profile="goods_and_services", items=None, buyer=None):
+        selected_items = items or select_simulation_items(self.site_items, profile)
+        return build_random_ecf31(
+            self.issuer,
+            buyer or self.buyer,
+            invoice_profile=profile,
+            items=selected_items,
+        )
 
     def test_generates_random_type_31_xml_that_validates_against_dgii_schema(self):
-        xml, invoice = build_random_ecf31(self.issuer, self.buyer)
+        xml, invoice = self._build_invoice()
         p12, password = make_test_certificate()
         signed_xml = sign_xml(xml, p12, password)
         metadata = validate_ecf_xml(
@@ -68,25 +105,158 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
             "31-12-2028",
         )
         self.assertGreater(float(invoice["grand_total"]), 0)
-        self.assertGreaterEqual(len(invoice["items"]), 1)
-        self.assertLessEqual(len(invoice["items"]), 3)
+        self.assertEqual({bool(item["is_stock_item"]) for item in invoice["items"]}, {False, True})
+        self.assertTrue(all(item["item_code"] in {row["name"] for row in self.site_items} for item in invoice["items"]))
+        self.assertFalse(any(item["item_code"].startswith("TEST-") for item in invoice["items"]))
         self.assertEqual(etree.fromstring(xml).findtext("./Encabezado/Emisor/RNCEmisor"), TEST_ISSUER_RNC)
+
+    def test_supports_services_goods_and_mixed_invoice_profiles(self):
+        expected_stock_values = {
+            "services_only": {False},
+            "goods_and_services": {False, True},
+            "goods_only": {True},
+        }
+
+        self.assertEqual(
+            set(SIMULATION_INVOICE_PROFILES),
+            set(expected_stock_values),
+        )
+        for profile, expected_values in expected_stock_values.items():
+            with self.subTest(profile=profile):
+                xml, invoice = self._build_invoice(profile)
+                stock_values = {bool(item["is_stock_item"]) for item in invoice["items"]}
+                self.assertEqual(stock_values, expected_values)
+                self.assertTrue(all(item["item_code"] in {row["name"] for row in self.site_items} for item in invoice["items"]))
+                validate_ecf_xml(
+                    sign_xml(xml, *make_test_certificate()),
+                    "31",
+                    invoice["encf"],
+                    expected_rnc_emisor=TEST_ISSUER_RNC,
+                    expected_rnc_comprador=self.buyer["tax_id"],
+                    expected_total=invoice["grand_total"],
+                )
+
+    def test_services_profile_contains_synthetic_withholdings_for_retention_testing(self):
+        xml, invoice = self._build_invoice("services_only")
+        root = etree.fromstring(xml)
+
+        self.assertGreater(sum(float(item["itbis_withheld"]) for item in invoice["items"]), 0)
+        self.assertGreater(sum(float(item["isr_withheld"]) for item in invoice["items"]), 0)
+        self.assertGreater(float(root.findtext("./Encabezado/Totales/TotalITBISRetenido")), 0)
+        self.assertGreater(float(root.findtext("./Encabezado/Totales/TotalISRRetencion")), 0)
+        self.assertEqual(len(root.findall("./DetallesItems/Item/Retencion")), len(invoice["items"]))
+
+    def test_requires_existing_items_and_rejects_profile_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "artículos existentes"):
+            build_random_ecf31(self.issuer, self.buyer, invoice_profile="goods_only", items=[])
+
+        with self.assertRaisesRegex(ValueError, "bienes y servicios"):
+            build_random_ecf31(
+                self.issuer,
+                self.buyer,
+                invoice_profile="goods_and_services",
+                items=[self.site_items[0]],
+            )
+
+        with self.assertRaisesRegex(ValueError, "composición"):
+            select_simulation_items(self.site_items, "unsupported")
+
+    def test_rejects_profiles_without_matching_site_items(self):
+        with self.assertRaisesRegex(ValueError, "bienes disponibles"):
+            select_simulation_items(self.site_items[:1], "goods_only")
+
+        with self.assertRaisesRegex(ValueError, "servicios disponibles"):
+            select_simulation_items(self.site_items[1:], "services_only")
+
+    def test_loads_sellable_site_items_and_company_specific_tax_templates(self):
+        catalog = [
+            {"name": "SERVICIO-CONSULTORIA", "item_name": "Consultoría", "is_stock_item": 0},
+            {"name": "BIEN-EQUIPO", "item_name": "Equipo", "is_stock_item": 1},
+        ]
+        item_docs = {
+            "SERVICIO-CONSULTORIA": {
+                "dgii_tax_indicator": None,
+                "taxes": [
+                    {
+                        "company": "Empresa de prueba",
+                        "item_tax_template": "ITBIS 18 Empresa de prueba",
+                        "valid_from": "2026-01-01",
+                    },
+                    {
+                        "company": "Otra empresa",
+                        "item_tax_template": "Exento otra empresa",
+                        "valid_from": "2026-01-01",
+                    },
+                ],
+            },
+            "BIEN-EQUIPO": {
+                "dgii_tax_indicator": None,
+                "taxes": [
+                    {
+                        "company": "Empresa de prueba",
+                        "item_tax_template": "ITBIS 18 Empresa de prueba",
+                        "valid_from": "2026-01-01",
+                    }
+                ],
+            },
+        }
+        templates = {
+            "ITBIS 18 Empresa de prueba": {
+                "name": "ITBIS 18 Empresa de prueba",
+                "taxes": [{"tax_type": "ITBIS - OPSO", "tax_rate": 18}],
+            },
+            "Exento otra empresa": {
+                "name": "Exento otra empresa",
+                "taxes": [{"tax_type": "ITBIS - OPSO", "tax_rate": 0}],
+            },
+        }
+
+        def get_cached_doc(doctype, name):
+            return item_docs[name] if doctype == "Item" else templates[name]
+
+        fake_frappe = SimpleNamespace(
+            get_list=Mock(return_value=catalog),
+            get_cached_doc=Mock(side_effect=get_cached_doc),
+            utils=SimpleNamespace(getdate=lambda: "2026-12-26"),
+        )
+        with patch.dict("sys.modules", {"frappe": fake_frappe}):
+            selected = load_site_simulation_items("Empresa de prueba", "goods_and_services")
+
+        fake_frappe.get_list.assert_called_once_with(
+            "Item",
+            filters={"disabled": 0, "is_sales_item": 1},
+            fields=["name", "item_name", "description", "is_stock_item"],
+            order_by="name asc",
+            limit_page_length=0,
+        )
+        self.assertEqual({item["item_code"] for item in selected}, {"SERVICIO-CONSULTORIA", "BIEN-EQUIPO"})
+        self.assertTrue(all(item["dgii_tax_indicator"] == "1" for item in selected))
 
     def test_rejects_wrong_test_emitter_and_invalid_buyer_rnc(self):
         wrong_issuer = dict(self.issuer, tax_id="101010101")
         wrong_buyer = dict(self.buyer, tax_id="123")
 
         with self.assertRaisesRegex(ValueError, "RNC emisor de prueba"):
-            build_random_ecf31(wrong_issuer, self.buyer)
+            build_random_ecf31(
+                wrong_issuer,
+                self.buyer,
+                invoice_profile="goods_and_services",
+                items=select_simulation_items(self.site_items, "goods_and_services"),
+            )
         with self.assertRaisesRegex(ValueError, "empresa receptora"):
-            build_random_ecf31(self.issuer, wrong_buyer)
+            build_random_ecf31(
+                self.issuer,
+                wrong_buyer,
+                invoice_profile="goods_and_services",
+                items=select_simulation_items(self.site_items, "goods_and_services"),
+            )
 
     def test_allows_same_test_rnc_for_simulated_supplier_and_receiver(self):
         same_rnc_buyer = {
             "tax_id": TEST_ISSUER_RNC,
             "company_name": "Receptor de Prueba",
         }
-        xml, invoice = build_random_ecf31(self.issuer, same_rnc_buyer)
+        xml, invoice = self._build_invoice(buyer=same_rnc_buyer)
         p12, password = make_test_certificate()
         signed_xml = sign_xml(xml, p12, password)
 
