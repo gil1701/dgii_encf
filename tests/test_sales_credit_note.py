@@ -52,7 +52,7 @@ class CreditNoteSourceTests(unittest.TestCase):
 
 
 class CreditNoteDraftTests(unittest.TestCase):
-    def test_prepares_credit_note_with_original_lines_and_negative_quantities(self):
+    def test_prepares_empty_credit_note_without_copying_source_lines(self):
         credit_note = {
             "name": "SINV-0001",
             "docstatus": 1,
@@ -64,6 +64,9 @@ class CreditNoteDraftTests(unittest.TestCase):
             "dgii_607_ncf": "B0100000001",
             "items": [{"item_code": "ITEM-1", "qty": 2, "rate": 500}],
             "taxes": [{"account_head": "ITBIS - Empresa", "tax_amount": -180}],
+            "grand_total": -1180,
+            "base_grand_total": -1180,
+            "taxes_and_charges": "Sales Taxes",
             "payments": [{"mode_of_payment": "Cash", "amount": 1180}],
         }
 
@@ -79,10 +82,11 @@ class CreditNoteDraftTests(unittest.TestCase):
         self.assertIsNone(credit_note["dgii_607_ncf"])
         self.assertEqual(credit_note["dgii_modified_ecf_document"], "ECF-DOC-0001")
         self.assertEqual(credit_note["dgii_modification_code"], "3 - Corrige los montos del NCF modificado")
-        self.assertEqual(len(credit_note["items"]), 1)
-        self.assertEqual(credit_note["items"][0]["qty"], -2)
-        self.assertEqual(credit_note["items"][0]["rate"], 500)
-        self.assertEqual(credit_note["taxes"], [{"account_head": "ITBIS - Empresa", "tax_amount": -180}])
+        self.assertEqual(credit_note["items"], [])
+        self.assertEqual(credit_note["taxes"], [])
+        self.assertEqual(credit_note["grand_total"], 0)
+        self.assertEqual(credit_note["base_grand_total"], 0)
+        self.assertIsNone(credit_note["taxes_and_charges"])
         self.assertEqual(credit_note["payments"], [])
 
     def test_normalizes_positive_quantities_only_on_credit_returns(self):
@@ -94,10 +98,11 @@ class CreditNoteDraftTests(unittest.TestCase):
         normalize_credit_note_item_quantities(debit_note)
         self.assertEqual(debit_note["items"][0]["qty"], 2)
 
-    def test_rejects_credit_note_without_item_rows(self):
+    def test_prepares_credit_note_without_item_rows_for_manual_entry(self):
         credit_note = {"items": [], "taxes": []}
-        with self.assertRaisesRegex(ValueError, "artículos disponibles"):
-            prepare_credit_note_document(credit_note, "SINV-0001", "ECF-DOC-0001")
+        prepare_credit_note_document(credit_note, "SINV-0001", "ECF-DOC-0001")
+        self.assertEqual(credit_note["items"], [])
+        self.assertEqual(credit_note["taxes"], [])
 
 
 class CreditNoteEndpointTests(unittest.TestCase):
@@ -140,8 +145,8 @@ class CreditNoteEndpointTests(unittest.TestCase):
 
         make_sales_return.assert_called_once_with("SINV-0001", None)
         self.assertIs(result, mapped_doc)
-        self.assertEqual(result["items"][0]["qty"], -1)
-        self.assertEqual(result["taxes"][0]["tax_amount"], -18)
+        self.assertEqual(result["items"], [])
+        self.assertEqual(result["taxes"], [])
         self.assertEqual(result["dgii_ecf_type"], "34")
 
 

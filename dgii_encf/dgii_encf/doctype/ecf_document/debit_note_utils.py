@@ -1,16 +1,3 @@
-DEBIT_NOTE_ITEM_LINK_FIELDS = (
-    "sales_order",
-    "so_detail",
-    "delivery_note",
-    "dn_detail",
-    "sales_invoice_item",
-    "pos_invoice",
-    "pos_invoice_item",
-    "serial_no",
-    "batch_no",
-    "serial_and_batch_bundle",
-)
-
 DEBIT_NOTE_CLEAR_FIELDS = {
     "name": None,
     "docstatus": 0,
@@ -23,6 +10,30 @@ DEBIT_NOTE_CLEAR_FIELDS = {
     "dgii_modified_ecf_document": None,
     "dgii_modification_code": None,
     "dgii_modification_reason": None,
+    "items": [],
+    "taxes": [],
+    "taxes_and_charges": None,
+    "payment_terms_template": None,
+    "payment_schedule": [],
+    "total_qty": 0,
+    "total_net_weight": 0,
+    "total": 0,
+    "base_total": 0,
+    "net_total": 0,
+    "base_net_total": 0,
+    "total_taxes_and_charges": 0,
+    "base_total_taxes_and_charges": 0,
+    "grand_total": 0,
+    "base_grand_total": 0,
+    "rounded_total": 0,
+    "base_rounded_total": 0,
+    "outstanding_amount": 0,
+    "base_outstanding_amount": 0,
+    "in_words": None,
+    "apply_discount_on": None,
+    "additional_discount_percentage": 0,
+    "discount_amount": 0,
+    "base_discount_amount": 0,
     "update_stock": 0,
     "update_billed_amount_in_sales_order": 0,
     "update_billed_amount_in_delivery_note": 0,
@@ -80,16 +91,11 @@ def validate_debit_note_source(source_invoice, original_ecf):
 
 
 def prepare_debit_note_document(debit_note, source_name, original_ecf_name=None):
-    """Turn a copied invoice into an editable, non-stock debit-note draft."""
+    """Prepare a blank debit-note draft while retaining its source references."""
     for fieldname, value in DEBIT_NOTE_CLEAR_FIELDS.items():
         _set_value(debit_note, fieldname, value)
     _set_value(debit_note, "return_against", source_name)
     _set_value(debit_note, "dgii_modified_ecf_document", original_ecf_name)
     _set_value(debit_note, "dgii_modification_code", "3 - Corrige los montos del NCF modificado")
-
-    for row in _get_value(debit_note, "items") or []:
-        for fieldname in DEBIT_NOTE_ITEM_LINK_FIELDS:
-            if _get_value(row, fieldname):
-                _set_value(row, fieldname, None)
 
     return debit_note

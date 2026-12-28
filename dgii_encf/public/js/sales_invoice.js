@@ -281,10 +281,51 @@ function ensure_draft_note_tables_editable(frm) {
 		return;
 	}
 
+	ensure_item_removal_discount_hook_safe(frm);
+
 	["items", "taxes"].forEach((fieldname) => {
 		frm.set_df_property(fieldname, "read_only", 0);
-		frm.refresh_field(fieldname);
+		frm.set_df_property(fieldname, "cannot_delete_rows", 0);
+		const field = frm.fields_dict[fieldname];
+		if (field?.df) {
+			field.df.read_only = 0;
+			field.df.cannot_delete_rows = 0;
+		}
+		const grid = field?.grid;
+		if (grid?.df) {
+			grid.df.read_only = 0;
+			grid.df.cannot_delete_rows = 0;
+			grid.refresh();
+		}
 	});
+}
+
+function ensure_item_removal_discount_hook_safe(frm) {
+	const controller = frm.cscript;
+	if (!controller || controller._dgii_safe_item_removal) return;
+
+	const original_before_items_remove = controller.before_items_remove;
+	if (typeof original_before_items_remove !== "function") return;
+
+	controller.before_items_remove = function (doc, cdt, cdn) {
+		let item;
+		try {
+			item = frappe.get_doc(cdt, cdn);
+		} catch (error) {
+			item = null;
+		}
+		if (!item) {
+			const items = doc?.items || this.frm?.doc?.items;
+			item = Array.isArray(items) ? items.find((row) => row.name === cdn) : null;
+		}
+		if (!item) return;
+
+		if (typeof this.drop_mapped_discount === "function") {
+			return this.drop_mapped_discount(item);
+		}
+		return original_before_items_remove.call(this, doc, cdt, cdn);
+	};
+	controller._dgii_safe_item_removal = true;
 }
 
 function ensure_native_return_outstanding_control_visible(frm) {
@@ -308,9 +349,11 @@ function set_modification_code_options(frm) {
 	};
 	const options = note_type === "33" ? [choices["3"]] : ["", ...Object.values(choices)];
 	frm.set_df_property("dgii_modification_code", "options", options.join("\n"));
-	const selected_code = String(frm.doc.dgii_modification_code || "").split(" - ")[0];
-	if (note_type === "33" && selected_code !== "3") {
-		frm.set_value("dgii_modification_code", choices["3"]);
+	const current_value = String(frm.doc.dgii_modification_code || "");
+	const selected_code = current_value.split(" - ")[0].trim();
+	const canonical_value = note_type === "33" ? choices["3"] : choices[selected_code] || "";
+	if ((canonical_value && current_value !== canonical_value) || (current_value && !canonical_value)) {
+		frm.set_value("dgii_modification_code", canonical_value);
 	}
 }
 

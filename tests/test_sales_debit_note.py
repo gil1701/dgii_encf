@@ -1,5 +1,10 @@
 import unittest
+from unittest.mock import Mock, patch
 
+import frappe
+
+import dgii_encf.dgii_encf.doctype.ecf_document.debit_note as debit_note_module
+from dgii_encf.dgii_encf.doctype.ecf_document.debit_note import make_debit_note_from_sales_invoice
 from dgii_encf.dgii_encf.doctype.ecf_document.debit_note_utils import (
     prepare_debit_note_document,
     validate_debit_note_source,
@@ -54,7 +59,7 @@ class DebitNoteSourceTests(unittest.TestCase):
 
 
 class DebitNoteDraftTests(unittest.TestCase):
-    def test_prepares_editable_debit_note_without_rebilling_stock_or_payments(self):
+    def test_prepares_empty_debit_note_without_copying_source_lines_or_payments(self):
         debit_note = {
             "name": "SINV-0001",
             "docstatus": 1,
@@ -70,6 +75,11 @@ class DebitNoteDraftTests(unittest.TestCase):
             "paid_amount": 5900,
             "base_paid_amount": 5900,
             "total_advance": 100,
+            "grand_total": 5900,
+            "base_grand_total": 5900,
+            "total_taxes_and_charges": 900,
+            "taxes_and_charges": "Sales Taxes",
+            "discount_amount": 25,
             "items": [
                 {
                     "item_code": "ITEM-1",
@@ -107,18 +117,58 @@ class DebitNoteDraftTests(unittest.TestCase):
         self.assertEqual(debit_note["paid_amount"], 0)
         self.assertEqual(debit_note["base_paid_amount"], 0)
         self.assertEqual(debit_note["total_advance"], 0)
-        self.assertEqual(debit_note["items"][0]["item_code"], "ITEM-1")
-        self.assertEqual(debit_note["items"][0]["rate"], 100)
-        self.assertIsNone(debit_note["items"][0]["sales_order"])
-        self.assertIsNone(debit_note["items"][0]["delivery_note"])
-        self.assertIsNone(debit_note["items"][0]["sales_invoice_item"])
-        self.assertIsNone(debit_note["items"][0]["serial_no"])
-        self.assertEqual(
-            debit_note["taxes"],
-            [{"charge_type": "On Net Total", "account_head": "ITBIS - Empresa", "rate": 18}],
-        )
+        self.assertEqual(debit_note["items"], [])
+        self.assertEqual(debit_note["taxes"], [])
+        self.assertEqual(debit_note["grand_total"], 0)
+        self.assertEqual(debit_note["base_grand_total"], 0)
+        self.assertEqual(debit_note["total_taxes_and_charges"], 0)
+        self.assertIsNone(debit_note["taxes_and_charges"])
+        self.assertEqual(debit_note["discount_amount"], 0)
         self.assertEqual(debit_note["payments"], [])
         self.assertEqual(debit_note["advances"], [])
+
+
+class DebitNoteEndpointTests(unittest.TestCase):
+    def test_api_returns_blank_note_linked_to_source_and_original_ecf(self):
+        source = Mock()
+        source.name = "SINV-0001"
+        source.company = "Empresa"
+        source.get.side_effect = {
+            "name": "SINV-0001",
+            "company": "Empresa",
+            "docstatus": 1,
+            "is_return": 0,
+            "is_debit_note": 0,
+            "dgii_encf": "E310000000001",
+        }.get
+        original_ecf = frappe._dict(
+            name="ECF-DOC-0001",
+            sales_invoice="SINV-0001",
+            company="Empresa",
+            encf="E310000000001",
+        )
+        mapped_doc = {
+            "items": [{"item_code": "ITEM-1", "qty": 2, "rate": 100}],
+            "taxes": [{"account_head": "ITBIS - Empresa", "tax_amount": 18}],
+            "grand_total": 218,
+        }
+
+        fake_frappe = Mock()
+        fake_frappe.has_permission.return_value = True
+        fake_frappe.get_doc.side_effect = [source, Mock()]
+        fake_frappe.db.get_value.return_value = original_ecf
+        fake_frappe.copy_doc.return_value = mapped_doc
+
+        with patch.object(debit_note_module, "frappe", fake_frappe):
+            result = make_debit_note_from_sales_invoice("SINV-0001")
+
+        fake_frappe.copy_doc.assert_called_once_with(source, ignore_no_copy=True)
+        self.assertIs(result, mapped_doc)
+        self.assertEqual(result["items"], [])
+        self.assertEqual(result["taxes"], [])
+        self.assertEqual(result["grand_total"], 0)
+        self.assertEqual(result["return_against"], "SINV-0001")
+        self.assertEqual(result["dgii_modified_ecf_document"], "ECF-DOC-0001")
 
 
 if __name__ == "__main__":

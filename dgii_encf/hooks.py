@@ -45,6 +45,7 @@ jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_invoice_print_html",
+        "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_note_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
         "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
@@ -56,6 +57,7 @@ app_include_js = [
     "/assets/dgii_encf/js/ecf_type_labels.js",
     "/assets/dgii_encf/js/ecf_sequence_list.js",
     "/assets/dgii_encf/js/dgii_taxpayer_lookup.js",
+    "/assets/dgii_encf/js/auto_print_after_submit.js",
 ]
 
 doctype_js = {
@@ -297,6 +299,10 @@ fixtures = [
                     "DGII e-CF RI",
                     "DGII e-CF RI - Sales Invoice",
                     "DGII e-CF RI - Purchase Invoice",
+                    "DGII e-CF RI - Sales Credit Note",
+                    "DGII e-CF RI - Sales Debit Note",
+                    "DGII e-CF RI - Purchase Credit Note",
+                    "DGII e-CF RI - Purchase Debit Note",
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
                     "DGII IR-17 Papel de Trabajo",

@@ -57,6 +57,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                     "DGII IR2 Workpaper Account",
                     "DGII IR2 Unmapped Account",
                     "DGII e-CF RI",
+                    "DGII e-CF RI - Sales Invoice",
+                    "DGII e-CF RI - Purchase Invoice",
+                    "DGII e-CF RI - Sales Credit Note",
+                    "DGII e-CF RI - Sales Debit Note",
+                    "DGII e-CF RI - Purchase Credit Note",
+                    "DGII e-CF RI - Purchase Debit Note",
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
                     "DGII IR-17 Papel de Trabajo",
@@ -104,6 +110,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "DGII IR2 Workpaper Account": "Cuenta incluida en papel IR-2",
                 "DGII IR2 Unmapped Account": "Cuenta sin mapear IR-2",
                 "DGII e-CF RI": "Representación impresa e-CF de DGII",
+                "DGII e-CF RI - Sales Invoice": "RI e-CF desde factura de venta",
+                "DGII e-CF RI - Purchase Invoice": "RI e-CF desde factura de compra",
+                "DGII e-CF RI - Sales Credit Note": "RI e-CF - Nota de crédito de venta",
+                "DGII e-CF RI - Sales Debit Note": "RI e-CF - Nota de débito de venta",
+                "DGII e-CF RI - Purchase Credit Note": "RI e-CF - Nota de crédito de compra",
+                "DGII e-CF RI - Purchase Debit Note": "RI e-CF - Nota de débito de compra",
                 "DGII e-CF recibido RI": "Representación impresa del e-CF recibido",
                 "DGII e-CF envío diferido temporal": "Representación impresa temporal de e-CF con envío diferido",
                 "DGII IR-17 Papel de Trabajo": "Papel de trabajo DGII IR-17",
@@ -321,6 +333,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             hook_values["jinja"]["methods"],
         )
         self.assertIn(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_note_print_html",
+            hook_values["jinja"]["methods"],
+        )
+        self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
             hook_values["jinja"]["methods"],
         )
@@ -360,6 +376,16 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 invoice_format = next(item for item in print_formats if item["name"] == format_name)
                 self.assertEqual(invoice_format["doc_type"], doctype)
                 self.assertIn("ecf_invoice_print_html(", invoice_format["html"])
+        for format_name, doctype, ecf_type in (
+            ("DGII e-CF RI - Sales Credit Note", "Sales Invoice", "34"),
+            ("DGII e-CF RI - Sales Debit Note", "Sales Invoice", "33"),
+            ("DGII e-CF RI - Purchase Credit Note", "Purchase Invoice", "34"),
+            ("DGII e-CF RI - Purchase Debit Note", "Purchase Invoice", "33"),
+        ):
+            with self.subTest(native_note_print_format=format_name):
+                note_format = next(item for item in print_formats if item["name"] == format_name)
+                self.assertEqual(note_format["doc_type"], doctype)
+                self.assertIn(f"ecf_note_print_html('{doctype}', doc.name, '{ecf_type}')", note_format["html"])
         received_ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
         self.assertEqual(received_ri_format["doc_type"], "ECF Received Document")
         self.assertIn("ecf_received_print_html(doc.name)", received_ri_format["html"])
@@ -1106,6 +1132,12 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('frm.doc.docstatus !== 0', sales_script)
         self.assertIn('["items", "taxes"]', sales_script)
         self.assertIn('frm.set_df_property(fieldname, "read_only", 0)', sales_script)
+        self.assertIn('frm.set_df_property(fieldname, "cannot_delete_rows", 0)', sales_script)
+        self.assertIn('const field = frm.fields_dict[fieldname];', sales_script)
+        self.assertIn('field.df.cannot_delete_rows = 0;', sales_script)
+        self.assertIn('const grid = field?.grid;', sales_script)
+        self.assertIn('grid.df.cannot_delete_rows = 0;', sales_script)
+        self.assertIn('grid.refresh();', sales_script)
 
     def test_sales_invoice_native_return_and_date_fields_precede_dgii_fields(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"

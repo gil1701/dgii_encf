@@ -14,54 +14,28 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add annual IR-1 workpaper reporting&#10;&#10;Build IRA/IRB workpapers from posted ledger entries, calculate catalog totals, and add printable output. Exclude calculated lines from account mapping, validate mapped account types, and add navigation, translations, documentation, and regression coverage.">
-      <change afterPath="$PROJECT_DIR$/DGII FACTURACION ELECTRONICA/IR-2-2017.xls" afterDir="false" />
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add native e-CF note printing&#10;&#10;Open ERPNext’s native print view after successful Desk submissions and add type-validated RI formats for sales and purchase credit/debit notes. Update print-format fixtures, installation checks, translations, documentation, regression tests, and IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-ecf-lifecycle/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-ecf-lifecycle/SKILL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-fiscal-reports/SKILL.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-xml-tax-validation/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-xml-tax-validation/SKILL.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IMPLEMENTACION_FLOW.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IR1_PAPEL_TRABAJO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR1_PAPEL_TRABAJO.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" beforeDir="false" afterPath="$PROJECT_DIR$/GUIA_IR2_PAPEL_TRABAJO.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/MANIFEST.in" beforeDir="false" afterPath="$PROJECT_DIR$/MANIFEST.in" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/ecf_document.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note_utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note_utils.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/purchase_invoice.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/validation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/xml_generation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/tax_integration.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_services.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/inbound_services.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/test_ecf_simulator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir1_workpaper/dgii_ir1_workpaper.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_fiscal_reports/doctype/dgii_ir2_workpaper/dgii_ir2_workpaper.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/custom_field.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_workpaper.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir1_workpaper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir2_workpaper.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/dgii_ir2_workpaper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/ecf_received_document.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/ecf_received_document.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/purchase_invoice.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_generation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_ecf_sequence_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_sequence_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_submission_policy.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_test_simulator.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_test_simulator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_withholding_generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_withholding_generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_workflow.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_workflow.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_encf_validation.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_encf_validation.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_inbound_services.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inbound_services.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_item_tax_template_integration.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_purchase_invoice_amendment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_sales_credit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_credit_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_sales_debit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_debit_note.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -90,23 +64,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0871905572163947" />
-      <entry key="MS500" value="1.8686973857153109" />
-      <entry key="S2" value="4.78355513395786" />
-      <entry key="S5" value="8.678038258475835" />
-      <entry key="S10" value="12.248752488920049" />
-      <entry key="S30" value="16.656440235688223" />
-      <entry key="S60" value="18.204099256821483" />
-      <entry key="M2" value="19.071501961176764" />
-      <entry key="M5" value="19.884994594641977" />
-      <entry key="M10" value="20.961623796450294" />
-      <entry key="M15" value="21.752592492298614" />
-      <entry key="M30" value="23.002624895672565" />
-      <entry key="H1" value="24.034711926702386" />
-      <entry key="H2" value="30.688321133436173" />
-      <entry key="H4" value="92.45835938195788" />
-      <entry key="D1" value="1033.6415510360175" />
-      <entry key="W1" value="6833.554427713673" />
+      <entry key="MS100" value="1.1005191595874193" />
+      <entry key="MS500" value="2.0735471203986826" />
+      <entry key="S2" value="4.2189126005666235" />
+      <entry key="S5" value="8.022062935851434" />
+      <entry key="S10" value="12.207404228652946" />
+      <entry key="S30" value="17.71244142603464" />
+      <entry key="S60" value="19.688958439575213" />
+      <entry key="M2" value="20.798910785176343" />
+      <entry key="M5" value="21.569940593362862" />
+      <entry key="M10" value="25.258894578440877" />
+      <entry key="M15" value="35.64564964904322" />
+      <entry key="M30" value="79.88541766798814" />
+      <entry key="H1" value="155.08125849506348" />
+      <entry key="H2" value="251.2135996645295" />
+      <entry key="H4" value="367.46873264993627" />
+      <entry key="D1" value="1318.635535554036" />
+      <entry key="W1" value="7142.9073133772745" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -120,31 +94,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="5.604771695017624E-211" />
-      <entry key="H1" value="1.0587508876964962E-105" />
-      <entry key="H2" value="4.60163161484291E-53" />
-      <entry key="H4" value="9.593363732026801E-27" />
-      <entry key="D1" value="8.213346532829588E-5" />
-      <entry key="W1" value="0.4724825042707833" />
+      <entry key="M30" value="7.611323984882514E-215" />
+      <entry key="H1" value="1.2338004616256662E-107" />
+      <entry key="H2" value="4.967494770714202E-54" />
+      <entry key="H4" value="3.1519817646443815E-27" />
+      <entry key="D1" value="6.822689561242684E-5" />
+      <entry key="W1" value="0.4601257221806008" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0351253978211739" />
-      <entry key="MS500" value="1.849014200882093" />
-      <entry key="S2" value="4.769089104869001" />
-      <entry key="S5" value="8.667535498289773" />
-      <entry key="S10" value="12.241386978926098" />
-      <entry key="S30" value="16.653111005579497" />
-      <entry key="S60" value="18.20228031527892" />
-      <entry key="M2" value="19.070549087824293" />
-      <entry key="M5" value="19.884595272203473" />
-      <entry key="M10" value="20.961410151677704" />
-      <entry key="M15" value="21.752443028648536" />
-      <entry key="M30" value="23.002544559865168" />
-      <entry key="H1" value="24.03466949563264" />
-      <entry key="H2" value="30.688294849690642" />
-      <entry key="H4" value="92.45832623568788" />
-      <entry key="D1" value="1033.6415727055055" />
-      <entry key="W1" value="6834.026850272303" />
+      <entry key="MS100" value="1.0489224477438606" />
+      <entry key="MS500" value="2.0533263118879646" />
+      <entry key="S2" value="4.2081077313701085" />
+      <entry key="S5" value="8.013109467785076" />
+      <entry key="S10" value="12.200085256050611" />
+      <entry key="S30" value="17.708687933129294" />
+      <entry key="S60" value="19.686840342199062" />
+      <entry key="M2" value="20.797783501460692" />
+      <entry key="M5" value="21.56947135455692" />
+      <entry key="M10" value="25.2586336647626" />
+      <entry key="M15" value="35.64542779314555" />
+      <entry key="M30" value="79.88520075428404" />
+      <entry key="H1" value="155.0810531644415" />
+      <entry key="H2" value="251.213430830179" />
+      <entry key="H4" value="367.4686074373223" />
+      <entry key="D1" value="1318.6355272101914" />
+      <entry key="W1" value="7143.367376719079" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -251,15 +225,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="43978000" />
-    </task>
-    <task id="LOCAL-00018" summary="Consulta el estado del e-CF recibido en facturas de compra&#10;&#10;Consulta en DGII el estado del e-CF recibido al guardar la factura sin bloquearla y habilita su representación impresa cuando figure como aceptado. Añade cobertura de pruebas y documenta el flujo en README.md.  &#10;Actualiza la configuración del espacio de trabajo de IntelliJ y añade los archivos de cambios guardados.">
-      <option name="closed" value="true" />
-      <created>1796683680501</created>
-      <option name="number" value="00018" />
-      <option name="presentableId" value="LOCAL-00018" />
-      <option name="project" value="LOCAL" />
-      <updated>1796683680501</updated>
+      <workItem from="1798368094244" duration="57609000" />
     </task>
     <task id="LOCAL-00019" summary="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <option name="closed" value="true" />
@@ -645,15 +611,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798395903370</updated>
     </task>
-    <option name="localTasksCounter" value="67" />
+    <task id="LOCAL-00067" summary="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes.">
+      <option name="closed" value="true" />
+      <created>1798461280225</created>
+      <option name="number" value="00067" />
+      <option name="presentableId" value="LOCAL-00067" />
+      <option name="project" value="LOCAL" />
+      <updated>1798461280225</updated>
+    </task>
+    <option name="localTasksCounter" value="68" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fix: avoid duplicate withholding in printed purchase e-CF receipts&#10;&#10;Render ITBIS and ISR withholding in item details only when absent from aggregate totals, and reduce the receipt page-frame height. Add regression coverage and update the integration plan and IDE workspace metadata." />
-    <MESSAGE value="feat: print and manage authorized e-CF sequences&#10;&#10;Add official type descriptions to sequences and e-CF snapshots, with migration backfill and historical RI support. Provide individual and bulk sequence PDFs, restrict deletion to unused disabled type 43 sequences, and document the workflow with regression coverage. Reduce the receipt page-frame height." />
     <MESSAGE value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
     <MESSAGE value="docs: add DGII implementation skill and follow-up guidance&#10;&#10;Document open conformity checks and automation boundaries in the README, and add plans for reusable implementation guidance and clean-site installation verification. Refresh IDE workspace metadata." />
@@ -677,7 +649,9 @@
     <MESSAGE value="feat: map ISR withholdings to 606 and allocate 607 payment snapshots&#10;&#10;Derive direct 606 retention types from IR-6 categories, support explicit mappings and code 9, and include withholding deductions in 606 invoice totals. Allocate configured ITBIS/ISR withholdings across received invoice payments; use configured taxable bases and amounts in IR-17 unless actuals are confirmed.&#10;&#10;Update fiscal-report guidance, regression coverage, and IDE workspace metadata." />
     <MESSAGE value="fix: classify additional tax code 003 as ISC&#10;&#10;Add regression coverage and refresh IDE workspace metadata." />
     <MESSAGE value="feat: add annual IR-1 workpaper reporting&#10;&#10;Build IRA/IRB workpapers from posted ledger entries, calculate catalog totals, and add printable output. Exclude calculated lines from account mapping, validate mapped account types, and add navigation, translations, documentation, and regression coverage." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add annual IR-1 workpaper reporting&#10;&#10;Build IRA/IRB workpapers from posted ledger entries, calculate catalog totals, and add printable output. Exclude calculated lines from account mapping, validate mapped account types, and add navigation, translations, documentation, and regression coverage." />
+    <MESSAGE value="  &#10;feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
+    <MESSAGE value="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

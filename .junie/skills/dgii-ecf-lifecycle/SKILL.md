@@ -17,6 +17,7 @@ Use this skill when a task changes the e-CF lifecycle or asks to diagnose it. Tr
 
 ## Invariants to preserve
 
+- After a successful submission from a standard ERPNext Desk form, the global `dgii_encf` form handler opens the native print page with `frm.print_doc()`. It does not invoke the browser's physical print dialog or force a format; background/API submissions have no browser to navigate. Keep e-CF RI acceptance checks intact when users choose an RI format.
 - Keep sequence allocation transactional and concurrency-safe. Never invent, reset, reuse, or consume a real DGII sequence during tests or diagnosis.
 - Follow the configured environment (`TesteCF`, `CerteCF`, or `eCF`) end to end. Do not infer production acceptance from a test-environment response or from a locally simulated response.
 - Validate the XML against the matching local DGII XSD and verify the digital signature before submission. Preserve private storage for signed XML, certificates, and credentials.
@@ -28,6 +29,7 @@ Use this skill when a task changes the e-CF lifecycle or asks to diagnose it. Tr
 - An uncertain commercial-approval delivery must not silently generate a new approval or duplicate an already accepted decision. A retry reuses the same signed ACECF and follows the current confirmation policy.
 - Print only the DGII representation format for the appropriate document after the required DGII acceptance state. Use the signed XML for line details and official QR data; do not silently substitute purchase-invoice values when they disagree.
 - The native ERPNext print menu on `Sales Invoice` and `Purchase Invoice` offers the app's `DGII e-CF RI - Sales Invoice` / `DGII e-CF RI - Purchase Invoice` formats. They are selectable, not global defaults; the invoice-source renderer requires a submitted invoice and an exact e-NCF/source link, then delegates to the existing signed-XML RI checks. A purchase can resolve its own issued e-CF or its linked accepted supplier e-CF.
+- The native print menu also offers type-specific formats for sales/purchase credit notes (e-CF 34) and debit notes (e-CF 33). They require a submitted matching ERPNext note and exact linked e-CF type; purchase notes may resolve the company's own type 34 or a supplier e-CF 33/34 received and linked to that purchase. They reuse the signed-XML RI validators and do not generate or alter fiscal documents.
 
 ## Workflow
 

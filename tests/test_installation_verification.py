@@ -33,8 +33,8 @@ class InstallationVerificationTests(unittest.TestCase):
         self.assertEqual(result["verified"], True)
         self.assertEqual(result["doctypes"], 36)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 8)
-        self.assertGreaterEqual(database.exists.call_count, 36 + result["custom_fields"] + 8)
+        self.assertEqual(result["print_formats"], 12)
+        self.assertGreaterEqual(database.exists.call_count, 36 + result["custom_fields"] + 12)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -71,6 +71,11 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Print Format", "DGII e-CF RI"),
             ("Print Format", "DGII e-CF RI - Sales Invoice"),
             ("Print Format", "DGII e-CF RI - Purchase Invoice"),
+            ("Print Format", "DGII e-CF RI - Sales Credit Note"),
+            ("Print Format", "DGII e-CF RI - Sales Debit Note"),
+            ("Print Format", "DGII e-CF RI - Purchase Credit Note"),
+            ("Print Format", "DGII e-CF RI - Purchase Debit Note"),
+            ("Print Format", "DGII e-CF recibido RI"),
             ("Print Format", "DGII e-CF envío diferido temporal"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
             ("Print Format", "DGII IR-1 Papel de Trabajo"),
@@ -111,6 +116,11 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII e-CF RI",
             "DGII e-CF RI - Sales Invoice",
             "DGII e-CF RI - Purchase Invoice",
+            "DGII e-CF RI - Sales Credit Note",
+            "DGII e-CF RI - Sales Debit Note",
+            "DGII e-CF RI - Purchase Credit Note",
+            "DGII e-CF RI - Purchase Debit Note",
+            "DGII e-CF recibido RI",
             "DGII e-CF envío diferido temporal",
             "DGII IR-17 Papel de Trabajo",
             "DGII IR-1 Papel de Trabajo",

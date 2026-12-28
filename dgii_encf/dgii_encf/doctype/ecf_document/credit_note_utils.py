@@ -68,11 +68,7 @@ def normalize_credit_note_item_quantities(credit_note):
 
 
 def prepare_credit_note_document(credit_note, source_name, original_ecf_name):
-    """Set DGII note fields on an ERPNext-native mapped sales return."""
-    items = _get_value(credit_note, "items") or []
-    if not any(_get_value(row, "item_code") for row in items):
-        raise ValueError("La factura original no tiene artículos disponibles para crear la devolución.")
-
+    """Prepare an ERPNext-native sales return without copied source lines or totals."""
     values = {
         "name": None,
         "docstatus": 0,
@@ -86,6 +82,30 @@ def prepare_credit_note_document(credit_note, source_name, original_ecf_name):
         "dgii_modified_ecf_document": original_ecf_name,
         "dgii_modification_code": CREDIT_NOTE_MODIFICATION_CODE,
         "dgii_modification_reason": None,
+        "items": [],
+        "taxes": [],
+        "taxes_and_charges": None,
+        "payment_terms_template": None,
+        "payment_schedule": [],
+        "total_qty": 0,
+        "total_net_weight": 0,
+        "total": 0,
+        "base_total": 0,
+        "net_total": 0,
+        "base_net_total": 0,
+        "total_taxes_and_charges": 0,
+        "base_total_taxes_and_charges": 0,
+        "grand_total": 0,
+        "base_grand_total": 0,
+        "rounded_total": 0,
+        "base_rounded_total": 0,
+        "outstanding_amount": 0,
+        "base_outstanding_amount": 0,
+        "in_words": None,
+        "apply_discount_on": None,
+        "additional_discount_percentage": 0,
+        "discount_amount": 0,
+        "base_discount_amount": 0,
         "dgii_contingency_replacement": 0,
         "dgii_contingency_record": None,
         "dgii_contingency_receipt_number": None,

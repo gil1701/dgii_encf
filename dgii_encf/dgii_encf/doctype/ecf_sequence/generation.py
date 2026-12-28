@@ -265,7 +265,11 @@ def _validate_sales_invoice_note(invoice, ecf_type):
         )
     except ValueError as error:
         frappe.throw(_(str(error)), frappe.ValidationError)
-    invoice.dgii_modification_code = modification_code
+    invoice.dgii_modification_code = {
+        "1": "1 - Anula el NCF modificado (anulación total)",
+        "2": "2 - Corrige el texto del comprobante fiscal modificado",
+        "3": "3 - Corrige los montos del NCF modificado",
+    }[modification_code]
 
     return_against = invoice.get("return_against")
     if not return_against:

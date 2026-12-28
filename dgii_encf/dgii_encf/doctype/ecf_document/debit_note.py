@@ -9,7 +9,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.debit_note_utils import (
 
 @frappe.whitelist()
 def make_debit_note_from_sales_invoice(source_name, target_doc=None):
-    """Return an editable type-33 Sales Invoice draft copied from its source."""
+    """Return a blank type-33 draft linked to its source invoice and e-CF."""
     if not frappe.has_permission("Sales Invoice", "create"):
         frappe.throw(_("No tienes permiso para crear notas de débito."), frappe.PermissionError)
 

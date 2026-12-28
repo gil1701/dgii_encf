@@ -1009,8 +1009,56 @@ def ecf_print_html(name):
     )
 
 
-def ecf_invoice_print_html(source_doctype, source_name):
-    """Render the signed e-CF RI from the native Sales or Purchase Invoice print view."""
+def _is_print_flag_set(value):
+    return value is True or str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _get_invoice_ecf_reference(invoice, source_doctype):
+    import frappe
+    from frappe import _
+
+    if source_doctype == "Sales Invoice":
+        encf = str(getattr(invoice, "dgii_encf", "") or "").strip()
+        if encf:
+            reference = frappe.db.get_value(
+                "ECF Document",
+                {"sales_invoice": invoice.name, "encf": encf},
+                ["name", "ecf_type"],
+                as_dict=True,
+            )
+        else:
+            reference = None
+        render = ecf_print_html
+    elif getattr(invoice, "dgii_generated_encf", None):
+        encf = str(invoice.dgii_generated_encf).strip()
+        reference = frappe.db.get_value(
+            "ECF Document",
+            {"purchase_invoice": invoice.name, "encf": encf},
+            ["name", "ecf_type"],
+            as_dict=True,
+        )
+        render = ecf_print_html
+    elif getattr(invoice, "dgii_received_document", None):
+        received = frappe.get_doc("ECF Received Document", invoice.dgii_received_document)
+        received.check_permission("read")
+        if (
+            received.document_kind != "e-CF recibido"
+            or received.purchase_invoice != invoice.name
+        ):
+            frappe.throw(
+                _("El e-CF recibido no está vinculado a esta factura de compra."),
+                frappe.ValidationError,
+            )
+        reference = received
+        render = ecf_received_print_html
+    else:
+        reference = None
+        render = None
+
+    return reference, render
+
+
+def _render_invoice_ecf(source_doctype, source_name, expected_ecf_type=None):
     import frappe
     from frappe import _
 
@@ -1025,46 +1073,65 @@ def ecf_invoice_print_html(source_doctype, source_name):
     if invoice.docstatus != 1:
         frappe.throw(_("La representación e-CF requiere una factura enviada."), frappe.ValidationError)
 
-    render = None
-    document_name = None
-    if source_doctype == "Sales Invoice":
-        encf = str(getattr(invoice, "dgii_encf", "") or "").strip()
-        if encf:
-            document_name = frappe.db.get_value(
-                "ECF Document",
-                {"sales_invoice": invoice.name, "encf": encf},
-                "name",
-            )
-        render = ecf_print_html
-    elif getattr(invoice, "dgii_generated_encf", None):
-        encf = str(invoice.dgii_generated_encf).strip()
-        document_name = frappe.db.get_value(
-            "ECF Document",
-            {"purchase_invoice": invoice.name, "encf": encf},
-            "name",
-        )
-        render = ecf_print_html
-    elif getattr(invoice, "dgii_received_document", None):
-        received = frappe.get_doc("ECF Received Document", invoice.dgii_received_document)
-        received.check_permission("read")
-        if (
-            received.document_kind != "e-CF recibido"
-            or received.purchase_invoice != invoice.name
-        ):
-            frappe.throw(
-                _("El e-CF recibido no está vinculado a esta factura de compra."),
-                frappe.ValidationError,
-            )
-        document_name = received.name
-        render = ecf_received_print_html
-
+    reference, render = _get_invoice_ecf_reference(invoice, source_doctype)
+    document_name = getattr(reference, "name", None) if reference else None
+    document_type = getattr(reference, "ecf_type", None) if reference else None
     if not document_name or render is None:
         frappe.throw(
             _("No se encontró un e-CF vinculado a esta factura con el mismo e-NCF."),
             frappe.ValidationError,
         )
 
+    if expected_ecf_type and str(document_type or "") != str(expected_ecf_type):
+        frappe.throw(
+            _("El tipo de e-CF no coincide con el formato de nota seleccionado."),
+            frappe.ValidationError,
+        )
+
     return render(document_name)
+
+
+def ecf_invoice_print_html(source_doctype, source_name, expected_ecf_type=None):
+    """Render the signed e-CF RI from the native Sales or Purchase Invoice print view."""
+    return _render_invoice_ecf(source_doctype, source_name, expected_ecf_type)
+
+
+def ecf_note_print_html(source_doctype, source_name, ecf_type):
+    """Render a linked type-33 or type-34 RI only for the matching native note."""
+    import frappe
+    from frappe import _
+
+    expected_type = str(ecf_type or "").strip()
+    if source_doctype not in {"Sales Invoice", "Purchase Invoice"} or expected_type not in {"33", "34"}:
+        frappe.throw(
+            _("El formato nativo de notas solo admite e-CF 33 o 34 en facturas de venta o compra."),
+            frappe.ValidationError,
+        )
+
+    invoice = frappe.get_doc(source_doctype, source_name)
+    invoice.check_permission("read")
+    if invoice.docstatus != 1:
+        frappe.throw(_("La representación e-CF requiere una nota enviada."), frappe.ValidationError)
+
+    is_return = _is_print_flag_set(getattr(invoice, "is_return", None))
+    is_debit_note = _is_print_flag_set(getattr(invoice, "is_debit_note", None))
+    if source_doctype == "Sales Invoice":
+        note_matches = is_return and not is_debit_note if expected_type == "34" else is_debit_note and not is_return
+    elif expected_type == "34":
+        note_matches = is_return
+    else:
+        note_matches = bool(getattr(invoice, "dgii_received_document", None)) and not is_return
+
+    if not note_matches:
+        note_description = "crédito" if expected_type == "34" else "débito"
+        frappe.throw(
+            _("El documento no corresponde a una nota de {0} e-CF {1}.").format(
+                note_description, expected_type
+            ),
+            frappe.ValidationError,
+        )
+
+    return _render_invoice_ecf(source_doctype, source_name, expected_type)
 
 
 def ecf_deferred_submission_print_html(name):
@@ -1171,6 +1238,58 @@ def ensure_ecf_print_formats():
             "raw_printing": 0,
             "disabled": 0,
             "html": "{{ ecf_invoice_print_html('Purchase Invoice', doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Sales Credit Note",
+            "doc_type": "Sales Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_note_print_html('Sales Invoice', doc.name, '34') }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Sales Debit Note",
+            "doc_type": "Sales Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_note_print_html('Sales Invoice', doc.name, '33') }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Purchase Credit Note",
+            "doc_type": "Purchase Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_note_print_html('Purchase Invoice', doc.name, '34') }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Purchase Debit Note",
+            "doc_type": "Purchase Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_note_print_html('Purchase Invoice', doc.name, '33') }}",
             "css": "",
         },
         {

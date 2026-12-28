@@ -213,6 +213,10 @@ class SalesInvoiceNoteFieldTests(unittest.TestCase):
             generation_module._validate_sales_invoice_note(invoice, "34")
 
         self.assertEqual(invoice.dgii_modified_ecf_document, ecf.name)
+        self.assertEqual(
+            invoice.dgii_modification_code,
+            "1 - Anula el NCF modificado (anulación total)",
+        )
 
         ecf.dgii_status = "Enviado"
         with patch.object(generation_module.frappe.db, "get_value", side_effect=get_value):

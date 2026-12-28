@@ -159,6 +159,17 @@ class ECFSequencePrintingTests(unittest.TestCase):
 				self.assertIn(f'"doc_type": "{doctype}"', ensure_source)
 				self.assertIn(f"ecf_invoice_print_html('{doctype}', doc.name)", ensure_source)
 
+		for format_name, doctype, ecf_type in (
+			("DGII e-CF RI - Sales Credit Note", "Sales Invoice", "34"),
+			("DGII e-CF RI - Sales Debit Note", "Sales Invoice", "33"),
+			("DGII e-CF RI - Purchase Credit Note", "Purchase Invoice", "34"),
+			("DGII e-CF RI - Purchase Debit Note", "Purchase Invoice", "33"),
+		):
+			with self.subTest(format_name=format_name):
+				self.assertIn(f'"name": "{format_name}"', ensure_source)
+				self.assertIn(f'"doc_type": "{doctype}"', ensure_source)
+				self.assertIn(f"ecf_note_print_html('{doctype}', doc.name, '{ecf_type}')", ensure_source)
+
 	def test_print_format_is_included_in_fixtures_migration_and_installation_checks(self):
 		format_name = "DGII e-CF Secuencia autorizada"
 		hooks = (self.app_path / "hooks.py").read_text(encoding="utf-8")

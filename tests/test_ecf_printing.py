@@ -73,6 +73,119 @@ SAMPLE_ECF = b'''<?xml version="1.0" encoding="UTF-8"?>
 
 
 class ECFPrintingTests(unittest.TestCase):
+    def _assert_native_note_printing(self, source_doctype, ecf_type, invoice):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "_render_invoice_ecf", return_value=f"e-CF {ecf_type} RI"
+        ) as render:
+            result = printing.ecf_note_print_html(source_doctype, invoice.name, ecf_type)
+
+        self.assertEqual(result, f"e-CF {ecf_type} RI")
+        invoice.check_permission.assert_called_once_with("read")
+        render.assert_called_once_with(source_doctype, invoice.name, ecf_type)
+
+    def test_native_sales_credit_note_printing_uses_ecf34(self):
+        invoice = SimpleNamespace(
+            name="SINV-CN-1",
+            docstatus=1,
+            is_return=1,
+            is_debit_note=0,
+            check_permission=Mock(),
+        )
+        self._assert_native_note_printing("Sales Invoice", "34", invoice)
+
+    def test_native_sales_debit_note_printing_uses_ecf33(self):
+        invoice = SimpleNamespace(
+            name="SINV-DN-1",
+            docstatus=1,
+            is_return=0,
+            is_debit_note=1,
+            check_permission=Mock(),
+        )
+        self._assert_native_note_printing("Sales Invoice", "33", invoice)
+
+    def test_native_purchase_credit_note_printing_uses_ecf34(self):
+        invoice = SimpleNamespace(
+            name="PINV-CN-1",
+            docstatus=1,
+            is_return=1,
+            check_permission=Mock(),
+        )
+        self._assert_native_note_printing("Purchase Invoice", "34", invoice)
+
+    def test_native_purchase_debit_note_printing_uses_received_ecf33(self):
+        invoice = SimpleNamespace(
+            name="PINV-DN-1",
+            docstatus=1,
+            is_return=0,
+            dgii_received_document="ECF-RECEIVED-33",
+            check_permission=Mock(),
+        )
+        self._assert_native_note_printing("Purchase Invoice", "33", invoice)
+
+    def test_native_note_printing_rejects_mismatched_erpnext_note_kind(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="SINV-1",
+            docstatus=1,
+            is_return=0,
+            is_debit_note=0,
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_invoice_print_html"
+        ) as render:
+            with self.assertRaisesRegex(ValueError, "no corresponde a una nota de crédito"):
+                printing.ecf_note_print_html("Sales Invoice", invoice.name, "34")
+
+        render.assert_not_called()
+
+    def test_native_invoice_printing_rejects_note_format_with_mismatched_ecf_type(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="SINV-1",
+            docstatus=1,
+            dgii_encf="E340000000001",
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.db = SimpleNamespace(
+            get_value=Mock(return_value=SimpleNamespace(name="ECF-34-1", ecf_type="34"))
+        )
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_print_html"
+        ) as render:
+            with self.assertRaisesRegex(ValueError, "tipo de e-CF no coincide"):
+                printing.ecf_invoice_print_html("Sales Invoice", invoice.name, expected_ecf_type="33")
+
+        render.assert_not_called()
+
     def test_native_invoice_printing_resolves_linked_outgoing_ecf(self):
         from dgii_encf.dgii_encf.doctype.ecf_document import printing
 
@@ -86,7 +199,9 @@ class ECFPrintingTests(unittest.TestCase):
         frappe._ = lambda message: message
         frappe.ValidationError = ValueError
         frappe.get_doc = Mock(return_value=invoice)
-        frappe.db = SimpleNamespace(get_value=Mock(return_value="E310000000001"))
+        frappe.db = SimpleNamespace(
+            get_value=Mock(return_value=SimpleNamespace(name="ECF-31-1", ecf_type="31"))
+        )
         frappe.session = SimpleNamespace(user="invoice-reader@example.com")
         frappe.set_user = Mock()
         frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
@@ -105,9 +220,10 @@ class ECFPrintingTests(unittest.TestCase):
         frappe.db.get_value.assert_called_once_with(
             "ECF Document",
             {"sales_invoice": "SINV-1", "encf": "E310000000001"},
-            "name",
+            ["name", "ecf_type"],
+            as_dict=True,
         )
-        render.assert_called_once_with("E310000000001")
+        render.assert_called_once_with("ECF-31-1")
         self.assertEqual(frappe.session.user, "invoice-reader@example.com")
         frappe.set_user.assert_not_called()
 
@@ -125,7 +241,9 @@ class ECFPrintingTests(unittest.TestCase):
         frappe._ = lambda message: message
         frappe.ValidationError = ValueError
         frappe.get_doc = Mock(return_value=invoice)
-        frappe.db = SimpleNamespace(get_value=Mock(return_value="E410000000001"))
+        frappe.db = SimpleNamespace(
+            get_value=Mock(return_value=SimpleNamespace(name="ECF-41-1", ecf_type="41"))
+        )
         frappe.session = SimpleNamespace(user="invoice-reader@example.com")
         frappe.set_user = Mock()
         frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
@@ -143,9 +261,10 @@ class ECFPrintingTests(unittest.TestCase):
         frappe.db.get_value.assert_called_once_with(
             "ECF Document",
             {"purchase_invoice": "PINV-1", "encf": "E410000000001"},
-            "name",
+            ["name", "ecf_type"],
+            as_dict=True,
         )
-        render.assert_called_once_with("E410000000001")
+        render.assert_called_once_with("ECF-41-1")
         self.assertEqual(frappe.session.user, "invoice-reader@example.com")
         frappe.set_user.assert_not_called()
         invoice.check_permission.assert_called_once_with("read")
@@ -162,6 +281,7 @@ class ECFPrintingTests(unittest.TestCase):
         )
         received = SimpleNamespace(
             name="ECF-RECEIVED-1",
+            ecf_type="34",
             document_kind="e-CF recibido",
             purchase_invoice="PINV-1",
             check_permission=Mock(),
@@ -181,13 +301,50 @@ class ECFPrintingTests(unittest.TestCase):
             printing, "ecf_received_print_html", return_value="Received XML RI"
         ) as render:
             self.assertEqual(
-                printing.ecf_invoice_print_html("Purchase Invoice", "PINV-1"),
+                printing.ecf_invoice_print_html("Purchase Invoice", "PINV-1", expected_ecf_type="34"),
                 "Received XML RI",
             )
 
         render.assert_called_once_with("ECF-RECEIVED-1")
         self.assertEqual(frappe.session.user, "invoice-reader@example.com")
         frappe.set_user.assert_not_called()
+        invoice.check_permission.assert_called_once_with("read")
+        received.check_permission.assert_called_once_with("read")
+
+    def test_native_purchase_invoice_printing_resolves_linked_received_debit_ecf33(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="PINV-DN-1",
+            docstatus=1,
+            dgii_generated_encf=None,
+            dgii_received_document="ECF-RECEIVED-33",
+            check_permission=Mock(),
+        )
+        received = SimpleNamespace(
+            name="ECF-RECEIVED-33",
+            ecf_type="33",
+            document_kind="e-CF recibido",
+            purchase_invoice="PINV-DN-1",
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(side_effect=[invoice, received])
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_received_print_html", return_value="Received debit RI"
+        ) as render:
+            self.assertEqual(
+                printing.ecf_invoice_print_html("Purchase Invoice", invoice.name, expected_ecf_type="33"),
+                "Received debit RI",
+            )
+
+        render.assert_called_once_with("ECF-RECEIVED-33")
         invoice.check_permission.assert_called_once_with("read")
         received.check_permission.assert_called_once_with("read")
 
