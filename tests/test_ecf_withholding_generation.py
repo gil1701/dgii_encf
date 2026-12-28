@@ -211,7 +211,7 @@ class ECFWithholdingGenerationTests(unittest.TestCase):
         validate_ecf_xml(signed, "31", "E310000000001")
         root = etree.fromstring(signed)
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "236.00")
-        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "221.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "236.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "10.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalISRRetencion"), "5.00")
         self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoISRRetenido"), "5.00")

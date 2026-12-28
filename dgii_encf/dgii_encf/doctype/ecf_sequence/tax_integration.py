@@ -100,12 +100,7 @@ def map_native_withholding_allocations(items, tax_rows, item_wise_rows, conversi
         account = str(_get(tax, "account_head", "") or "").strip()
         description = str(_get(tax, "description", "") or "").strip()
         category_type = _normalize_withholding_type(_get(tax, "dgii_withholding_type"))
-        is_withholding = (
-            _truthy(_get(tax, "is_tax_withholding_account"))
-            or bool(category_type)
-            or _is_withholding_tax(tax)
-        )
-        if not is_withholding:
+        if not _is_native_withholding_row(tax, source_doctype):
             continue
         withholding_type = _withholding_type(category_type)
 
@@ -290,8 +285,11 @@ def _is_native_withholding_row(tax, source_doctype=None):
     return _is_withholding_tax(tax)
 
 
-def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1):
+def purchase_ecf_gross_totals(grand_total, base_grand_total, tax_rows, conversion_rate=1, is_return=False):
     """Compatibility wrapper for the invoice gross-total calculation."""
+    if _truthy(is_return):
+        grand_total = _absolute_money(grand_total)
+        base_grand_total = _absolute_money(base_grand_total)
     return ecf_gross_totals(
         grand_total, base_grand_total, tax_rows, conversion_rate, source_doctype="Purchase Invoice"
     )
@@ -416,7 +414,14 @@ def native_withholding_type_for_tax_row(tax, account_types, source_doctype=None)
         return (mapped_type or explicit_type).upper()
 
     label = f"{account} {_get(tax, 'description') or ''}"
-    if _is_total_deduction(tax, source_doctype) and _is_itbis_account(label) and _is_withholding_account(label):
+    if (
+        _is_total_deduction(tax, source_doctype)
+        and _is_itbis_account(label)
+        and (
+            _truthy(_get(tax, "is_tax_withholding_account"))
+            or _is_withholding_account(label)
+        )
+    ):
         return "ITBIS"
     return ""
 

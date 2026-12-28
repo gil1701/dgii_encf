@@ -20,12 +20,14 @@ Use this skill when a task changes the e-CF lifecycle or asks to diagnose it. Tr
 - Keep sequence allocation transactional and concurrency-safe. Never invent, reset, reuse, or consume a real DGII sequence during tests or diagnosis.
 - Follow the configured environment (`TesteCF`, `CerteCF`, or `eCF`) end to end. Do not infer production acceptance from a test-environment response or from a locally simulated response.
 - Validate the XML against the matching local DGII XSD and verify the digital signature before submission. Preserve private storage for signed XML, certificates, and credentials.
+- For e-CF `ValorPagar`, follow the official total/advance/prior-balance formula, including the global discount adjustment if the Norma 10-07 indicator is used; do not subtract withheld ITBIS or ISR, which are reported separately. Since the current generator emits none of those adjustments, its `ValorPagar` is `MontoTotal` when present.
 - Treat a confirmed pre-transmission network failure differently from a DGII rejection, a successful response, an active request, or an uncertain timeout. Only the explicitly eligible failure path can be retried; uncertain outcomes require checking with DGII before any resend.
 - A full e-CF submission with `TrackId` is polled and its response/state is recorded on `ECF Document`. The DOP e-CF 32 below RD$250,000 uses synchronous RFCE behavior and does not follow the regular TrackId path; respect the exact `<` threshold and its security-code query flow.
 - Keep the company-level electronic-invoicing pause effective for new issuance while retaining existing documents, sequences, historical status, and eligible printing. Do not delete issued documents to simulate deactivation.
 - A received e-CF is not accepted merely because its XML was delivered locally. Preserve signature/RNC trust checks, DGII status/environment checks, and the distinction between receipt and commercial approval (ACECF/ARECF).
 - An uncertain commercial-approval delivery must not silently generate a new approval or duplicate an already accepted decision. A retry reuses the same signed ACECF and follows the current confirmation policy.
 - Print only the DGII representation format for the appropriate document after the required DGII acceptance state. Use the signed XML for line details and official QR data; do not silently substitute purchase-invoice values when they disagree.
+- The native ERPNext print menu on `Sales Invoice` and `Purchase Invoice` offers the app's `DGII e-CF RI - Sales Invoice` / `DGII e-CF RI - Purchase Invoice` formats. They are selectable, not global defaults; the invoice-source renderer requires a submitted invoice and an exact e-NCF/source link, then delegates to the existing signed-XML RI checks. A purchase can resolve its own issued e-CF or its linked accepted supplier e-CF.
 
 ## Workflow
 

@@ -44,6 +44,7 @@ after_uninstall = "dgii_encf.installation.cleanup_uninstalled_app_residuals"
 jinja = {
     "methods": [
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_print_html",
+        "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_invoice_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
         "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_received_print_html",
         "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report_ir17.dgii_fiscal_report_ir17.ir17_workpaper_print_html",
@@ -206,6 +207,8 @@ fixtures = [
                     "Purchase Invoice-dgii_received_document",
                     "Purchase Invoice-dgii_generate_ecf_type",
                     "Purchase Invoice-dgii_generated_encf",
+                    "Purchase Invoice-dgii_generated_modification_code",
+                    "Purchase Invoice-dgii_generated_modification_reason",
                     "Supplier-dgii_not_registered",
                     "Supplier-dgii_commercial_approval_url",
                     "Supplier-dgii_commercial_approval_token",
@@ -292,6 +295,8 @@ fixtures = [
                 "in",
                 [
                     "DGII e-CF RI",
+                    "DGII e-CF RI - Sales Invoice",
+                    "DGII e-CF RI - Purchase Invoice",
                     "DGII e-CF recibido RI",
                     "DGII e-CF envío diferido temporal",
                     "DGII IR-17 Papel de Trabajo",

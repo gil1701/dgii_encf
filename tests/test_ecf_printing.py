@@ -73,6 +73,177 @@ SAMPLE_ECF = b'''<?xml version="1.0" encoding="UTF-8"?>
 
 
 class ECFPrintingTests(unittest.TestCase):
+    def test_native_invoice_printing_resolves_linked_outgoing_ecf(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="SINV-1",
+            docstatus=1,
+            dgii_encf="E310000000001",
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.db = SimpleNamespace(get_value=Mock(return_value="E310000000001"))
+        frappe.session = SimpleNamespace(user="invoice-reader@example.com")
+        frappe.set_user = Mock()
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_print_html", return_value="Signed XML RI"
+        ) as render:
+            self.assertEqual(
+                printing.ecf_invoice_print_html("Sales Invoice", "SINV-1"),
+                "Signed XML RI",
+            )
+
+        invoice.check_permission.assert_called_once_with("read")
+        frappe.db.get_value.assert_called_once_with(
+            "ECF Document",
+            {"sales_invoice": "SINV-1", "encf": "E310000000001"},
+            "name",
+        )
+        render.assert_called_once_with("E310000000001")
+        self.assertEqual(frappe.session.user, "invoice-reader@example.com")
+        frappe.set_user.assert_not_called()
+
+    def test_native_purchase_invoice_printing_resolves_own_generated_ecf(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="PINV-1",
+            docstatus=1,
+            dgii_generated_encf="E410000000001",
+            dgii_received_document=None,
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.db = SimpleNamespace(get_value=Mock(return_value="E410000000001"))
+        frappe.session = SimpleNamespace(user="invoice-reader@example.com")
+        frappe.set_user = Mock()
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_print_html", return_value="Signed purchase RI"
+        ) as render:
+            self.assertEqual(
+                printing.ecf_invoice_print_html("Purchase Invoice", "PINV-1"),
+                "Signed purchase RI",
+            )
+
+        frappe.db.get_value.assert_called_once_with(
+            "ECF Document",
+            {"purchase_invoice": "PINV-1", "encf": "E410000000001"},
+            "name",
+        )
+        render.assert_called_once_with("E410000000001")
+        self.assertEqual(frappe.session.user, "invoice-reader@example.com")
+        frappe.set_user.assert_not_called()
+        invoice.check_permission.assert_called_once_with("read")
+
+    def test_native_purchase_invoice_printing_resolves_linked_received_ecf(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="PINV-1",
+            docstatus=1,
+            dgii_generated_encf=None,
+            dgii_received_document="ECF-RECEIVED-1",
+            check_permission=Mock(),
+        )
+        received = SimpleNamespace(
+            name="ECF-RECEIVED-1",
+            document_kind="e-CF recibido",
+            purchase_invoice="PINV-1",
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(side_effect=[invoice, received])
+        frappe.db = SimpleNamespace(get_value=Mock())
+        frappe.session = SimpleNamespace(user="invoice-reader@example.com")
+        frappe.set_user = Mock()
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_received_print_html", return_value="Received XML RI"
+        ) as render:
+            self.assertEqual(
+                printing.ecf_invoice_print_html("Purchase Invoice", "PINV-1"),
+                "Received XML RI",
+            )
+
+        render.assert_called_once_with("ECF-RECEIVED-1")
+        self.assertEqual(frappe.session.user, "invoice-reader@example.com")
+        frappe.set_user.assert_not_called()
+        invoice.check_permission.assert_called_once_with("read")
+        received.check_permission.assert_called_once_with("read")
+
+    def test_native_invoice_printing_rejects_unsubmitted_and_unsupported_sources(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(name="SINV-1", docstatus=0, check_permission=Mock())
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(return_value=invoice)
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}):
+            with self.assertRaisesRegex(ValueError, "factura de venta o compra"):
+                printing.ecf_invoice_print_html("ECF Document", "ECF-1")
+            with self.assertRaisesRegex(ValueError, "factura enviada"):
+                printing.ecf_invoice_print_html("Sales Invoice", "SINV-1")
+
+        invoice.check_permission.assert_called_once_with("read")
+
+    def test_native_purchase_invoice_printing_rejects_received_ecf_linked_elsewhere(self):
+        from dgii_encf.dgii_encf.doctype.ecf_document import printing
+
+        invoice = SimpleNamespace(
+            name="PINV-1",
+            docstatus=1,
+            dgii_generated_encf=None,
+            dgii_received_document="ECF-RECEIVED-1",
+            check_permission=Mock(),
+        )
+        received = SimpleNamespace(
+            name="ECF-RECEIVED-1",
+            document_kind="e-CF recibido",
+            purchase_invoice="PINV-OTHER",
+            check_permission=Mock(),
+        )
+        frappe = ModuleType("frappe")
+        frappe._ = lambda message: message
+        frappe.ValidationError = ValueError
+        frappe.get_doc = Mock(side_effect=[invoice, received])
+        frappe.throw = Mock(side_effect=lambda message, error_type=None: (_ for _ in ()).throw(
+            (error_type or ValueError)(message)
+        ))
+
+        with patch.dict("sys.modules", {"frappe": frappe}), patch.object(
+            printing, "ecf_received_print_html"
+        ) as render:
+            with self.assertRaisesRegex(ValueError, "no está vinculado a esta factura"):
+                printing.ecf_invoice_print_html("Purchase Invoice", "PINV-1")
+
+        received.check_permission.assert_called_once_with("read")
+        render.assert_not_called()
+
     def test_accepted_sales_invoice_ri_does_not_require_recipient_directory_lookup(self):
         document = SimpleNamespace(
             anecf_status="No solicitada",
@@ -657,7 +828,7 @@ class ECFPrintingTests(unittest.TestCase):
             b"<MontoITBISRetenido>18.00</MontoITBISRetenido></Retencion>",
         ).replace(
             b"<MontoTotal>118.00</MontoTotal>",
-            b"<MontoTotal>118.00</MontoTotal><ValorPagar>100.00</ValorPagar>"
+            b"<MontoTotal>118.00</MontoTotal><ValorPagar>118.00</ValorPagar>"
             b"<TotalITBISRetenido>18.00</TotalITBISRetenido>",
         )
 

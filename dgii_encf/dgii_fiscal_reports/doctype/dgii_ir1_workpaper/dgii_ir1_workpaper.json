@@ -6,6 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "company", "fiscal_year", "account_mapping", "finance_book", "currency", "form_version",
+  "section_break_manual", "manual_inputs_confirmed", "manual_fields",
   "start_date", "end_date", "section_break_status", "generation_status", "generated_at", "mapping_revision",
   "mapped_account_count", "unmapped_account_count", "unmapped_line_count", "section_break_irb", "irb_line_rows",
   "section_break_ira", "ira_line_rows", "section_break_accounts", "account_rows", "section_break_unmapped", "unmapped_rows"
@@ -19,6 +20,9 @@
   {"fieldname":"form_version","fieldtype":"Data","label":"Versión del formulario/catálogo IR-1","read_only":1},
   {"fieldname":"start_date","fieldtype":"Date","label":"Inicio del período","read_only":1},
   {"fieldname":"end_date","fieldtype":"Date","label":"Cierre del período","read_only":1},
+  {"fieldname":"section_break_manual","fieldtype":"Section Break","label":"Borrador del formulario oficial","description":"Agrega los datos manuales con la hoja y celda exactas del libro Excel. Solo se aceptan celdas vacías, desbloqueadas y sin fórmula."},
+  {"fieldname":"manual_inputs_confirmed","fieldtype":"Check","label":"Confirmo que revisé los campos manuales y pendientes del formulario","default":"0","description":"El archivo generado es un borrador de trabajo; esta confirmación no certifica ni presenta una declaración ante DGII."},
+  {"fieldname":"manual_fields","fieldtype":"Table","label":"Datos manuales por hoja y celda","options":"DGII Return Workbook Manual Field"},
   {"fieldname":"section_break_status","fieldtype":"Section Break","label":"Papel de trabajo para revisión"},
   {"fieldname":"generation_status","fieldtype":"Select","label":"Estado","options":"Borrador\nDatos cargados","default":"Borrador","read_only":1},
   {"fieldname":"generated_at","fieldtype":"Datetime","label":"Saldos consultados el","read_only":1},

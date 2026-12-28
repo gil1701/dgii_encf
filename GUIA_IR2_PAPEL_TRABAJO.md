@@ -4,7 +4,7 @@
 
 La herramienta organiza saldos del libro mayor ERPNext por cuentas y partidas configuradas para los anexos A y B del IR-2. No cambia el plan contable ni los documentos comerciales; las transacciones continúan registrándose en las cuentas nativas de ERPNext.
 
-El resultado es un papel de trabajo interno para revisión. No es el formulario oficial, no presenta datos a la DGII, no calcula ajustes fiscales, deducciones, créditos ni el impuesto sobre la renta, y no sustituye los demás anexos que pueda requerir el perfil del contribuyente. La actividad y los anexos aplicables deben confirmarse en la documentación vigente y en la Oficina Virtual de la DGII.
+El resultado es un papel de trabajo interno para revisión. Puede crear una copia del libro oficial IR-2-2026 con los saldos mapeados, pero no calcula ajustes fiscales, deducciones, créditos ni el impuesto sobre la renta, no sustituye los demás anexos que pueda requerir el perfil del contribuyente y no presenta datos a la DGII. La actividad y los anexos aplicables deben confirmarse en la documentación vigente y en la Oficina Virtual de la DGII.
 
 ## Disponibilidad al instalar la app
 
@@ -37,6 +37,9 @@ La instalación solo distribuye código, esquema y catálogo. No copia mapeos de
 2. Pulsa **Actualizar saldos desde el libro mayor**. La acción reemplaza las tablas calculadas con los asientos actuales y registra la fecha/hora de consulta y la revisión del mapeo.
 3. Revisa **Totales por partida**, **Detalle de cuentas incluidas** y **Cuentas con saldo sin clasificar**. El contador de cuentas sin clasificar se refiere a cuentas con saldo no cero; resuélvelas o documenta su tratamiento antes de usar el papel para revisión fiscal.
 4. Vuelve a cargar los saldos después de contabilizar, cancelar o corregir movimientos, o después de modificar el mapeo. El documento conserva los valores calculados hasta que se actualice explícitamente; la app no los modifica de forma silenciosa.
+5. Completa las casillas 34–38 del Anexo D y sus referencias de soporte; al exportar se escriben en las entradas correspondientes del libro y se mantiene la fórmula de D-39.
+6. Agrega los demás datos manuales en **Datos manuales por hoja y celda**: nombre de la hoja, referencia de celda, descripción, tipo y valor. La validación exige celdas existentes, vacías, desbloqueadas y sin fórmula; no se permiten duplicados ni sobrescribir celdas pobladas automáticamente.
+7. Revisa el libro de Excel y marca la confirmación de campos manuales pendientes. Pulsa **Generar borrador oficial Excel**; se adjunta en privado una copia `.xlsx` de la plantilla agregada, con las fórmulas preservadas y sin macros. Al recalcular el papel o cambiar datos manuales, vuelve a revisar y confirmar. Abre el archivo en Excel para recalcular y completar lo pendiente: es un borrador local, no una declaración completa, certificada o presentada ante DGII/OFV.
 
 ## Base contable utilizada
 

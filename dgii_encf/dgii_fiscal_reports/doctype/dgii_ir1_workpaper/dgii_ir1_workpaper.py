@@ -9,6 +9,11 @@ from dgii_encf.dgii_fiscal_reports.ir1_reporting import (
 	calculate_ir1_account_balances,
 	get_ir1_mapping_rows,
 )
+from dgii_encf.dgii_fiscal_reports.official_return_workbook import (
+	build_ir1_workbook_updates,
+	save_official_return_workbook,
+	validate_official_return_manual_fields,
+)
 
 
 DERIVED_TABLES = ("irb_line_rows", "ira_line_rows", "account_rows", "unmapped_rows")
@@ -33,6 +38,23 @@ class DGIIIR1Workpaper(Document):
 		previous = self.get_doc_before_save()
 		if self.is_new() or not previous or previous.generation_status != "Datos cargados":
 			self._set_header_snapshot(mapping, fiscal_year)
+		if previous and _table_snapshot(self.get("manual_fields")) != _table_snapshot(previous.get("manual_fields")):
+			self.manual_inputs_confirmed = 0
+		self._validate_manual_fields(mapping)
+
+	def _validate_manual_fields(self, mapping):
+		manual_fields = self.get("manual_fields") or []
+		if not manual_fields:
+			return
+		form_version = self.form_version or mapping.get("catalog_version") or mapping.get("form_version")
+		try:
+			updates = build_ir1_workbook_updates(self) if self.generation_status == "Datos cargados" else {}
+		except ValueError:
+			updates = {}
+		try:
+			validate_official_return_manual_fields(form_version, manual_fields, updates)
+		except ValueError as error:
+			frappe.throw(_(str(error)))
 
 	def _get_sources(self):
 		if not self.company or not self.fiscal_year or not self.account_mapping:
@@ -153,6 +175,7 @@ class DGIIIR1Workpaper(Document):
 		self.unmapped_account_count = workpaper["unmapped_account_count"]
 		self.unmapped_line_count = workpaper["unmapped_line_count"]
 		self.generation_status = "Datos cargados"
+		self.manual_inputs_confirmed = 0
 		self.flags.allow_ir1_recalculation = True
 		self.save()
 		return {
@@ -180,6 +203,15 @@ def ir1_workpaper_print_html(name):
 		frappe.throw(_("Primero carga los saldos del libro mayor para imprimir el papel de trabajo IR-1."))
 	company = frappe.get_cached_doc("Company", report.company)
 	return Markup(render_ir1_workpaper_html(report, company))
+
+
+@frappe.whitelist()
+def generate_ir1_official_form(name):
+	report = frappe.get_doc("DGII IR1 Workpaper", name)
+	try:
+		return save_official_return_workbook(report, build_ir1_workbook_updates)
+	except ValueError as error:
+		frappe.throw(_(str(error)))
 
 
 def _get_grouped_ledger_entries(report):

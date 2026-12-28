@@ -195,7 +195,7 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         self.assertFalse(is_sales_invoice_auto_submission_ready("31", "No enviado", True, True))
 
     def test_auto_submission_covers_only_signed_unsent_purchase_ecfs(self):
-        for ecf_type in ("41", "47"):
+        for ecf_type in ("34", "41", "47"):
             with self.subTest(ecf_type=ecf_type):
                 self.assertTrue(is_purchase_invoice_auto_submission_ready(ecf_type, "No enviado", True))
 
@@ -203,6 +203,7 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
             ("41", "Aceptado", True),
             ("47", "Envío incierto", True),
             ("41", "No enviado", False),
+            ("34", "Aceptado", True),
             ("31", "No enviado", True),
         ):
             with self.subTest(values=values):

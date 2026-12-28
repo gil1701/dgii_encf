@@ -507,6 +507,99 @@ class NativeWithholdingIntegrationTests(unittest.TestCase):
         totals = native_withholding_deduction_totals_by_type(tax_rows)
         self.assertEqual(totals["itbis"]["amount"], Decimal("180.00"))
 
+    def test_native_itbis_withholding_account_flag_classifies_plain_itbis_account(self):
+        tax_rows = annotate_native_withholding_types(
+            [
+                {
+                    "name": "itbis-withholding",
+                    "account_head": "ITBIS - OPSO",
+                    "description": "ITBIS - OPSO",
+                    "tax_amount_after_discount_amount": "180.00",
+                    "base_tax_amount_after_discount_amount": "180.00",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 1,
+                }
+            ],
+            {},
+            source_doctype="Purchase Invoice",
+        )
+
+        allocations = map_native_withholding_allocations(
+            [{"name": "item-1"}],
+            tax_rows,
+            [
+                {
+                    "item_row": "item-1",
+                    "tax_row": "itbis-withholding",
+                    "amount": "180.00",
+                    "base_amount": "180.00",
+                }
+            ],
+            source_doctype="Purchase Invoice",
+        )
+
+        self.assertEqual(tax_rows[0]["dgii_withholding_type"], "ITBIS")
+        self.assertEqual(allocations["item-1"]["itbis_withheld"], Decimal("180.00"))
+
+    def test_unmarked_plain_itbis_account_is_not_inferred_as_withholding(self):
+        tax_rows = annotate_native_withholding_types(
+            [
+                {
+                    "account_head": "ITBIS - OPSO",
+                    "description": "ITBIS - OPSO",
+                    "tax_amount_after_discount_amount": "180.00",
+                    "category": "Total",
+                    "add_deduct_tax": "Add",
+                    "is_tax_withholding_account": 0,
+                }
+            ],
+            {},
+            source_doctype="Purchase Invoice",
+        )
+
+        self.assertEqual(tax_rows[0]["dgii_withholding_type"], "")
+
+    def test_purchase_itbis_add_row_with_retention_label_is_not_mapped_as_withholding(self):
+        tax_rows = annotate_native_withholding_types(
+            [
+                {
+                    "name": "itbis-add",
+                    "account_head": "ITBIS - OPSO",
+                    "description": "Retención 100% ITBIS Proveedor Informal (Bienes)",
+                    "tax_amount_after_discount_amount": "45000.00",
+                    "base_tax_amount_after_discount_amount": "45000.00",
+                    "category": "Valuation and Total",
+                    "add_deduct_tax": "Add",
+                    "is_tax_withholding_account": 0,
+                },
+                {
+                    "name": "itbis-deduct",
+                    "account_head": "230010 - ITBIS retenidos 100% - OPSO",
+                    "description": "ITBIS retenidos 100%",
+                    "tax_amount_after_discount_amount": "45000.00",
+                    "base_tax_amount_after_discount_amount": "45000.00",
+                    "category": "Total",
+                    "add_deduct_tax": "Deduct",
+                    "is_tax_withholding_account": 0,
+                },
+            ],
+            {},
+            source_doctype="Purchase Invoice",
+        )
+
+        allocations = map_native_withholding_allocations(
+            [{"name": "item-1"}],
+            tax_rows,
+            [
+                {"item_row": "item-1", "tax_row": "itbis-add", "amount": "45000.00"},
+                {"item_row": "item-1", "tax_row": "itbis-deduct", "amount": "45000.00"},
+            ],
+            source_doctype="Purchase Invoice",
+        )
+
+        self.assertEqual(allocations["item-1"]["itbis_withheld"], Decimal("45000.00"))
+
     def test_conflicting_dgii_types_for_same_native_account_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "categorías DGII de retención incompatibles"):
             native_withholding_account_types_from_categories(

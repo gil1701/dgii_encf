@@ -12,6 +12,45 @@ from dgii_encf.dgii_encf.doctype.ecf_document import ecf_document as ecf_documen
 
 
 class ECFValidationWorkflowTests(unittest.TestCase):
+    def test_purchase_credit_note_resolves_its_purchase_invoice_source(self):
+        document = SimpleNamespace(
+            sales_invoice=None,
+            purchase_invoice="PINV-RETURN-1",
+            minor_expense=None,
+            ecf_type="34",
+        )
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        with patch.object(
+            ecf_document_controller,
+            "frappe",
+            SimpleNamespace(throw=throw),
+        ), patch.object(ecf_document_controller, "_", lambda message: message):
+            source = ecf_document_controller._source_reference(document)
+
+        self.assertEqual(source, ("Purchase Invoice", "PINV-RETURN-1"))
+
+    def test_purchase_type_41_does_not_accept_a_sales_invoice_source(self):
+        document = SimpleNamespace(
+            sales_invoice="SINV-1",
+            purchase_invoice=None,
+            minor_expense=None,
+            ecf_type="41",
+        )
+
+        def throw(message, error_type=None):
+            raise (error_type or ValueError)(message)
+
+        with patch.object(
+            ecf_document_controller,
+            "frappe",
+            SimpleNamespace(throw=throw),
+        ), patch.object(ecf_document_controller, "_", lambda message: message):
+            with self.assertRaisesRegex(ValueError, "vínculo válido con su documento fuente"):
+                ecf_document_controller._source_reference(document)
+
     def test_automatic_status_check_escalates_and_clears_the_next_poll_after_limit(self):
         now = datetime(2026, 12, 22, 12, 0)
         db = SimpleNamespace(

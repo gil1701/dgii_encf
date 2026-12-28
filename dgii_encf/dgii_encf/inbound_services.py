@@ -67,6 +67,13 @@ def parse_xml_root(xml_content, expected_root=None):
 
 def parse_ecf_metadata(xml_content):
     root = parse_xml_root(xml_content, "ECF")
+    ecf_type = root.findtext("./Encabezado/IdDoc/TipoeCF") or ""
+    reference = root.find("./Encabezado/InformacionReferencia")
+    modified_encf = (reference.findtext("NCFModificado") if reference is not None else "") or ""
+    modified_issue_date = (reference.findtext("FechaNCFModificado") if reference is not None else "") or ""
+    modification_code = (reference.findtext("CodigoModificacion") if reference is not None else "") or ""
+    modification_reason = (reference.findtext("RazonModificacion") if reference is not None else "") or ""
+    modified_type_match = re.fullmatch(r"E(\d{2})\d{10}", modified_encf.strip(), re.IGNORECASE)
     total_itbis = root.findtext("./Encabezado/Totales/TotalITBIS")
     if total_itbis is None:
         total_itbis = str(
@@ -79,7 +86,7 @@ def parse_ecf_metadata(xml_content):
             )
         )
     values = {
-        "ecf_type": root.findtext("./Encabezado/IdDoc/TipoeCF") or "",
+        "ecf_type": ecf_type,
         "encf": root.findtext("./Encabezado/IdDoc/eNCF") or "",
         "rnc_emisor": root.findtext("./Encabezado/Emisor/RNCEmisor") or "",
         "supplier_name": root.findtext("./Encabezado/Emisor/RazonSocialEmisor") or "",
@@ -87,6 +94,11 @@ def parse_ecf_metadata(xml_content):
         "issue_date": root.findtext("./Encabezado/Emisor/FechaEmision") or "",
         "total": root.findtext("./Encabezado/Totales/MontoTotal") or "",
         "total_itbis": total_itbis or "0",
+        "modified_encf": modified_encf,
+        "modified_ecf_type": modified_type_match.group(1) if modified_type_match else "",
+        "modified_issue_date": modified_issue_date,
+        "modification_code": modification_code,
+        "modification_reason": modification_reason,
     }
     if not all(values[key].strip() for key in ("ecf_type", "encf", "rnc_emisor", "rnc_comprador")):
         raise ValueError("El e-CF debe incluir tipo, e-NCF y los RNC del emisor y comprador.")
@@ -96,6 +108,11 @@ def parse_ecf_metadata(xml_content):
         raise ValueError("El RNC del comprador no tiene 9 u 11 dígitos.")
     if not re.fullmatch(r"[A-Za-z0-9]{9}|[A-Za-z0-9]{11}|[A-Za-z0-9]{13}", values["encf"].strip()):
         raise ValueError("El e-NCF no tiene una longitud admitida para ARECF.")
+    if values["ecf_type"].strip() == "34" and not all(
+        values[key].strip()
+        for key in ("modified_encf", "modified_issue_date", "modification_code", "modification_reason")
+    ):
+        raise ValueError("El e-CF 34 debe incluir el comprobante modificado, fecha, código y razón.")
     return {key: value.strip() for key, value in values.items()}
 
 

@@ -54,6 +54,14 @@ RFCE_TOTAL_FIELDS = (
 )
 
 
+def is_ecf_source_doctype_allowed(ecf_type, source_doctype):
+    ecf_type = str(ecf_type or "")
+    source_doctype = str(source_doctype or "")
+    if ecf_type == "34":
+        return source_doctype in {"Sales Invoice", "Purchase Invoice"}
+    return SOURCE_DOCTYPE_BY_ECF_TYPE.get(ecf_type) == source_doctype
+
+
 def build_ecf_xml(invoice, settings):
     """Build DGII e-CF XML from the normalized ERPNext source-document mapping."""
     ecf_type = str(_value(invoice, "ecf_type", ""))
@@ -61,9 +69,12 @@ def build_ecf_xml(invoice, settings):
         raise ValueError("El tipo de e-CF no está soportado por el generador DGII.")
 
     source_doctype = str(_value(invoice, "source_doctype", "Sales Invoice") or "Sales Invoice")
-    if source_doctype != SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]:
+    if not is_ecf_source_doctype_allowed(ecf_type, source_doctype):
+        expected_source = (
+            "Sales Invoice o Purchase Invoice" if ecf_type == "34" else SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]
+        )
         raise ValueError(
-            f"El e-CF {ecf_type} debe generarse desde {SOURCE_DOCTYPE_BY_ECF_TYPE[ecf_type]}, "
+            f"El e-CF {ecf_type} debe generarse desde {expected_source}, "
             f"no desde {source_doctype}."
         )
     deferred_submission = validate_deferred_submission(
@@ -353,7 +364,9 @@ def build_ecf_xml(invoice, settings):
         for indicator, rate in (("1", "18"), ("2", "16"), ("3", "0")):
             if totals[f"taxable_{indicator}"]:
                 _append(totals_element, f"ITBIS{indicator}", rate)
-        if totals["total_itbis"]:
+        if totals["total_itbis"] or any(
+            totals[f"taxable_{indicator}"] for indicator in ("1", "2", "3")
+        ):
             _append(totals_element, "TotalITBIS", _format_money(totals["total_itbis"]))
         for indicator in ("1", "2", "3"):
             if totals[f"taxable_{indicator}"]:
@@ -386,7 +399,7 @@ def build_ecf_xml(invoice, settings):
             _append(
                 totals_element,
                 "ValorPagar",
-                _format_money(grand_total - totals["itbis_withheld"] - totals["isr_withheld"]),
+                _format_money(grand_total),
             )
         if ecf_type == "41" or (ecf_type in {"31", "33", "34"} and has_withholding):
             _append(totals_element, "TotalITBISRetenido", _format_money(totals["itbis_withheld"]))
@@ -663,6 +676,7 @@ def _invoice_tax_data(invoice, ecf_type):
     line_isc_amounts = {}
     items = _value(invoice, "items", []) or []
     item_wise_rows = _value(invoice, "item_wise_tax_details", []) or []
+    source_doctype = str(_value(invoice, "source_doctype", "") or "").strip()
     item_indexes = {
         str(_value(item, "source_row_name", "")): index
         for index, item in enumerate(items)
@@ -672,8 +686,16 @@ def _invoice_tax_data(invoice, ecf_type):
         description = " ".join(
             str(_value(tax, field, "") or "") for field in ("account_head", "description")
         ).casefold()
-        is_withholding = _truthy(_value(tax, "is_tax_withholding_account")) or any(
-            marker in description for marker in ("reten", "withhold")
+        is_explicit_withholding = _truthy(
+            _value(tax, "is_tax_withholding_account")
+        ) or bool(str(_value(tax, "dgii_withholding_type", "") or "").strip())
+        is_purchase_add_charge = (
+            source_doctype == "Purchase Invoice"
+            and str(_value(tax, "add_deduct_tax", "") or "").strip().casefold() == "add"
+        )
+        is_withholding = is_explicit_withholding or (
+            not is_purchase_add_charge
+            and any(marker in description for marker in ("reten", "withhold"))
         )
         if is_withholding:
             continue

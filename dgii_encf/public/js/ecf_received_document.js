@@ -50,6 +50,18 @@ frappe.ui.form.on("ECF Received Document", {
 			frm.doc.dgii_ecf_status_checked_at &&
 			["Aceptado", "Aceptado condicional"].includes(frm.doc.dgii_ecf_status)
 		) {
+			if (String(frm.doc.ecf_type || "") === "34" && !frm.doc.purchase_invoice) {
+				frm.add_custom_button(__("Preparar devolución de compra"), () => {
+					frappe.model.open_mapped_doc({
+						method: "dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note.make_purchase_return_from_received_ecf",
+						frm,
+					});
+				}, __("Compra"));
+				frm.set_intro(
+					__("Este e-CF 34 fue emitido por el proveedor. La acción prepara una devolución nativa de compra; verifica el e-CF original, los artículos y los importes antes de enviarla."),
+					"blue",
+				);
+			}
 			frm.add_custom_button(__("Representación impresa"), () => {
 				const params = new URLSearchParams({
 					doctype: frm.doctype,

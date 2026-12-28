@@ -18,5 +18,29 @@ frappe.ui.form.on("DGII IR2 Workpaper", {
 				}).then(() => frm.reload_doc()),
 			);
 		}).addClass("btn-primary");
+
+		if (frm.doc.generation_status === "Datos cargados") {
+			frm.add_custom_button(__("Generar borrador oficial Excel"), () => {
+				const generate_workbook = () => frappe.call({
+					method: "dgii_encf.dgii_fiscal_reports.doctype.dgii_ir2_workpaper.dgii_ir2_workpaper.generate_ir2_official_form",
+					args: { name: frm.doc.name },
+					freeze: true,
+					freeze_message: __("Completando el borrador del formulario IR-2..."),
+				}).then((response) => {
+					if (!response.message || !response.message.file_url) return;
+					frappe.msgprint({
+						title: __("Borrador Excel generado"),
+						message: __(response.message.warning),
+						indicator: "orange",
+						primary_action: {
+							label: __("Descargar borrador"),
+							action: () => window.open(frappe.utils.get_url(response.message.file_url), "_blank", "noopener"),
+						},
+					});
+				});
+				if (frm.is_dirty()) return frm.save().then(generate_workbook);
+				return generate_workbook();
+			}).addClass("btn-default");
+		}
 	},
 });

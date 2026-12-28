@@ -317,6 +317,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             hook_values["jinja"]["methods"],
         )
         self.assertIn(
+            "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_invoice_print_html",
+            hook_values["jinja"]["methods"],
+        )
+        self.assertIn(
             "dgii_encf.dgii_encf.doctype.ecf_document.printing.ecf_deferred_submission_print_html",
             hook_values["jinja"]["methods"],
         )
@@ -348,6 +352,14 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertEqual(ri_format["doc_type"], "ECF Document")
         self.assertEqual(ri_format["print_format_type"], "Jinja")
         self.assertIn("ecf_print_html(doc.name)", ri_format["html"])
+        for format_name, doctype in (
+            ("DGII e-CF RI - Sales Invoice", "Sales Invoice"),
+            ("DGII e-CF RI - Purchase Invoice", "Purchase Invoice"),
+        ):
+            with self.subTest(native_invoice_print_format=format_name):
+                invoice_format = next(item for item in print_formats if item["name"] == format_name)
+                self.assertEqual(invoice_format["doc_type"], doctype)
+                self.assertIn("ecf_invoice_print_html(", invoice_format["html"])
         received_ri_format = next(item for item in print_formats if item["name"] == "DGII e-CF recibido RI")
         self.assertEqual(received_ri_format["doc_type"], "ECF Received Document")
         self.assertIn("ecf_received_print_html(doc.name)", received_ri_format["html"])
@@ -1203,6 +1215,36 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn("No se pudo consultar el estado del e-CF del proveedor. La factura quedó guardada", purchase_script)
         self.assertIn('document.dgii_ecf_status not in {"Aceptado", "Aceptado condicional"}', received_printing)
 
+    def test_purchase_invoice_ecf_options_follow_supplier_registration_status(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        purchase_script = (app_package / "public" / "js" / "purchase_invoice.js").read_text(encoding="utf-8")
+        purchase_controller = (
+            app_package / "dgii_encf" / "doctype" / "ecf_document" / "purchase_invoice.py"
+        ).read_text(encoding="utf-8")
+        validation = (
+            app_package / "dgii_encf" / "doctype" / "ecf_document" / "validation.py"
+        ).read_text(encoding="utf-8")
+        received_script = (app_package / "public" / "js" / "ecf_received_document.js").read_text(
+            encoding="utf-8"
+        )
+        custom_fields = (app_package / "fixtures" / "custom_field.json").read_text(encoding="utf-8")
+
+        self.assertIn('get_value("Supplier", supplier, "dgii_not_registered")', purchase_script)
+        self.assertIn('PURCHASE_INVOICE_SUPPLIER_ECF_TYPES.filter((value) => value !== "34")', purchase_script)
+        self.assertIn('const generatedTypeOptions = isReturn', purchase_script)
+        self.assertNotIn('set_df_property("dgii_generate_ecf_type", "options", "")', purchase_script)
+        self.assertIn('set_purchase_invoice_supplier_ecf_options(frm, false)', purchase_script)
+        self.assertIn('!generatedTypeOptions.includes(generatedType)', purchase_script)
+        self.assertIn("get_purchase_invoice_credit_note_context", purchase_script)
+        self.assertIn("dgii_generated_modification_reason", purchase_script)
+        self.assertIn("Preparar devolución de compra", received_script)
+        self.assertIn("make_purchase_return_from_received_ecf", received_script)
+        self.assertIn('"name": "Purchase Invoice-dgii_generated_modification_code"', custom_fields)
+        self.assertIn('"name": "Purchase Invoice-dgii_generated_modification_reason"', custom_fields)
+        self.assertIn("_validate_purchase_invoice_supplier_ecf_type_selection(invoice)", purchase_controller)
+        self.assertIn("validate_purchase_invoice_generated_ecf_type", validation)
+        self.assertIn("received_document", validation)
+
     def test_cancelling_purchase_invoice_releases_received_ecf_link(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         hooks_tree = ast.parse((app_package / "hooks.py").read_text(encoding="utf-8"))
@@ -1669,7 +1711,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         ast.parse(generation)
         ast.parse(purchase_controller)
         self.assertIn('"on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_purchase_invoice"', hooks)
-        self.assertIn('allowed_types={"41", "47"}', generation)
+        self.assertIn('allowed_types={"34", "41", "47"}', generation)
         self.assertIn("is_purchase_invoice_auto_submission_ready", generation)
         self.assertIn("process_purchase_invoice_ecf_submission", generation)
         self.assertIn('"purchase_invoice": invoice.name', purchase_controller)

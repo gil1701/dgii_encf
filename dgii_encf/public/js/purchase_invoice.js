@@ -2,18 +2,150 @@ frappe.ui.form.on("Purchase Invoice", {
 	company(frm) {
 		refresh_purchase_invoice_ecf_controls(frm);
 	},
+	supplier(frm) {
+		update_purchase_invoice_supplier_ecf_options(frm);
+	},
+	is_return(frm) {
+		update_purchase_invoice_supplier_ecf_options(frm);
+	},
+	dgii_ecf_type(frm) {
+		update_purchase_invoice_supplier_ecf_options(frm);
+	},
+	dgii_received_document(frm) {
+		update_purchase_invoice_supplier_ecf_options(frm);
+	},
 	after_save(frm) {
 		query_purchase_invoice_received_ecf_status(frm);
 	},
 	refresh(frm) {
 		refresh_purchase_invoice_ecf_controls(frm);
+		update_purchase_invoice_supplier_ecf_options(frm);
 	},
 });
+
+const PURCHASE_INVOICE_SUPPLIER_ECF_TYPES = [
+	"",
+	"31",
+	"32",
+	"33",
+	"34",
+	"41",
+	"43",
+	"44",
+	"45",
+	"46",
+	"47",
+];
+const PURCHASE_INVOICE_GENERATED_ECF_TYPES = ["", "41", "47"];
+
+function update_purchase_invoice_supplier_ecf_options(frm) {
+	const supplier = frm.doc.supplier;
+	const requestId = (frm._dgii_supplier_ecf_options_request || 0) + 1;
+	frm._dgii_supplier_ecf_options_request = requestId;
+	if (!supplier) {
+		set_purchase_invoice_supplier_ecf_options(frm, false);
+		return;
+	}
+
+	frappe.db
+		.get_value("Supplier", supplier, "dgii_not_registered")
+		.then((response) => {
+			if (frm._dgii_supplier_ecf_options_request !== requestId || frm.doc.supplier !== supplier) return;
+			const notRegistered = cint(response.message?.dgii_not_registered);
+			set_purchase_invoice_supplier_ecf_options(frm, notRegistered);
+		})
+		.catch(() => {
+			if (frm._dgii_supplier_ecf_options_request !== requestId) return;
+			set_purchase_invoice_supplier_ecf_options(frm, false);
+			frm.set_df_property(
+				"dgii_generate_ecf_type",
+				"description",
+				__("No se pudo verificar la clasificación del proveedor. Se muestran las opciones generales; el servidor validará el tipo antes de guardar."),
+			);
+		});
+}
+
+function set_purchase_invoice_supplier_ecf_options(frm, notRegistered) {
+	const isReturn = cint(frm.doc.is_return);
+	const receivedCreditNote = String(frm.doc.dgii_ecf_type || "") === "34" && frm.doc.dgii_received_document;
+	const supplierTypeOptions = notRegistered
+		? [""]
+		: isReturn
+			? ["", "34"]
+			: PURCHASE_INVOICE_SUPPLIER_ECF_TYPES.filter((value) => value !== "34");
+	const generatedTypeOptions = isReturn
+		? receivedCreditNote
+			? [""]
+			: ["", "34"]
+		: notRegistered
+			? ["", "41"]
+			: PURCHASE_INVOICE_GENERATED_ECF_TYPES;
+	frm.set_df_property("dgii_ecf_type", "options", supplierTypeOptions.join("\n"));
+	frm.set_df_property("dgii_generate_ecf_type", "options", generatedTypeOptions.join("\n"));
+	frm.set_df_property(
+		"dgii_ecf_type",
+		"description",
+		notRegistered
+			? __("Un proveedor marcado como no registrado en DGII no tiene e-CF emitidos por el proveedor.")
+			: __("Tipo indicado en el comprobante electrónico recibido del proveedor."),
+	);
+	frm.set_df_property(
+		"dgii_generate_ecf_type",
+		"description",
+		isReturn
+			? __(
+				"Para emitir una nota e-CF 34, usa una devolución de compra vinculada a un e-CF 41 propio aceptado. El código y la razón de modificación son obligatorios."
+			)
+			: notRegistered
+				? __(
+					"Para compras a proveedores informales no registrados, solo se permite el e-CF 41. El tipo 43 corresponde a gastos menores del personal y el 47 a pagos al exterior."
+				)
+				: __(
+					"Selecciona 41 para comprobante de compras o 47 para pagos al exterior; requiere rango autorizado en ECF Sequence."
+				),
+	);
+	frm.toggle_display("dgii_generated_modification_code", isReturn && !receivedCreditNote);
+	frm.toggle_display("dgii_generated_modification_reason", isReturn && !receivedCreditNote);
+	const generatedType = String(frm.doc.dgii_generate_ecf_type || "");
+	if (generatedType && !generatedTypeOptions.includes(generatedType)) {
+		frm.set_value("dgii_generate_ecf_type", "");
+	}
+	frm.refresh_field("dgii_ecf_type");
+	frm.refresh_field("dgii_generate_ecf_type");
+}
+
+function refresh_purchase_invoice_credit_note_button(frm) {
+	const label = __("Crear nota de crédito e-CF 34");
+	frm.remove_custom_button(label, __("e-CF"));
+	if (
+		frm.doc.docstatus !== 1 ||
+		cint(frm.doc.is_return) ||
+		String(frm.doc.dgii_generate_ecf_type || "") !== "41" ||
+		!frm.doc.dgii_generated_encf
+	) {
+		return;
+	}
+	const requestId = (frm._dgii_purchase_credit_note_request || 0) + 1;
+	frm._dgii_purchase_credit_note_request = requestId;
+	frappe.call({
+		method: "dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note.get_purchase_invoice_credit_note_context",
+		args: { return_against: frm.doc.name },
+	}).then((response) => {
+		if (frm._dgii_purchase_credit_note_request !== requestId || !response.message?.eligible) return;
+		frm.add_custom_button(label, () => {
+			frappe.model.open_mapped_doc({
+				method: "dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note.make_purchase_credit_note_from_ecf41",
+				frm,
+			});
+		}, __("e-CF"));
+	});
+}
 
 function refresh_purchase_invoice_ecf_controls(frm) {
 	const company = frm.doc.company;
 	const invoiceName = frm.doc.name;
 	refresh_purchase_invoice_received_ecf_print_button(frm);
+	refresh_purchase_invoice_credit_note_button(frm);
 	if (frm.doc.docstatus === 1 && frm.doc.dgii_generated_encf) {
 		refresh_purchase_invoice_ecf_state(frm);
 	} else {
@@ -25,7 +157,12 @@ function refresh_purchase_invoice_ecf_controls(frm) {
 			frm._dgii_purchase_ecf_status_button_label = null;
 		}
 	}
-	const has_ecf_record = Boolean(frm.doc.dgii_received_document || frm.doc.dgii_generated_encf || frm.doc.dgii_encf);
+	const has_ecf_record = Boolean(
+		frm.doc.dgii_received_document ||
+		frm.doc.dgii_generate_ecf_type ||
+		frm.doc.dgii_generated_encf ||
+		frm.doc.dgii_encf
+	);
 	const fields = [
 		"dgii_ecf_type",
 		"dgii_encf",

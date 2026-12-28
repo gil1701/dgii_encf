@@ -178,12 +178,10 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
                 "dgii_tax_indicator": None,
                 "taxes": [
                     {
-                        "company": "Empresa de prueba",
                         "item_tax_template": "ITBIS 18 Empresa de prueba",
                         "valid_from": "2026-01-01",
                     },
                     {
-                        "company": "Otra empresa",
                         "item_tax_template": "Exento otra empresa",
                         "valid_from": "2026-01-01",
                     },
@@ -193,7 +191,6 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
                 "dgii_tax_indicator": None,
                 "taxes": [
                     {
-                        "company": "Empresa de prueba",
                         "item_tax_template": "ITBIS 18 Empresa de prueba",
                         "valid_from": "2026-01-01",
                     }
@@ -203,10 +200,14 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
         templates = {
             "ITBIS 18 Empresa de prueba": {
                 "name": "ITBIS 18 Empresa de prueba",
+                "company": "Empresa de prueba",
+                "disabled": 0,
                 "taxes": [{"tax_type": "ITBIS - OPSO", "tax_rate": 18}],
             },
             "Exento otra empresa": {
                 "name": "Exento otra empresa",
+                "company": "Otra empresa",
+                "disabled": 0,
                 "taxes": [{"tax_type": "ITBIS - OPSO", "tax_rate": 0}],
             },
         }
@@ -219,8 +220,13 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
             get_cached_doc=Mock(side_effect=get_cached_doc),
             utils=SimpleNamespace(getdate=lambda: "2026-12-26"),
         )
-        with patch.dict("sys.modules", {"frappe": fake_frappe}):
-            selected = load_site_simulation_items("Empresa de prueba", "goods_and_services")
+        def resolve_tax_template(context, item):
+            self.assertEqual(context["company"], "Empresa de prueba")
+            return "ITBIS 18 Empresa de prueba"
+
+        with patch("erpnext.stock.get_item_details.get_item_tax_template", side_effect=resolve_tax_template):
+            with patch.dict("sys.modules", {"frappe": fake_frappe}):
+                selected = load_site_simulation_items("Empresa de prueba", "goods_and_services")
 
         fake_frappe.get_list.assert_called_once_with(
             "Item",
@@ -231,6 +237,101 @@ class ECFSandboxSimulatorTests(unittest.TestCase):
         )
         self.assertEqual({item["item_code"] for item in selected}, {"SERVICIO-CONSULTORIA", "BIEN-EQUIPO"})
         self.assertTrue(all(item["dgii_tax_indicator"] == "1" for item in selected))
+
+    def test_simulated_invoice_uses_item_tax_template_rates(self):
+        for tax_rate, tax_indicator in ((0, "3"), (16, "2")):
+            with self.subTest(tax_rate=tax_rate):
+                template_name = f"DGII ITBIS {tax_rate}% - Empresa de prueba"
+                item = {
+                    "name": f"PROD-{tax_rate}",
+                    "item_name": f"Producto {tax_rate}%",
+                    "description": "Bien configurado para la prueba fiscal.",
+                    "is_stock_item": 1,
+                }
+                item_doc = {
+                    "dgii_tax_indicator": None,
+                    "taxes": [{"item_tax_template": template_name, "valid_from": None}],
+                }
+                template = {
+                    "name": template_name,
+                    "company": "Empresa de prueba",
+                    "disabled": 0,
+                    "taxes": [
+                        {"tax_type": "ITBIS - OPSO", "tax_rate": tax_rate, "not_applicable": 0}
+                    ],
+                }
+
+                def get_cached_doc(doctype, name):
+                    return item_doc if doctype == "Item" else template
+
+                fake_frappe = SimpleNamespace(
+                    get_list=Mock(return_value=[item]),
+                    get_cached_doc=Mock(side_effect=get_cached_doc),
+                    utils=SimpleNamespace(getdate=lambda: "2026-12-27"),
+                )
+                with patch(
+                    "erpnext.stock.get_item_details.get_item_tax_template",
+                    return_value=template_name,
+                ) as resolve_tax_template:
+                    with patch.dict("sys.modules", {"frappe": fake_frappe}):
+                        selected = load_site_simulation_items("Empresa de prueba", "goods_only")
+
+                self.assertEqual(selected[0]["dgii_tax_indicator"], tax_indicator)
+                self.assertEqual(
+                    resolve_tax_template.call_args.args[0]["company"], "Empresa de prueba"
+                )
+                self.assertEqual(
+                    resolve_tax_template.call_args.args[0]["base_net_rate"],
+                    float(selected[0]["simulation_rate"]),
+                )
+                xml, invoice = build_random_ecf31(
+                    self.issuer,
+                    self.buyer,
+                    invoice_profile="goods_only",
+                    items=selected,
+                )
+                signed_xml = sign_xml(xml, *make_test_certificate())
+                validate_ecf_xml(
+                    signed_xml,
+                    "31",
+                    invoice["encf"],
+                    expected_rnc_emisor=TEST_ISSUER_RNC,
+                    expected_rnc_comprador=self.buyer["tax_id"],
+                    expected_total=invoice["grand_total"],
+                )
+                root = etree.fromstring(signed_xml)
+                self.assertEqual(
+                    root.findtext("./DetallesItems/Item/IndicadorFacturacion"),
+                    tax_indicator,
+                )
+                expected_itbis = (
+                    float(root.findtext("./DetallesItems/Item/MontoItem")) * tax_rate / 100
+                )
+                actual_itbis = float(root.findtext("./Encabezado/Totales/TotalITBIS") or 0)
+                self.assertAlmostEqual(actual_itbis, expected_itbis, places=2)
+                self.assertAlmostEqual(
+                    float(invoice["total_taxes_and_charges"]), expected_itbis, places=2
+                )
+
+    def test_simulation_rejects_item_without_applicable_tax_configuration(self):
+        item = {
+            "name": "PROD-SIN-IMPUESTO",
+            "item_name": "Producto sin configuración",
+            "is_stock_item": 1,
+        }
+        fake_frappe = SimpleNamespace(
+            get_list=Mock(return_value=[item]),
+            get_cached_doc=Mock(return_value={"dgii_tax_indicator": None, "taxes": []}),
+            utils=SimpleNamespace(getdate=lambda: "2026-12-27"),
+        )
+
+        with patch(
+            "erpnext.stock.get_item_details.get_item_tax_template",
+            return_value=None,
+        ):
+            with patch.dict("sys.modules", {"frappe": fake_frappe}):
+                with self.assertRaisesRegex(ValueError, "no tiene una plantilla de impuestos"):
+                    load_site_simulation_items("Empresa de prueba", "goods_only")
 
     def test_rejects_wrong_test_emitter_and_invalid_buyer_rnc(self):
         wrong_issuer = dict(self.issuer, tax_id="101010101")

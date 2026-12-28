@@ -155,11 +155,52 @@ def validate_purchase_ecf_details(ecf_type: str | None, encf: str | None) -> tup
 
 
 def validate_supplier_encf_requirement(
-    ecf_type: str | None, encf: str | None, supplier_not_registered: bool | int | str
+    ecf_type: str | None,
+    encf: str | None,
+    supplier_not_registered: bool | int | str,
+    received_document: str | None = None,
 ) -> None:
-    """Require a received e-NCF only when a registered supplier's e-CF type is recorded."""
-    if ecf_type and not encf and not _is_checked(supplier_not_registered):
+    """Validate received e-CF details against the supplier's DGII registration status."""
+    if _is_checked(supplier_not_registered) and any(
+        str(value or "").strip() for value in (ecf_type, encf, received_document)
+    ):
+        raise ValueError(
+            "El proveedor está marcado como no registrado en DGII y no puede tener un e-CF recibido asociado. "
+            "Verifica su condición fiscal antes de guardar la factura."
+        )
+    if ecf_type and not encf:
         raise ValueError("Ingresa el e-NCF del proveedor antes de enviar la factura de compra.")
+
+
+def validate_purchase_invoice_generated_ecf_type(
+    ecf_type: str | None,
+    supplier_not_registered: bool | int | str,
+    is_return: bool | int | str = False,
+) -> str | None:
+    """Allow only purchase-invoice e-CF types applicable to the selected supplier."""
+    normalized_type = str(ecf_type or "").strip() or None
+    if not normalized_type:
+        return None
+    is_return = _is_checked(is_return)
+    if normalized_type == "34":
+        if not is_return:
+            raise ValueError("El e-CF 34 solo se puede generar desde una devolución de compra.")
+        return normalized_type
+    if is_return:
+        raise ValueError("Una devolución de compra solo permite generar el e-CF 34.")
+    if normalized_type not in {"41", "47"}:
+        raise ValueError(
+            "Desde una factura de compra solo se pueden generar e-CF 41 o 47; "
+            "el e-CF 43 para gastos menores se registra en su documento específico."
+        )
+    if _is_checked(supplier_not_registered) and normalized_type != "41":
+        raise ValueError(
+            "Para un proveedor informal marcado como no registrado en DGII, "
+            "la factura de compra solo permite generar el e-CF 41."
+        )
+    if normalized_type == "41":
+        validate_ecf41_supplier_registration(supplier_not_registered)
+    return normalized_type
 
 
 def validate_received_document_for_purchase_invoice(

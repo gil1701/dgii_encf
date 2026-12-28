@@ -14,6 +14,7 @@ Use the local implementation as the starting point, but verify reporting rules a
 - Posted payment allocations and DGII method validation: `dgii_encf/dgii_fiscal_reports/payment_entries.py`.
 - Client controls: `dgii_encf/public/js/dgii_fiscal_report.js`; DocType schemas are in the fiscal report folders; installed Sales/Purchase/Payment Entry fields are listed in `dgii_encf/hooks.py` fixtures.
 - Main tests: `tests/test_fiscal_reports.py`, `tests/test_payment_entry_reporting.py`, and `tests/test_frappe_module_layout.py`.
+- Annual return workbook drafts: `dgii_encf/dgii_fiscal_reports/official_return_workbook.py`; controller actions and manual-cell child schema are under `doctype/dgii_ir1_workpaper/`, `doctype/dgii_ir2_workpaper/`, and `doctype/dgii_return_workbook_manual_field/`.
 
 ## Reporting invariants
 
@@ -28,6 +29,7 @@ Use the local implementation as the starting point, but verify reporting rules a
 - 606 and 607 payment categories differ. Do not map gift certificates or other local 607 categories into a 606 code that DGII does not define. Preserve the Payment Entry account validation and company-scoped account configuration.
 - Do not invent missing taxpayer IDs, bill dates, tax categories, or payment methods. Permit data correction where designed, but require complete valid values when generating the TXT.
 - TXT output must preserve the format's required column order, delimiters, decimal/date rules, UTF-8 and line endings. Store generated files privately and never auto-submit them to the DGII/OFV.
+- IR-1/IR-2 Excel exports are review drafts built from the supplied official `.xlsx` files, not complete filings or a legal conformity claim. Fill only validated blank/unlocked/non-formula cells, leave formula cells untouched, attach output privately, and require explicit review confirmation before export. Automatic data must come from the corresponding workpaper; do not infer missing taxpayer, adjustment, deduction, credit, sector or liquidation data.
 
 ## Workflow and tests
 
@@ -36,3 +38,4 @@ Use the local implementation as the starting point, but verify reporting rules a
 3. Add tests for source inclusion/exclusion, exact boundary values, net-vs-ITBIS separation, payment allocation reconciliation, missing classifications, row counts, field option validation, and deterministic TXT bytes as applicable.
 4. Run `python -m unittest tests.test_fiscal_reports tests.test_payment_entry_reporting` if package invocation works; otherwise use `python -m unittest discover -s tests -p 'test_fiscal_reports.py'` plus the payment test module. Then run the wider suite when scope warrants.
 5. Never build a report from real site data or attach test files to a shared site unless explicitly requested. Do not submit a TXT to OFV.
+6. For official workbook export changes, test each supported template (`IR-1-2017`, `IR-1-2018`, `IR-2-2026`), formula preservation, unlocked-cell validation, duplicate collisions, text injection safety, `.xlsx` output, private attachment and explicit draft warnings.

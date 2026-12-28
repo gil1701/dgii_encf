@@ -31,10 +31,10 @@ class InstallationVerificationTests(unittest.TestCase):
             result = installation.verify_app_installation()
 
         self.assertEqual(result["verified"], True)
-        self.assertEqual(result["doctypes"], 35)
+        self.assertEqual(result["doctypes"], 36)
         self.assertGreater(result["custom_fields"], 0)
-        self.assertEqual(result["print_formats"], 6)
-        self.assertGreaterEqual(database.exists.call_count, 35 + result["custom_fields"] + 6)
+        self.assertEqual(result["print_formats"], 8)
+        self.assertGreaterEqual(database.exists.call_count, 36 + result["custom_fields"] + 8)
 
     def test_reports_missing_fresh_site_install_components(self):
         missing = {
@@ -48,6 +48,7 @@ class InstallationVerificationTests(unittest.TestCase):
             ("DocType", "DGII IR1 Workpaper Line"),
             ("DocType", "DGII IR1 Workpaper Account"),
             ("DocType", "DGII IR1 Unmapped Account"),
+            ("DocType", "DGII Return Workbook Manual Field"),
             ("DocType", "DGII IR2 Account Mapping"),
             ("DocType", "DGII IR2 Account Mapping Line"),
             ("DocType", "DGII IR2 Catalog Line"),
@@ -68,6 +69,8 @@ class InstallationVerificationTests(unittest.TestCase):
             ("Custom Field", "Tax Withholding Category-dgii_606_isr_retention_type"),
             ("Custom Field", "Tax Withholding Category-dgii_ir17_retention_category"),
             ("Print Format", "DGII e-CF RI"),
+            ("Print Format", "DGII e-CF RI - Sales Invoice"),
+            ("Print Format", "DGII e-CF RI - Purchase Invoice"),
             ("Print Format", "DGII e-CF envío diferido temporal"),
             ("Print Format", "DGII IR-17 Papel de Trabajo"),
             ("Print Format", "DGII IR-1 Papel de Trabajo"),
@@ -106,6 +109,8 @@ class InstallationVerificationTests(unittest.TestCase):
             "Tax Withholding Category-dgii_606_isr_retention_type",
             "Tax Withholding Category-dgii_ir17_retention_category",
             "DGII e-CF RI",
+            "DGII e-CF RI - Sales Invoice",
+            "DGII e-CF RI - Purchase Invoice",
             "DGII e-CF envío diferido temporal",
             "DGII IR-17 Papel de Trabajo",
             "DGII IR-1 Papel de Trabajo",
@@ -118,6 +123,7 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII IR1 Workpaper Line",
             "DGII IR1 Workpaper Account",
             "DGII IR1 Unmapped Account",
+            "DGII Return Workbook Manual Field",
             "DGII IR2 Account Mapping",
             "DGII IR2 Account Mapping Line",
             "DGII IR2 Catalog Line",
@@ -128,6 +134,33 @@ class InstallationVerificationTests(unittest.TestCase):
             "DGII IR2 Unmapped Account",
         ):
             self.assertIn(name, str(error.exception))
+
+    def test_verifies_manual_table_fields_through_doctype_metadata(self):
+        database = SimpleNamespace(
+            exists=Mock(return_value=True),
+            has_column=Mock(return_value=True),
+        )
+
+        def has_field(fieldname):
+            return fieldname != "manual_fields"
+
+        def throw(message, title=None):
+            raise RuntimeError(message)
+
+        fake_frappe = SimpleNamespace(
+            get_app_path=Mock(return_value=str(self.app_path)),
+            get_all=Mock(return_value=[]),
+            get_meta=Mock(return_value=SimpleNamespace(has_field=has_field)),
+            db=database,
+            throw=throw,
+        )
+
+        with patch.object(installation, "frappe", fake_frappe):
+            with self.assertRaisesRegex(RuntimeError, "Campos de metadatos DocType") as error:
+                installation.verify_app_installation()
+
+        self.assertIn("DGII IR1 Workpaper.manual_fields", str(error.exception))
+        self.assertIn("DGII IR2 Workpaper.manual_fields", str(error.exception))
 
     def test_reports_missing_ecf_type_description_fields(self):
         database = SimpleNamespace(

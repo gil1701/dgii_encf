@@ -68,6 +68,46 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
             ["not in", ["PINV-AMENDED", "PINV-ORIGINAL"]],
         )
 
+    def test_unregistered_supplier_cannot_use_received_supplier_ecf(self):
+        fake_frappe = _frappe_stub(
+            SimpleNamespace(
+                exists=Mock(return_value=False),
+                get_value=Mock(side_effect=lambda doctype, *args, **kwargs: 1 if doctype == "Supplier" else None),
+            )
+        )
+        invoice = self._invoice()
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "_associate_received_ecf", return_value=None),
+        ):
+            with self.assertRaisesRegex(ValueError, "no registrado en DGII.*e-CF recibido"):
+                purchase_invoice.validate_purchase_invoice_ecf(invoice)
+
+    def test_unregistered_supplier_cannot_generate_ecf47_from_purchase_invoice(self):
+        fake_frappe = _frappe_stub(
+            SimpleNamespace(
+                exists=Mock(return_value=False),
+                get_value=Mock(side_effect=lambda doctype, *args, **kwargs: 1 if doctype == "Supplier" else None),
+            )
+        )
+        invoice = self._invoice(
+            dgii_ecf_type=None,
+            dgii_encf=None,
+            dgii_generate_ecf_type="47",
+        )
+
+        with (
+            patch.object(purchase_invoice, "frappe", fake_frappe),
+            patch.object(purchase_invoice, "_", lambda message: message),
+            patch.object(purchase_invoice, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(purchase_invoice, "_associate_received_ecf", return_value=None),
+        ):
+            with self.assertRaisesRegex(ValueError, "solo permite generar el e-CF 41"):
+                purchase_invoice.validate_purchase_invoice_ecf(invoice)
+
     def test_purchase_e_cf_types_generate_xml_when_company_settings_exist(self):
         fake_ecf_document_module = ModuleType(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document"
@@ -626,6 +666,8 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
                 return source
             if doctype == "ECF Document":
                 return Document(ecf_type="41", dgii_status="Aceptado")
+            if doctype == "Supplier":
+                return 1
             return None
 
         fake_frappe = _frappe_stub(SimpleNamespace(get_value=get_value, exists=Mock(return_value=False)))
@@ -661,6 +703,8 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
                     dgii_status="En proceso",
                     commercial_status="Aceptado",
                 )
+            if doctype == "Supplier":
+                return 1
             return None
 
         fake_frappe = _frappe_stub(SimpleNamespace(get_value=get_value, exists=Mock(return_value=False)))
@@ -692,6 +736,8 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
                 return source
             if doctype == "ECF Document":
                 return Document(ecf_type="41", dgii_status="En proceso")
+            if doctype == "Supplier":
+                return 1
             return None
 
         fake_frappe = _frappe_stub(SimpleNamespace(get_value=get_value, exists=Mock(return_value=False)))

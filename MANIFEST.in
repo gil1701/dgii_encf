@@ -5,6 +5,7 @@ include GUIA_IR1_MAPEO_CUENTAS.md
 include GUIA_IR1_PAPEL_TRABAJO.md
 include GUIA_PRUEBAS_ECF_PASO_A_PASO.md
 include ANALISIS_INTEGRACION_ERPNEXT.md
+include DGII*/*.xlsx
 include scripts/deploy_pos_next_integration.sh
 recursive-include dgii_encf *.py
 recursive-include dgii_encf *.json *.js *.css *.csv *.txt *.md *.html *.xml *.xsd *.svg

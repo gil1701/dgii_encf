@@ -7,7 +7,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     is_matching_amended_purchase_invoice,
     is_verified_amended_purchase_invoice,
     received_ecf_link_belongs_to_invoice,
-    validate_ecf41_supplier_registration,
+    validate_purchase_invoice_generated_ecf_type,
     validate_purchase_ecf_details,
     validate_received_document_for_purchase_invoice,
     validate_supplier_encf_requirement,
@@ -16,6 +16,11 @@ from dgii_encf.dgii_encf.doctype.ecf_document.purchase_invoice_totals import (
     calculate_purchase_invoice_itbis,
     received_ecf_totals_differences,
     validate_received_ecf_totals,
+)
+from dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note_utils import (
+    validate_purchase_credit_note_modification,
+    validate_purchase_credit_note_source,
+    validate_received_purchase_credit_note_totals,
 )
 from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
     annotate_native_withholding_types,
@@ -40,6 +45,7 @@ def validate_purchase_invoice_ecf(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
     verified_amended_from = _associate_received_ecf(invoice)
+    _validate_purchase_invoice_supplier_ecf_type_selection(invoice)
     try:
         ecf_type, encf = validate_purchase_ecf_details(
             invoice.get("dgii_ecf_type"), invoice.get("dgii_encf")
@@ -51,6 +57,12 @@ def validate_purchase_invoice_ecf(invoice, method=None):
         invoice.dgii_ecf_type = ecf_type
     if encf:
         invoice.dgii_encf = encf
+    if str(invoice.get("dgii_ecf_type") or "") == "34" and invoice.get("dgii_received_document"):
+        from dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note import (
+            validate_received_purchase_credit_note_invoice,
+        )
+
+        validate_received_purchase_credit_note_invoice(invoice)
     if encf:
         filters = {"supplier": invoice.supplier, "dgii_encf": encf}
         excluded_invoice_names = get_purchase_invoice_ecf_duplicate_exclusions(
@@ -68,6 +80,52 @@ def validate_purchase_invoice_ecf(invoice, method=None):
                 _("Este e-NCF ya está registrado para el mismo proveedor en otra factura de compra."),
                 frappe.ValidationError,
             )
+def _validate_purchase_invoice_supplier_ecf_type_selection(invoice):
+    supplier_not_registered = (
+        frappe.db.get_value("Supplier", invoice.supplier, "dgii_not_registered")
+        if invoice.get("supplier")
+        else 0
+    )
+    try:
+        received_type = str(invoice.get("dgii_ecf_type") or "")
+        is_return = str(invoice.get("is_return") or "").strip().casefold() in {
+            "1", "true", "yes", "on"
+        }
+        if received_type == "34" and not is_return:
+            raise ValueError("El e-CF 34 recibido solo se puede asociar a una devolución de compra.")
+        if is_return and received_type and received_type != "34":
+            raise ValueError("Una devolución de compra solo puede asociar un e-CF 34 recibido.")
+        validate_supplier_encf_requirement(
+            invoice.get("dgii_ecf_type"),
+            invoice.get("dgii_encf"),
+            supplier_not_registered,
+            invoice.get("dgii_received_document"),
+        )
+        validate_purchase_invoice_generated_ecf_type(
+            invoice.get("dgii_generate_ecf_type"), supplier_not_registered, invoice.get("is_return")
+        )
+        if str(invoice.get("dgii_generate_ecf_type") or "") == "34":
+            if not invoice.get("return_against"):
+                raise ValueError("El e-CF 34 requiere la factura de compra original en Return Against.")
+            if invoice.get("dgii_ecf_type") or invoice.get("dgii_received_document"):
+                raise ValueError("La devolución no puede emitir un e-CF propio y asociar otro e-CF recibido a la vez.")
+            source_invoice = frappe.get_doc("Purchase Invoice", invoice.return_against)
+            original_ecf_name = frappe.db.get_value(
+                "ECF Document", {"purchase_invoice": source_invoice.name}, "name"
+            )
+            original_ecf = frappe.get_doc("ECF Document", original_ecf_name) if original_ecf_name else None
+            validate_purchase_credit_note_source(invoice, source_invoice, original_ecf)
+            modification_code, modification_reason = validate_purchase_credit_note_modification(
+                invoice.get("dgii_generated_modification_code"),
+                invoice.get("dgii_generated_modification_reason"),
+            )
+            if not modification_code or not modification_reason:
+                raise ValueError("El código y la razón de modificación son obligatorios.")
+            settings = frappe.get_cached_doc("ECF Settings", invoice.company)
+            if original_ecf.dgii_environment != settings.environment:
+                raise ValueError("El e-CF 41 original pertenece a otro ambiente DGII.")
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
 
 
 @frappe.whitelist()
@@ -93,7 +151,7 @@ def get_purchase_invoice_ecf_state(name):
         ],
         as_dict=True,
     )
-    if not document or str(document.ecf_type) not in {"41", "47"}:
+    if not document or str(document.ecf_type) not in {"34", "41", "47"}:
         return None
     if (
         str(invoice.get("dgii_generate_ecf_type") or "") != str(document.ecf_type)
@@ -125,7 +183,7 @@ def get_purchase_invoice_ecf_print_html(name):
         frappe.throw(_("La factura de compra no tiene un e-CF saliente asociado."), frappe.ValidationError)
     document = frappe.get_doc("ECF Document", document_name)
     if (
-        str(document.ecf_type) not in {"41", "47"}
+        str(document.ecf_type) not in {"34", "41", "47"}
         or str(invoice.get("dgii_generate_ecf_type") or "") != str(document.ecf_type)
         or invoice.get("dgii_generated_encf") != document.encf
     ):
@@ -540,21 +598,26 @@ def validate_purchase_invoice_ecf_before_submit(invoice, method=None):
                 invoice.get("taxes"), invoice.get("total_taxes_and_charges")
             )
             ecf_itbis = _received_ecf_itbis(received_totals)
-            validate_received_ecf_totals(
-                invoice.get("grand_total"),
-                invoice_itbis,
-                received_totals.get("total"),
-                ecf_itbis,
-            )
+            if str(invoice.get("dgii_ecf_type") or "") == "34" and invoice.get("is_return"):
+                if str(invoice.get("currency") or "").upper() != str(
+                    received_totals.get("currency") or ""
+                ).upper():
+                    raise ValueError("La devolución y el e-CF 34 recibido deben estar en la misma moneda.")
+                validate_received_purchase_credit_note_totals(
+                    invoice.get("grand_total"),
+                    invoice_itbis,
+                    received_totals.get("total"),
+                    ecf_itbis,
+                )
+            else:
+                validate_received_ecf_totals(
+                    invoice.get("grand_total"),
+                    invoice_itbis,
+                    received_totals.get("total"),
+                    ecf_itbis,
+                )
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
-        _warn_received_ecf_totals(invoice, received_totals, invoice_itbis, ecf_itbis)
-    supplier_not_registered = frappe.db.get_value("Supplier", invoice.supplier, "dgii_not_registered")
-    try:
-        validate_supplier_encf_requirement(
-            invoice.get("dgii_ecf_type"), invoice.get("dgii_encf"), supplier_not_registered
-        )
-        if str(invoice.get("dgii_generate_ecf_type") or "") == "41":
-            validate_ecf41_supplier_registration(supplier_not_registered)
-    except ValueError as error:
-        frappe.throw(_(str(error)), frappe.ValidationError)
+        if not (str(invoice.get("dgii_ecf_type") or "") == "34" and invoice.get("is_return")):
+            _warn_received_ecf_totals(invoice, received_totals, invoice_itbis, ecf_itbis)
+    _validate_purchase_invoice_supplier_ecf_type_selection(invoice)

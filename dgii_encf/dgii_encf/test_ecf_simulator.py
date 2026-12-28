@@ -19,7 +19,10 @@ from dgii_encf.dgii_encf.doctype.ecf_document.signing import (
 from dgii_encf.dgii_encf.doctype.ecf_document.validation import generate_encf
 from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import TAX_RATES, build_ecf_xml
 from dgii_encf.dgii_encf.doctype.ecf_received_document.approval import received_ecf_status
-from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import resolve_dgii_tax_indicator
+from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (
+    DGII_INDICATORS,
+    resolve_dgii_tax_indicator,
+)
 from dgii_encf.dgii_encf.inbound_services import (
     DOMINICAN_TIMEZONE,
     build_arecf_xml,
@@ -67,14 +70,16 @@ def build_random_ecf31(issuer, buyer, income_type="01", invoice_profile="goods_a
     net_total = Decimal("0.00")
     tax_total = Decimal("0.00")
     for index, source_item in enumerate(selected_items):
-        quantity = secrets.randbelow(4) + 1
-        rate = Decimal(secrets.randbelow(4900) + 100)  # DOP 100–4,999 per unit.
+        quantity = int(source_item.get("simulation_quantity") or secrets.randbelow(4) + 1)
+        rate = Decimal(
+            str(source_item.get("simulation_rate") or secrets.randbelow(4900) + 100)
+        )  # DOP 100–4,999 per unit.
         amount = (rate * quantity).quantize(Decimal("0.01"))
-        tax_indicator = str(source_item.get("dgii_tax_indicator") or "1").strip()
+        tax_indicator = str(source_item.get("dgii_tax_indicator") or "").strip()
         if tax_indicator not in TAX_RATES:
             raise ValueError(
                 f"El artículo {source_item.get('item_code') or source_item.get('name')} "
-                "no tiene un indicador de facturación DGII válido."
+                "no tiene una configuración de impuestos DGII válida."
             )
         tax = (amount * TAX_RATES[tax_indicator] / Decimal("100")).quantize(Decimal("0.01"))
         is_service_test = invoice_profile == "services_only"
@@ -154,7 +159,7 @@ def select_simulation_items(available_items, invoice_profile):
                 "item_name": str(item.get("item_name") or item_code).strip(),
                 "description": str(item.get("description") or "").strip(),
                 "is_stock_item": int(_as_bool(item.get("is_stock_item"))),
-                "dgii_tax_indicator": str(item.get("dgii_tax_indicator") or "1").strip(),
+                "dgii_tax_indicator": str(item.get("dgii_tax_indicator") or "").strip(),
             }
         )
 
@@ -178,8 +183,9 @@ def select_simulation_items(available_items, invoice_profile):
 
 
 def load_site_simulation_items(company, invoice_profile):
-    """Load accessible sellable site items and resolve their company-specific DGII tax indicators."""
+    """Load sellable items and resolve their tax template using ERPNext's item-tax rules."""
     import frappe
+    from erpnext.stock.get_item_details import get_item_tax_template
 
     catalog = frappe.get_list(
         "Item",
@@ -189,27 +195,35 @@ def load_site_simulation_items(company, invoice_profile):
         limit_page_length=0,
     )
     selected_items = select_simulation_items(catalog, invoice_profile)
+    today = frappe.utils.getdate()
     for selected_item in selected_items:
         item_doc = frappe.get_cached_doc("Item", selected_item["item_code"])
-        template_name = _company_item_tax_template(item_doc, company, frappe.utils.getdate())
+        simulation_rate = Decimal(secrets.randbelow(4900) + 100)
+        selected_item["simulation_rate"] = str(simulation_rate)
+        template_name = get_item_tax_template(
+            {
+                "company": company,
+                "bill_date": str(today),
+                "transaction_date": str(today),
+                "tax_category": None,
+                "item_tax_template": None,
+                "base_net_rate": float(simulation_rate),
+            },
+            item=item_doc,
+        )
+        legacy_indicator = item_doc.get("dgii_tax_indicator")
+        if not template_name and str(legacy_indicator or "").strip() not in DGII_INDICATORS:
+            item_name = selected_item.get("item_name") or selected_item["item_code"]
+            raise ValueError(
+                f"El artículo {item_name} no tiene una plantilla de impuestos aplicable "
+                f"para la empresa {company} ni una clasificación DGII válida."
+            )
         item_tax_template = frappe.get_cached_doc("Item Tax Template", template_name) if template_name else None
         selected_item["dgii_tax_indicator"] = resolve_dgii_tax_indicator(
             item_tax_template,
-            legacy_indicator=item_doc.get("dgii_tax_indicator"),
+            legacy_indicator=legacy_indicator,
         )
     return selected_items
-
-
-def _company_item_tax_template(item, company, today):
-    applicable_rows = []
-    for row in item.get("taxes") or []:
-        if row.get("company") != company or not row.get("item_tax_template"):
-            continue
-        valid_from = row.get("valid_from")
-        if valid_from and str(valid_from) > str(today):
-            continue
-        applicable_rows.append((str(valid_from or ""), row.get("item_tax_template")))
-    return max(applicable_rows, default=("", ""))[1]
 
 
 def _random_sample(items, maximum):

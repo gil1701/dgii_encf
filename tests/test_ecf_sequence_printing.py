@@ -133,6 +133,32 @@ class ECFSequencePrintingTests(unittest.TestCase):
 		self.assertIn("{% if doc.description %}", ensure_source)
 		self.assertIn("{{ doc.description | e }}", ensure_source)
 
+	def test_native_invoice_ri_formats_are_repaired_and_registered(self):
+		printing_path = (
+			self.app_path
+			/ "dgii_encf"
+			/ "doctype"
+			/ "ecf_document"
+			/ "printing.py"
+		)
+		printing_source = printing_path.read_text(encoding="utf-8")
+		module = ast.parse(printing_source)
+		ensure_function = next(
+			node
+			for node in module.body
+			if isinstance(node, ast.FunctionDef) and node.name == "ensure_ecf_print_formats"
+		)
+		ensure_source = ast.get_source_segment(printing_source, ensure_function)
+
+		for format_name, doctype in (
+			("DGII e-CF RI - Sales Invoice", "Sales Invoice"),
+			("DGII e-CF RI - Purchase Invoice", "Purchase Invoice"),
+		):
+			with self.subTest(format_name=format_name):
+				self.assertIn(f'"name": "{format_name}"', ensure_source)
+				self.assertIn(f'"doc_type": "{doctype}"', ensure_source)
+				self.assertIn(f"ecf_invoice_print_html('{doctype}', doc.name)", ensure_source)
+
 	def test_print_format_is_included_in_fixtures_migration_and_installation_checks(self):
 		format_name = "DGII e-CF Secuencia autorizada"
 		hooks = (self.app_path / "hooks.py").read_text(encoding="utf-8")

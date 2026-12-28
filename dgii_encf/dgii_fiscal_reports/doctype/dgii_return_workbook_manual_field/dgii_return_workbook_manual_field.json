@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["sheet_name", "cell_reference", "field_description", "value_type", "value", "notes"],
+ "fields": [
+  {"fieldname":"sheet_name","fieldtype":"Select","in_list_view":1,"label":"Hoja del Excel","options":"Anexo A\nAnexo B\nAnexo RG\nAnexo RD\nIR-1\nAnticipos\nD-2\nD-1\nD\nA-1\nA-2\nA-3\nB-1\nB-2\nB-3\nB-4\nE\nH-1\nH-2\nG\nJ\nIR-2\nActivo","reqd":1},
+  {"fieldname":"cell_reference","fieldtype":"Data","in_list_view":1,"label":"Celda","reqd":1},
+  {"fieldname":"field_description","fieldtype":"Data","in_list_view":1,"label":"Descripción del dato","reqd":1},
+  {"fieldname":"value_type","fieldtype":"Select","in_list_view":1,"label":"Tipo de valor","options":"Texto\nNúmero\nFecha","reqd":1,"default":"Texto"},
+  {"fieldname":"value","fieldtype":"Small Text","in_list_view":1,"label":"Valor","reqd":1},
+  {"fieldname":"notes","fieldtype":"Data","label":"Referencia/nota"}
+ ],
+ "istable": 1,
+ "module": "dgii_fiscal_reports",
+ "name": "DGII Return Workbook Manual Field",
+ "permissions": []
+}

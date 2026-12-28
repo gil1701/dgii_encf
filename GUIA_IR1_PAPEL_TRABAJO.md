@@ -4,7 +4,7 @@
 
 `DGII IR1 Workpaper` prepara una vista anual de revisión con las casillas, códigos y descripciones del catálogo IR-1 seleccionado para IRA e IRB. Agrupa saldos de `GL Entry` según el mapeo de cuentas guardado y calcula los subtotales expresamente definidos en los formularios integrados IR-1-2017 e IR-1-2018.
 
-No es una copia certificada del formulario, no genera la declaración principal ni calcula ajustes, deducciones, créditos, impuesto liquidado o importes que dependen de información externa al libro mayor. No crea ni envía declaraciones a la DGII/OFV. La presentación usa las partidas descargables DGII integradas en la app; la versión aplicable al ejercicio debe confirmarse por separado.
+No calcula ajustes, deducciones, créditos, impuesto liquidado ni importes que dependen de información externa al libro mayor. Puede crear una copia de trabajo del libro oficial IR-1 instalado, pero no crea ni envía declaraciones a la DGII/OFV y no es una declaración completa o certificada. La presentación usa las partidas descargables DGII integradas en la app; la versión aplicable al ejercicio debe confirmarse por separado.
 
 ## Requisitos
 
@@ -22,6 +22,10 @@ No es una copia certificada del formulario, no genera la declaración principal 
 4. Guarda el documento y pulsa **Actualizar saldos desde el libro mayor**. La app consulta asientos contabilizados hasta la fecha final del año y guarda una instantánea: saldos de cierre para IRA, movimientos del ejercicio para IRB, totales por casilla, detalle por cuenta y cuentas con saldo sin clasificar.
 5. Revisa las alertas de casillas sin cuentas y cuentas no mapeadas. Cambiar el mapeo o contabilizar asientos después de cargar el papel no actualiza la instantánea: vuelve a pulsar la acción para recalcular y reemplazar las tablas.
 6. Usa **Imprimir → DGII IR-1 Papel de Trabajo** para abrir la vista imprimible. Se presenta primero el Anexo B (IRB) y luego el Anexo A (IRA), seguido del detalle contable y las alertas.
+7. Para exportar la plantilla oficial, pulsa **Generar borrador oficial Excel**. La app traslada las casillas mapeadas a los anexos, conserva las fórmulas y adjunta el archivo `.xlsx` en privado. Agrega los demás datos en **Datos manuales por hoja y celda** usando los nombres de hoja exactos y referencias de Excel; el servidor solo permite celdas vacías, desbloqueadas y sin fórmula, y bloquea duplicados o celdas ya generadas automáticamente.
+8. Marca **Confirmo que revisé los campos manuales y pendientes del formulario** antes de generar. Si hay cuentas con saldo sin clasificar, resuélvelas y vuelve a cargar el papel; al recalcular saldos o cambiar los datos manuales se invalida la confirmación. Abre el `.xlsx` en Excel para verificar el recálculo y completar lo que falte. El archivo es un borrador de revisión, no una declaración presentada ni certificada por DGII.
+
+**Límite de IR-1 2017:** la celda de entrada de la casilla IRB 66 está bloqueada en el libro suministrado. Si el papel muestra cero, esa casilla no se escribe; si muestra un importe distinto de cero, la exportación se detiene para evitar omitirlo. No desbloquees ni cambies la plantilla para forzar la salida: confirma el tratamiento/celda aplicable con el formulario oficial y contabilidad.
 
 ## Criterios de saldos y subtotales
 

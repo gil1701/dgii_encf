@@ -10,6 +10,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     received_ecf_link_belongs_to_invoice,
     validate_ecf_type,
     validate_ecf41_supplier_registration,
+    validate_purchase_invoice_generated_ecf_type,
     validate_encf,
     validate_purchase_ecf_details,
     validate_received_document_for_purchase_invoice,
@@ -91,8 +92,29 @@ class ECFValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "e-NCF del proveedor"):
             validate_supplier_encf_requirement("31", None, False)
 
-    def test_supplier_ecf_may_be_omitted_for_unregistered_supplier(self):
-        validate_supplier_encf_requirement("31", None, True)
+    def test_unregistered_supplier_cannot_be_associated_with_supplier_ecf(self):
+        for ecf_type, encf, received_document in (
+            ("31", None, None),
+            ("31", "E310000000001", None),
+            (None, "E310000000001", None),
+            (None, None, "ECF-RECEIVED-001"),
+        ):
+            with self.subTest(ecf_type=ecf_type, encf=encf), self.assertRaisesRegex(
+                ValueError, "no registrado.*e-CF"
+            ):
+                validate_supplier_encf_requirement(ecf_type, encf, True, received_document)
+
+    def test_unregistered_supplier_can_only_generate_ecf41_from_purchase_invoice(self):
+        self.assertEqual(validate_purchase_invoice_generated_ecf_type("41", True), "41")
+        self.assertIsNone(validate_purchase_invoice_generated_ecf_type(None, True))
+        for ecf_type in ("31", "43", "47"):
+            with self.subTest(ecf_type=ecf_type), self.assertRaises(ValueError):
+                validate_purchase_invoice_generated_ecf_type(ecf_type, True)
+
+    def test_ecf41_requires_an_unregistered_supplier_and_ecf47_remains_supported(self):
+        with self.assertRaisesRegex(ValueError, "no registrado en DGII"):
+            validate_purchase_invoice_generated_ecf_type("41", False)
+        self.assertEqual(validate_purchase_invoice_generated_ecf_type("47", False), "47")
 
     def test_supplier_ecf_is_not_required_when_no_type_is_selected(self):
         validate_supplier_encf_requirement(None, None, False)

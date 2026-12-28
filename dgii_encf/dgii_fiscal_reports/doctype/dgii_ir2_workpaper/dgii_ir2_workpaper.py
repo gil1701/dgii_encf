@@ -11,6 +11,11 @@ from dgii_encf.dgii_fiscal_reports.ir2_reporting import (
 	get_ir2_mapping_rows,
 )
 from dgii_encf.dgii_fiscal_reports.ir2_catalog import get_supported_ir2_versions
+from dgii_encf.dgii_fiscal_reports.official_return_workbook import (
+    build_ir2_workbook_updates,
+    save_official_return_workbook,
+    validate_official_return_manual_fields,
+)
 
 
 DERIVED_TABLES = ("line_rows", "account_rows", "unmapped_rows")
@@ -40,6 +45,24 @@ class DGIIIR2Workpaper(Document):
         self._validate_snapshot_changes()
         if self.is_new() or self.flags.get("allow_ir2_recalculation"):
             self._set_header_snapshot(mapping, fiscal_year)
+        previous = self.get_doc_before_save()
+        if previous and _table_snapshot(self.get("manual_fields")) != _table_snapshot(previous.get("manual_fields")):
+            self.manual_inputs_confirmed = 0
+        self._validate_manual_fields(mapping)
+
+    def _validate_manual_fields(self, mapping):
+        manual_fields = self.get("manual_fields") or []
+        if not manual_fields:
+            return
+        form_version = self.form_version or mapping.get("form_version")
+        try:
+            updates = build_ir2_workbook_updates(self) if self.generation_status == "Datos cargados" else {}
+        except ValueError:
+            updates = {}
+        try:
+            validate_official_return_manual_fields(form_version, manual_fields, updates)
+        except ValueError as error:
+            frappe.throw(_(str(error)))
 
     def _set_annex_d_calculations(self):
         if not self.annex_d_inputs_confirmed:
@@ -193,6 +216,7 @@ class DGIIIR2Workpaper(Document):
         self.annex_d_ledger_cost_of_sales = workpaper["annex_d_ledger_cost_of_sales"]
         self.annex_d_ledger_account_count = workpaper["annex_d_ledger_account_count"]
         self.generation_status = "Datos cargados"
+        self.manual_inputs_confirmed = 0
         self.flags.allow_ir2_recalculation = True
         self.save()
         return {
@@ -207,6 +231,15 @@ class DGIIIR2Workpaper(Document):
 def load_ir2_workpaper(name):
     report = frappe.get_doc("DGII IR2 Workpaper", name)
     return report.load_ledger_balances()
+
+
+@frappe.whitelist()
+def generate_ir2_official_form(name):
+    report = frappe.get_doc("DGII IR2 Workpaper", name)
+    try:
+        return save_official_return_workbook(report, build_ir2_workbook_updates)
+    except ValueError as error:
+        frappe.throw(_(str(error)))
 
 
 def _get_grouped_ledger_entries(report):

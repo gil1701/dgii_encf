@@ -39,6 +39,10 @@ from dgii_encf.dgii_encf.doctype.ecf_document.validation import (
     generate_encf,
     validate_encf,
 )
+from dgii_encf.dgii_encf.doctype.ecf_document.purchase_credit_note_utils import (
+    validate_purchase_credit_note_modification,
+    validate_purchase_credit_note_source,
+)
 from dgii_encf.dgii_encf.doctype.ecf_document.company_address import company_address_text
 from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
     get_ecf_type_description,
@@ -54,6 +58,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.xml_generation import (
     SOURCE_DOCTYPE_BY_ECF_TYPE,
     build_ecf_xml,
     build_rfce_xml,
+    is_ecf_source_doctype_allowed,
     is_rfce_required,
     update_signature_datetime,
     validate_credit_note_total,
@@ -232,10 +237,18 @@ class ECFDocument(Document):
         }
         selected_sources = [(doctype, name) for doctype, name in source_fields.items() if name]
         expected_source = SOURCE_DOCTYPE_BY_ECF_TYPE.get(str(self.ecf_type))
-        if len(selected_sources) != 1 or selected_sources[0][0] != expected_source:
+        if (
+            len(selected_sources) != 1
+            or not is_ecf_source_doctype_allowed(self.ecf_type, selected_sources[0][0])
+        ):
+            expected_source_label = (
+                "Sales Invoice o Purchase Invoice"
+                if str(self.ecf_type) == "34"
+                else expected_source
+            )
             frappe.throw(
                 _("El e-CF {0} debe estar asociado a un único documento fuente de tipo {1}.").format(
-                    self.ecf_type, expected_source
+                    self.ecf_type, expected_source_label
                 ),
                 frappe.ValidationError,
             )
@@ -253,8 +266,30 @@ class ECFDocument(Document):
             self.modified_ecf_issue_date = modified.issue_date
             self.modified_ecf_total = _expected_ecf_total(modified)
 
+        if str(self.ecf_type) == "34" and source_doctype == "Purchase Invoice":
+            if not self.modified_ecf_document:
+                frappe.throw(_("La nota de crédito de compra debe referenciar el e-CF 41 propio original."))
+            source_invoice = frappe.get_cached_doc("Purchase Invoice", source.return_against)
+            try:
+                validate_purchase_credit_note_source(source, source_invoice, modified)
+                modification_code, modification_reason = validate_purchase_credit_note_modification(
+                    source.get("dgii_generated_modification_code"),
+                    source.get("dgii_generated_modification_reason"),
+                )
+            except ValueError as error:
+                frappe.throw(_(str(error)), frappe.ValidationError)
+            if (
+                str(self.modification_code or "").split(" - ", 1)[0].strip() != modification_code
+                or str(self.modification_reason or "").strip() != modification_reason
+            ):
+                frappe.throw(_("El código y la razón de modificación deben coincidir con la devolución de compra."))
+
         contingency_replacement = is_contingency_replacement(self.contingency_replacement)
-        if str(self.ecf_type) in {"33", "34"} and not contingency_replacement:
+        if (
+            str(self.ecf_type) in {"33", "34"}
+            and source_doctype == "Sales Invoice"
+            and not contingency_replacement
+        ):
             self.invoice_balance_after_notes = _invoice_balance_after_notes(self)
         else:
             self.invoice_balance_after_notes = None
@@ -1636,8 +1671,9 @@ def _source_reference(document):
         "ECF Minor Expense": document.minor_expense,
     }
     selected = [(doctype, name) for doctype, name in source_fields.items() if name]
-    expected_source = SOURCE_DOCTYPE_BY_ECF_TYPE.get(str(document.ecf_type))
-    if len(selected) != 1 or selected[0][0] != expected_source:
+    if len(selected) != 1 or not is_ecf_source_doctype_allowed(
+        document.ecf_type, selected[0][0]
+    ):
         frappe.throw(_("El documento e-CF no tiene un vínculo válido con su documento fuente."))
     return selected[0]
 
@@ -2020,6 +2056,10 @@ def _sales_invoice_mapping(invoice, document, settings):
             modified_invoice = frappe.get_cached_doc("Sales Invoice", modified.sales_invoice)
             if modified_invoice.customer != invoice.customer:
                 frappe.throw(_("La nota y el comprobante modificado deben corresponder al mismo cliente."))
+        if modified.purchase_invoice:
+            modified_invoice = frappe.get_cached_doc("Purchase Invoice", modified.purchase_invoice)
+            if modified_invoice.supplier != invoice.supplier:
+                frappe.throw(_("La devolución y el e-CF modificado deben corresponder al mismo proveedor."))
         reference = {
             "encf": modified.encf,
             "ecf_type": modified.ecf_type,
@@ -2130,11 +2170,13 @@ def _purchase_invoice_mapping(invoice, document, settings):
     )
 
     conversion_rate = invoice.get("conversion_rate") or 1
+    is_credit_note = str(document.ecf_type) == "34"
     gross_totals = purchase_ecf_gross_totals(
         invoice.get("grand_total"),
         invoice.get("base_grand_total"),
         tax_rows,
         conversion_rate,
+        is_return=is_credit_note,
     )
     withholding_allocations = map_native_withholding_allocations(
         invoice.items,
@@ -2195,6 +2237,18 @@ def _purchase_invoice_mapping(invoice, document, settings):
                 "base_isr_withheld": native_withholding.get("base_isr_withheld"),
             }
         )
+    reference = {}
+    if is_credit_note:
+        reference = {
+            "encf": document.modified_ecf_encf,
+            "date": document.modified_ecf_issue_date,
+            "total": document.modified_ecf_total,
+            "modification_code": document.modification_code,
+            "reason": document.modification_reason,
+            "previous_credit_note_totals": _previous_credit_note_totals(
+                document, document.modified_ecf_encf
+            ),
+        }
     return {
         "source_doctype": "Purchase Invoice",
         "ecf_type": document.ecf_type,
@@ -2219,13 +2273,14 @@ def _purchase_invoice_mapping(invoice, document, settings):
         "conversion_rate": invoice.conversion_rate,
         "grand_total": gross_totals["grand_total"],
         "base_grand_total": gross_totals["base_grand_total"],
-        "total_taxes_and_charges": invoice.total_taxes_and_charges,
-        "base_total_taxes_and_charges": invoice.base_total_taxes_and_charges,
+        "total_taxes_and_charges": abs(invoice.total_taxes_and_charges) if is_credit_note else invoice.total_taxes_and_charges,
+        "base_total_taxes_and_charges": abs(invoice.base_total_taxes_and_charges) if is_credit_note else invoice.base_total_taxes_and_charges,
         "taxes": tax_rows,
         "item_wise_tax_details": item_wise_tax_details,
-        "outstanding_amount": invoice.outstanding_amount,
-        "base_outstanding_amount": invoice.get("base_outstanding_amount"),
+        "outstanding_amount": abs(invoice.outstanding_amount) if is_credit_note else invoice.outstanding_amount,
+        "base_outstanding_amount": abs(invoice.get("base_outstanding_amount") or 0) if is_credit_note else invoice.get("base_outstanding_amount"),
         "items": items,
+        "reference": reference,
     }
 
 

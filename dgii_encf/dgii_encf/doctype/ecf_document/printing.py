@@ -1009,6 +1009,64 @@ def ecf_print_html(name):
     )
 
 
+def ecf_invoice_print_html(source_doctype, source_name):
+    """Render the signed e-CF RI from the native Sales or Purchase Invoice print view."""
+    import frappe
+    from frappe import _
+
+    if source_doctype not in {"Sales Invoice", "Purchase Invoice"}:
+        frappe.throw(
+            _("La representación e-CF solo se puede imprimir desde una factura de venta o compra."),
+            frappe.ValidationError,
+        )
+
+    invoice = frappe.get_doc(source_doctype, source_name)
+    invoice.check_permission("read")
+    if invoice.docstatus != 1:
+        frappe.throw(_("La representación e-CF requiere una factura enviada."), frappe.ValidationError)
+
+    render = None
+    document_name = None
+    if source_doctype == "Sales Invoice":
+        encf = str(getattr(invoice, "dgii_encf", "") or "").strip()
+        if encf:
+            document_name = frappe.db.get_value(
+                "ECF Document",
+                {"sales_invoice": invoice.name, "encf": encf},
+                "name",
+            )
+        render = ecf_print_html
+    elif getattr(invoice, "dgii_generated_encf", None):
+        encf = str(invoice.dgii_generated_encf).strip()
+        document_name = frappe.db.get_value(
+            "ECF Document",
+            {"purchase_invoice": invoice.name, "encf": encf},
+            "name",
+        )
+        render = ecf_print_html
+    elif getattr(invoice, "dgii_received_document", None):
+        received = frappe.get_doc("ECF Received Document", invoice.dgii_received_document)
+        received.check_permission("read")
+        if (
+            received.document_kind != "e-CF recibido"
+            or received.purchase_invoice != invoice.name
+        ):
+            frappe.throw(
+                _("El e-CF recibido no está vinculado a esta factura de compra."),
+                frappe.ValidationError,
+            )
+        document_name = received.name
+        render = ecf_received_print_html
+
+    if not document_name or render is None:
+        frappe.throw(
+            _("No se encontró un e-CF vinculado a esta factura con el mismo e-NCF."),
+            frappe.ValidationError,
+        )
+
+    return render(document_name)
+
+
 def ecf_deferred_submission_print_html(name):
     import frappe
     from frappe import _
@@ -1087,6 +1145,32 @@ def ensure_ecf_print_formats():
             "raw_printing": 0,
             "disabled": 0,
             "html": "{{ ecf_print_html(doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Sales Invoice",
+            "doc_type": "Sales Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_invoice_print_html('Sales Invoice', doc.name) }}",
+            "css": "",
+        },
+        {
+            "name": "DGII e-CF RI - Purchase Invoice",
+            "doc_type": "Purchase Invoice",
+            "module": "dgii_encf",
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "font": "Default",
+            "raw_printing": 0,
+            "disabled": 0,
+            "html": "{{ ecf_invoice_print_html('Purchase Invoice', doc.name) }}",
             "css": "",
         },
         {

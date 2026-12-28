@@ -506,7 +506,7 @@ def generate_ecf_for_purchase_invoice(invoice, method=None):
             type_field="dgii_generate_ecf_type",
             encf_field="dgii_generated_encf",
             source_field="purchase_invoice",
-            allowed_types={"41", "47"},
+            allowed_types={"34", "41", "47"},
         )
         ecf_document_name = frappe.db.get_value(
             "ECF Document", {"purchase_invoice": invoice.name}, "name"
@@ -733,6 +733,14 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
                 "modification_reason": source.get("dgii_modification_reason"),
             }
         )
+    elif source_doctype == "Purchase Invoice" and ecf_type == "34":
+        document_values.update(_purchase_invoice_note_reference(source))
+        document_values.update(
+            {
+                "modification_code": source.get("dgii_generated_modification_code"),
+                "modification_reason": source.get("dgii_generated_modification_reason"),
+            }
+        )
     ecf_document = frappe.get_doc(document_values)
     ecf_document.insert(ignore_permissions=True)
     source.db_set(encf_field, encf, update_modified=False)
@@ -877,6 +885,39 @@ def _sales_invoice_note_reference(source):
         "modified_ecf_encf": modified_ncf,
         "modified_ecf_issue_date": original_invoice.posting_date,
         "modified_ecf_total": abs(Decimal(str(original_invoice.grand_total or 0))),
+    }
+
+
+def _purchase_invoice_note_reference(source):
+    return_against = source.get("return_against")
+    if not return_against:
+        frappe.throw(
+            _("La devolución de compra e-CF 34 debe indicar la factura original."),
+            frappe.ValidationError,
+        )
+    original_invoice = frappe.get_doc("Purchase Invoice", return_against)
+    ecf_documents = frappe.get_all(
+        "ECF Document",
+        filters={"purchase_invoice": original_invoice.name, "ecf_type": "41"},
+        fields=["name"],
+        limit_page_length=2,
+    )
+    if len(ecf_documents) != 1:
+        frappe.throw(
+            _("La factura original debe tener un único e-CF 41 propio asociado."),
+            frappe.ValidationError,
+        )
+    modified = frappe.get_doc("ECF Document", ecf_documents[0].name)
+    if modified.dgii_status not in {"Aceptado", "Aceptado condicional"}:
+        frappe.throw(
+            _("El e-CF 41 original debe estar aceptado por DGII antes de emitir la nota."),
+            frappe.ValidationError,
+        )
+    return {
+        "modified_ecf_document": modified.name,
+        "modified_ecf_encf": modified.encf,
+        "modified_ecf_issue_date": modified.issue_date,
+        "modified_ecf_total": abs(Decimal(str(modified.grand_total or 0))),
     }
 
 

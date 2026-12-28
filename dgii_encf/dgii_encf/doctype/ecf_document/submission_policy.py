@@ -9,7 +9,7 @@ import requests
 RETRYABLE_SUBMISSION_STATUSES = frozenset({"No enviado", "Fallo de red"})
 BULK_ECF_ACTIONS = frozenset({"sign_and_send", "send_signed", "sign_only"})
 SALES_INVOICE_ECF_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
-PURCHASE_INVOICE_ECF_TYPES = frozenset({"41", "47"})
+PURCHASE_INVOICE_ECF_TYPES = frozenset({"34", "41", "47"})
 STATUS_CHECK_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 SUBMISSION_RETRY_BACKOFF_MINUTES = (1, 2, 4, 8, 16, 32, 60)
 MAX_AUTOMATIC_STATUS_CHECKS = 24

@@ -358,7 +358,7 @@ class ECFGenerationTests(unittest.TestCase):
         self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoITBISRetenido"), "0.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "0.00")
 
-    def test_native_erpnext_withholding_keeps_ecf_gross_and_net_payable_totals(self):
+    def test_native_erpnext_withholding_does_not_reduce_ecf_payable_total(self):
         p12, password = make_test_certificate()
         invoice = invoice_data("41")
         invoice.update(
@@ -420,9 +420,93 @@ class ECFGenerationTests(unittest.TestCase):
 
         self.assertEqual(result["ecf_type"], "41")
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "236.00")
-        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "226.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "236.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "10.00")
         self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoITBISRetenido"), "10.00")
+
+    def test_purchase_itbis_add_row_with_retention_label_is_counted_as_tax(self):
+        invoice = invoice_data("41")
+        invoice.update(
+            {
+                "source_doctype": "Purchase Invoice",
+                "grand_total": "570000.00",
+                "base_grand_total": "570000.00",
+                "outstanding_amount": "525000.00",
+                "total_taxes_and_charges": "0.00",
+                "taxes": [
+                    {
+                        "source_row_name": "itbis-add",
+                        "account_head": "ITBIS - OPSO",
+                        "description": "Retención 100% ITBIS Proveedor Informal (Bienes)",
+                        "tax_amount": "45000.00",
+                        "tax_amount_after_discount_amount": "45000.00",
+                        "category": "Valuation and Total",
+                        "add_deduct_tax": "Add",
+                        "is_tax_withholding_account": 0,
+                    },
+                    {
+                        "source_row_name": "itbis-deduct",
+                        "account_head": "230010 - ITBIS retenidos 100% - OPSO",
+                        "description": "ITBIS retenidos 100%",
+                        "tax_amount": "45000.00",
+                        "tax_amount_after_discount_amount": "45000.00",
+                        "category": "Total",
+                        "add_deduct_tax": "Deduct",
+                        "is_tax_withholding_account": 0,
+                        "dgii_withholding_type": "ITBIS",
+                    },
+                ],
+                "items": [
+                    {
+                        "item_name": "Producto Exento",
+                        "qty": "150",
+                        "rate": "1250.00",
+                        "net_amount": "187500.00",
+                        "dgii_tax_indicator": "4",
+                        "withholding_indicator": "1",
+                        "itbis_withheld": "0.00",
+                        "isr_withheld": "0.00",
+                    },
+                    {
+                        "item_name": "Producto 0%",
+                        "qty": "150",
+                        "rate": "500.00",
+                        "net_amount": "75000.00",
+                        "dgii_tax_indicator": "3",
+                        "withholding_indicator": "1",
+                        "itbis_withheld": "0.00",
+                        "isr_withheld": "0.00",
+                    },
+                    {
+                        "item_name": "Producto ITBIS 16%",
+                        "qty": "150",
+                        "rate": "750.00",
+                        "net_amount": "112500.00",
+                        "dgii_tax_indicator": "2",
+                        "withholding_indicator": "1",
+                        "itbis_withheld": "18000.00",
+                        "isr_withheld": "0.00",
+                    },
+                    {
+                        "item_name": "Producto ITBIS 18%",
+                        "qty": "150",
+                        "rate": "1000.00",
+                        "net_amount": "150000.00",
+                        "dgii_tax_indicator": "1",
+                        "withholding_indicator": "1",
+                        "itbis_withheld": "27000.00",
+                        "isr_withheld": "0.00",
+                    },
+                ],
+            }
+        )
+
+        root = etree.fromstring(build_ecf_xml(invoice, settings_data()))
+
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "45000.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "45000.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "570000.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "570000.00")
 
     def test_native_sales_invoice_withholding_is_serialized_and_xsd_validated(self):
         p12, password = make_test_certificate()
@@ -478,7 +562,7 @@ class ECFGenerationTests(unittest.TestCase):
 
         self.assertEqual(result["ecf_type"], "31")
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "236.00")
-        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "221.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "236.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBISRetenido"), "10.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalISRRetencion"), "5.00")
         retention = root.find("./DetallesItems/Item/Retencion")
@@ -546,7 +630,7 @@ class ECFGenerationTests(unittest.TestCase):
                 root = etree.fromstring(signed)
 
                 self.assertEqual(result["ecf_type"], ecf_type)
-                self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "221.00")
+                self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "236.00")
                 self.assertEqual(
                     root.findtext("./DetallesItems/Item/Retencion/MontoISRRetenido"), "5.00"
                 )
@@ -614,7 +698,7 @@ class ECFGenerationTests(unittest.TestCase):
 
         self.assertEqual(result["ecf_type"], "47")
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoTotal"), "200.00")
-        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "170.00")
+        self.assertEqual(root.findtext("./Encabezado/Totales/ValorPagar"), "200.00")
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalISRRetencion"), "30.00")
         self.assertEqual(root.findtext("./DetallesItems/Item/Retencion/MontoISRRetenido"), "30.00")
 
@@ -837,6 +921,37 @@ class ECFGenerationTests(unittest.TestCase):
         invoice["reference"]["reason"] = ""
         with self.assertRaisesRegex(ValueError, "Razón de modificación"):
             build_ecf_xml(invoice, settings_data())
+
+    def test_purchase_credit_note_xml_can_reference_an_own_purchase_ecf_41(self):
+        invoice = invoice_data("34")
+        invoice["source_doctype"] = "Purchase Invoice"
+        invoice["grand_total"] = "-236.00"
+        invoice["outstanding_amount"] = "-236.00"
+        invoice["total_taxes_and_charges"] = "-36.00"
+        invoice["taxes"][0]["tax_amount"] = "-36.00"
+        invoice["taxes"][0]["tax_amount_after_discount_amount"] = "-36.00"
+        invoice["items"][0]["qty"] = "-2"
+        invoice["items"][0]["rate"] = "-100.00"
+        invoice["items"][0]["net_amount"] = "-200.00"
+        invoice["reference"] = {
+            "encf": "E4100000000001",
+            "ecf_type": "41",
+            "date": "2026-11-01",
+            "modification_code": "1",
+            "reason": "Anulación de compra",
+            "total": "236.00",
+        }
+
+        xml = build_ecf_xml(invoice, settings_data())
+        p12, password = make_test_certificate()
+        signed = sign_xml(xml, p12, password)
+        validate_ecf_xml(signed, "34", invoice["encf"])
+        root = etree.fromstring(signed)
+
+        self.assertEqual(
+            root.findtext("./InformacionReferencia/NCFModificado"),
+            "E4100000000001",
+        )
 
     def test_credit_note_can_modify_traditional_ncf_and_keeps_b02_threshold_rules(self):
         invoice = invoice_data("34")
@@ -1540,7 +1655,7 @@ class ECFGenerationTests(unittest.TestCase):
         self.assertEqual(root.findtext("./Encabezado/Totales/TotalITBIS"), "0.03")
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoGravadoI1"), "0.09")
 
-    def test_zero_rate_and_exempt_indicators_do_not_create_itbis(self):
+    def test_zero_rate_includes_zero_itbis_total_and_exempt_does_not(self):
         for indicator, total_field in (("3", "MontoGravadoI3"), ("4", "MontoExento")):
             with self.subTest(indicator=indicator):
                 invoice = invoice_data("31")
@@ -1554,7 +1669,14 @@ class ECFGenerationTests(unittest.TestCase):
                 totals = root.find("./Encabezado/Totales")
 
                 self.assertEqual(root.findtext(f"./Encabezado/Totales/{total_field}"), "200.00")
-                self.assertIsNone(totals.find("TotalITBIS"))
+                if indicator == "3":
+                    self.assertEqual(totals.findtext("TotalITBIS"), "0.00")
+                    self.assertEqual(totals.findtext("TotalITBIS3"), "0.00")
+                    signed_xml = sign_xml(build_ecf_xml(invoice, settings_data()), *make_test_certificate())
+                    validate_ecf_xml(signed_xml, "31", invoice["encf"])
+                else:
+                    self.assertIsNone(totals.find("TotalITBIS"))
+                    self.assertIsNone(totals.find("TotalITBIS3"))
 
     def test_type_44_still_requires_exempt_indicator_and_zero_itbis(self):
         invoice = invoice_data("44")

@@ -18,6 +18,8 @@ from dgii_encf.uninstall_audit import create_uninstall_audit_archive
 
 PRINT_FORMATS = (
     "DGII e-CF RI",
+    "DGII e-CF RI - Sales Invoice",
+    "DGII e-CF RI - Purchase Invoice",
     "DGII e-CF recibido RI",
     "DGII e-CF envío diferido temporal",
     "DGII IR-17 Papel de Trabajo",
@@ -59,9 +61,19 @@ REQUIRED_DOCTYPES = {
     "DGII IR1 Workpaper Line",
     "DGII IR1 Workpaper Account",
     "DGII IR1 Unmapped Account",
+    "DGII Return Workbook Manual Field",
 }
 REQUIRED_DOCTYPE_FIELDS = {
     "ECF Sequence": {"description"},
+    "DGII IR1 Workpaper": {"manual_inputs_confirmed"},
+    "DGII IR2 Workpaper": {"manual_inputs_confirmed"},
+    "DGII Return Workbook Manual Field": {
+        "sheet_name",
+        "cell_reference",
+        "field_description",
+        "value_type",
+        "value",
+    },
     "ECF Document": {
         "ecf_type_description",
         "status_check_escalated_at",
@@ -74,6 +86,8 @@ REQUIRED_DOCTYPE_FIELDS = {
 }
 REQUIRED_DOCTYPE_META_FIELDS = {
     "ECF Settings": {"dgii_certificate_holder_identifier"},
+    "DGII IR1 Workpaper": {"manual_fields"},
+    "DGII IR2 Workpaper": {"manual_fields"},
 }
 REQUIRED_PAYMENT_CUSTOM_FIELDS = {
     "Mode of Payment-dgii_encf_payment_method",

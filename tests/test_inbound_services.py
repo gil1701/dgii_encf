@@ -171,6 +171,7 @@ class InboundServiceTests(unittest.TestCase):
         xml = b"""<ECF><Encabezado><IdDoc><TipoeCF>31</TipoeCF><eNCF>E310000000001</eNCF></IdDoc>
         <Emisor><RNCEmisor>101010101</RNCEmisor><RazonSocialEmisor>Proveedor de prueba</RazonSocialEmisor><FechaEmision>27-11-2026</FechaEmision></Emisor>
         <Comprador><RNCComprador>131313131</RNCComprador></Comprador><Totales><TotalITBIS>18.00</TotalITBIS><MontoTotal>118.00</MontoTotal></Totales>
+        <InformacionReferencia><NCFModificado>E310000000099</NCFModificado><FechaNCFModificado>01-11-2026</FechaNCFModificado><CodigoModificacion>3</CodigoModificacion><RazonModificacion>Devolucion parcial</RazonModificacion></InformacionReferencia>
         </Encabezado></ECF>"""
 
         metadata = parse_ecf_metadata(xml)
@@ -179,6 +180,11 @@ class InboundServiceTests(unittest.TestCase):
         self.assertEqual(metadata["rnc_comprador"], "131313131")
         self.assertEqual(metadata["total"], "118.00")
         self.assertEqual(metadata["total_itbis"], "18.00")
+        self.assertEqual(metadata["modified_encf"], "E310000000099")
+        self.assertEqual(metadata["modified_ecf_type"], "31")
+        self.assertEqual(metadata["modified_issue_date"], "01-11-2026")
+        self.assertEqual(metadata["modification_code"], "3")
+        self.assertEqual(metadata["modification_reason"], "Devolucion parcial")
         rate_totals_xml = xml.replace(
             b"<TotalITBIS>18.00</TotalITBIS>",
             b"<TotalITBIS1>18.00</TotalITBIS1>",
