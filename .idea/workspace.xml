@@ -14,7 +14,7 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: name invoice PDFs with their e-NCF&#10;&#10;Use the associated e-NCF for native Sales and Purchase Invoice PDF filenames, falling back to the ERPNext name when unavailable without changing printed content. Generate POS invoice QR codes as PNGs, add regression coverage and document the behavior, and refresh IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/api/v1.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/api/v1.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_pos_ecf_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_pos_ecf_api.py" afterDir="false" />
@@ -46,23 +46,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000338613730488" />
-      <entry key="MS500" value="1.1276265157133991" />
-      <entry key="S2" value="1.597702934040142" />
-      <entry key="S5" value="1.8206812782837392" />
-      <entry key="S10" value="2.1649527635189516" />
-      <entry key="S30" value="6.508160604248039" />
-      <entry key="S60" value="12.220767342322928" />
-      <entry key="M2" value="18.055749579945065" />
-      <entry key="M5" value="26.042283436821183" />
-      <entry key="M10" value="32.06142149536045" />
-      <entry key="M15" value="34.972049617217905" />
-      <entry key="M30" value="38.55458314557043" />
-      <entry key="H1" value="40.71878732028847" />
-      <entry key="H2" value="46.90327115988011" />
-      <entry key="H4" value="106.46500236768233" />
-      <entry key="D1" value="1236.8218970617493" />
-      <entry key="W1" value="7287.599280390522" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0" />
+      <entry key="S10" value="1.0" />
+      <entry key="S30" value="1.0" />
+      <entry key="S60" value="1.0000000000494507" />
+      <entry key="M2" value="1.000037815486046" />
+      <entry key="M5" value="1.1422287453817996" />
+      <entry key="M10" value="4.064434073367993" />
+      <entry key="M15" value="10.87627248097142" />
+      <entry key="M30" value="37.810895051172544" />
+      <entry key="H1" value="91.00767652391885" />
+      <entry key="H2" value="183.41503567237567" />
+      <entry key="H4" value="316.7726719317799" />
+      <entry key="D1" value="1481.976271397828" />
+      <entry key="W1" value="7587.265065198279" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -76,31 +76,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="1.0339460571827206E-226" />
-      <entry key="H1" value="1.4380161542814402E-113" />
-      <entry key="H2" value="5.362864657371647E-57" />
-      <entry key="H4" value="1.0356509440166702E-28" />
-      <entry key="D1" value="3.86124384574481E-5" />
-      <entry key="W1" value="0.4241877981932027" />
+      <entry key="M30" value="4.7263614557471435E-230" />
+      <entry key="H1" value="3.074526849608297E-115" />
+      <entry key="H2" value="7.841589423928253E-58" />
+      <entry key="H4" value="3.960199245448709E-29" />
+      <entry key="D1" value="3.2896106651392095E-5" />
+      <entry key="W1" value="0.41458900670523746" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9592957131034578" />
-      <entry key="MS500" value="1.1175861744953832" />
-      <entry key="S2" value="1.5935577581894347" />
-      <entry key="S5" value="1.818715224228452" />
-      <entry key="S10" value="2.163766526831003" />
-      <entry key="S30" value="6.50689638872586" />
-      <entry key="S60" value="12.21953795019748" />
-      <entry key="M2" value="18.05478052933919" />
-      <entry key="M5" value="26.04157760399058" />
-      <entry key="M10" value="32.06091045434931" />
-      <entry key="M15" value="34.971654124134574" />
-      <entry key="M30" value="38.55435060946256" />
-      <entry key="H1" value="40.71866053266214" />
-      <entry key="H2" value="46.903201210531854" />
-      <entry key="H4" value="106.46494672047994" />
-      <entry key="D1" value="1236.821862650736" />
-      <entry key="W1" value="7288.023404859243" />
+      <entry key="MS100" value="0.9592641193252643" />
+      <entry key="MS500" value="0.9917167307382933" />
+      <entry key="S2" value="0.9979227189990506" />
+      <entry key="S5" value="0.999168569213607" />
+      <entry key="S10" value="0.9995841981612189" />
+      <entry key="S30" value="0.9998613801725043" />
+      <entry key="S60" value="0.999930687733601" />
+      <entry key="M2" value="1.000003157504983" />
+      <entry key="M5" value="1.142213033785438" />
+      <entry key="M10" value="4.064406890020265" />
+      <entry key="M15" value="10.876223913867241" />
+      <entry key="M30" value="37.810809570030436" />
+      <entry key="H1" value="91.00756774318963" />
+      <entry key="H2" value="183.41491356657193" />
+      <entry key="H4" value="316.77255805996083" />
+      <entry key="D1" value="1481.976216832166" />
+      <entry key="W1" value="7587.679588359244" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -207,15 +207,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="83341000" />
-    </task>
-    <task id="LOCAL-00021" summary="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
-      <option name="closed" value="true" />
-      <created>1796865440347</created>
-      <option name="number" value="00021" />
-      <option name="presentableId" value="LOCAL-00021" />
-      <option name="project" value="LOCAL" />
-      <updated>1796865440347</updated>
+      <workItem from="1798368094244" duration="96071000" />
     </task>
     <task id="LOCAL-00022" summary="fix: enforce supplier cash payment limit&#10;&#10;Reject cash payments for purchase invoices over RD$50,000 and cash disbursements above the threshold; require an explicitly classified financial intermediary. Improve IR-6 annex column sizing and currency labels, document the payment rule, and add coverage for payment validation and printing. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <option name="closed" value="true" />
@@ -601,14 +593,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798504143570</updated>
     </task>
-    <option name="localTasksCounter" value="70" />
+    <task id="LOCAL-00070" summary="feat: name invoice PDFs with their e-NCF&#10;&#10;Use the associated e-NCF for native Sales and Purchase Invoice PDF filenames, falling back to the ERPNext name when unavailable without changing printed content. Generate POS invoice QR codes as PNGs, add regression coverage and document the behavior, and refresh IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798554869937</created>
+      <option name="number" value="00070" />
+      <option name="presentableId" value="LOCAL-00070" />
+      <option name="project" value="LOCAL" />
+      <updated>1798554869937</updated>
+    </task>
+    <option name="localTasksCounter" value="71" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
     <MESSAGE value="  &#10;test: validate long e-CF QR codes in printed PDFs&#10;&#10;Add an optional `qr-pdf-validation` extra and a two-page synthetic PDF test for QR decoding, size, placement, and repetition. Centralize QR print settings and update conformity guidance to leave Bench validation and DGII acceptance pending. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: preserve QR print size and placement in PDFs&#10;&#10;Reset the HTML body margin and render the synthetic PDF test with smart shrinking disabled and explicit A4 margins. Record the verified QR geometry and decoding while leaving DGII acceptance pending, and update the module-layout assertion to use the configured quiet-zone value." />
     <MESSAGE value="fix: use Letter paper for e-CF print representations&#10;&#10;Update QR PDF tests to verify Letter dimensions. Expand the README’s type-by-type conformity matrix and document DGII’s guidance that does not mandate A4; align the implementation skill with these clarifications." />
@@ -633,7 +632,8 @@
     <MESSAGE value="feat: add native e-CF note printing&#10;&#10;Open ERPNext’s native print view after successful Desk submissions and add type-validated RI formats for sales and purchase credit/debit notes. Update print-format fixtures, installation checks, translations, documentation, regression tests, and IDE workspace metadata." />
     <MESSAGE value="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions." />
     <MESSAGE value="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata." />
+    <MESSAGE value="feat: name invoice PDFs with their e-NCF&#10;&#10;Use the associated e-NCF for native Sales and Purchase Invoice PDF filenames, falling back to the ERPNext name when unavailable without changing printed content. Generate POS invoice QR codes as PNGs, add regression coverage and document the behavior, and refresh IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: name invoice PDFs with their e-NCF&#10;&#10;Use the associated e-NCF for native Sales and Purchase Invoice PDF filenames, falling back to the ERPNext name when unavailable without changing printed content. Generate POS invoice QR codes as PNGs, add regression coverage and document the behavior, and refresh IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

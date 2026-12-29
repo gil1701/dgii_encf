@@ -407,6 +407,51 @@ class PublicPOSIntegrationAPITests(unittest.TestCase):
             },
         )
 
+    def test_sales_invoice_ecf_numbers_are_returned_in_one_profile_scoped_batch(self):
+        fake = fake_frappe()
+        fake.get_all.return_value = [
+            Record(name="POS-INV-1", dgii_ecf_type="31", dgii_encf="E310000000001"),
+            Record(name="POS-INV-2", dgii_ecf_type="", dgii_encf=""),
+        ]
+
+        with (
+            patch.object(v1, "frappe", fake),
+            patch.object(v1, "_assert_pos_profile_read_access") as assert_profile_access,
+        ):
+            result = v1.get_sales_invoice_ecf_numbers(
+                ["POS-INV-1", "POS-INV-2", "POS-INV-1"], pos_profile="POS-TEST"
+            )
+
+        assert_profile_access.assert_called_once_with("POS-TEST")
+        fake.get_all.assert_called_once_with(
+            "Sales Invoice",
+            filters={"name": ["in", ["POS-INV-1", "POS-INV-2"]], "pos_profile": "POS-TEST"},
+            fields=["name", "dgii_ecf_type", "dgii_encf"],
+            limit_page_length=100,
+        )
+        self.assertEqual(result, {"POS-INV-1": "E310000000001"})
+
+    def test_sales_invoice_ecf_numbers_require_read_permission_without_pos_profile(self):
+        fake = fake_frappe()
+        fake.has_permission.return_value = False
+
+        with (
+            patch.object(v1, "frappe", fake),
+            self.assertRaises(PermissionError),
+        ):
+            v1.get_sales_invoice_ecf_numbers(["POS-INV-1"])
+
+        fake.get_all.assert_not_called()
+
+    def test_sales_invoice_ecf_numbers_reject_more_than_one_page(self):
+        fake = fake_frappe()
+
+        with (
+            patch.object(v1, "frappe", fake),
+            self.assertRaisesRegex(ValueError, "At most 100 invoice names"),
+        ):
+            v1.get_sales_invoice_ecf_numbers([f"POS-INV-{index}" for index in range(101)])
+
 
 if __name__ == "__main__":
     unittest.main()
