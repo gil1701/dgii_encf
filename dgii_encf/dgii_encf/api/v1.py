@@ -510,6 +510,46 @@ def get_sales_invoice_receipt_metadata(invoice_name):
     }
 
 
+def get_sales_invoice_ecf_numbers(invoice_names, pos_profile=None):
+    """Return e-NCF numbers for a bounded set of readable POS invoices."""
+    if isinstance(invoice_names, str):
+        invoice_names = [invoice_names]
+    elif not isinstance(invoice_names, (list, tuple, set)):
+        frappe.throw(_("Invoice names must be a list."), frappe.ValidationError)
+
+    names = list(
+        dict.fromkeys(str(name).strip() for name in invoice_names if name and str(name).strip())
+    )
+    if len(names) > 100:
+        frappe.throw(_("At most 100 invoice names can be requested at once."), frappe.ValidationError)
+    if not names:
+        return {}
+
+    meta = frappe.get_meta("Sales Invoice")
+    if not meta.has_field("dgii_ecf_type") or not meta.has_field("dgii_encf"):
+        return {}
+
+    filters = {"name": ["in", names]}
+    if pos_profile:
+        _assert_pos_profile_read_access(pos_profile)
+        filters["pos_profile"] = pos_profile
+    else:
+        for name in names:
+            _assert_source_read_permission("Sales Invoice", name)
+
+    invoices = frappe.get_all(
+        "Sales Invoice",
+        filters=filters,
+        fields=["name", "dgii_ecf_type", "dgii_encf"],
+        limit_page_length=100,
+    )
+    return {
+        invoice.name: invoice.dgii_encf
+        for invoice in invoices
+        if invoice.get("dgii_ecf_type") and invoice.get("dgii_encf")
+    }
+
+
 @frappe.whitelist()
 def get_sales_invoice_qr(invoice_name):
     """Return validated DGII QR data from a signed and accepted e-CF."""

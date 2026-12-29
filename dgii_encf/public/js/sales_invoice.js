@@ -1,5 +1,7 @@
 frappe.ui.form.on("Sales Invoice", {
 	onload(frm) {
+	install_sales_invoice_due_date_hide_trace(frm);
+		ensure_sales_invoice_due_date_visible(frm);
 		set_default_credit_note_ecf_type(frm);
 		set_ecf_note_reference_query(frm);
 		ensure_native_return_outstanding_control_visible(frm);
@@ -33,6 +35,7 @@ frappe.ui.form.on("Sales Invoice", {
 		}
 	},
 	refresh(frm) {
+		ensure_sales_invoice_due_date_visible(frm);
 		set_default_credit_note_ecf_type(frm);
 		ensure_draft_note_tables_editable(frm);
 		ensure_native_return_outstanding_control_visible(frm);
@@ -42,10 +45,71 @@ frappe.ui.form.on("Sales Invoice", {
 		setTimeout(() => set_ecf_credit_note_action_label(frm), 0);
 	},
 	onload_post_render(frm) {
+		install_sales_invoice_due_date_hide_trace(frm);
+		ensure_sales_invoice_due_date_visible(frm);
 		ensure_draft_note_tables_editable(frm);
 		ensure_native_return_outstanding_control_visible(frm);
 	},
 });
+
+function ensure_sales_invoice_due_date_visible(frm) {
+	if (!frm.fields_dict?.due_date) return;
+
+	frm.set_df_property("due_date", "hidden", 0);
+	frm.refresh_field("due_date");
+}
+
+function install_sales_invoice_due_date_hide_trace(frm) {
+	const field = frm.fields_dict?.due_date;
+	if (!field || frm._dgii_due_date_hide_trace_installed) return;
+
+	frm._dgii_due_date_hide_trace_installed = true;
+	const original_set_df_property = frm.set_df_property;
+	if (typeof original_set_df_property === "function") {
+		frm.set_df_property = function (fieldname, property, value, ...args) {
+			if (fieldname === "due_date" && property === "hidden") {
+				if (cint(value)) {
+					record_sales_invoice_due_date_hide(frm, field, "frm.set_df_property");
+				} else {
+					field._dgii_due_date_hide_trace_recorded = false;
+				}
+			}
+			return original_set_df_property.call(this, fieldname, property, value, ...args);
+		};
+	}
+
+	const original_toggle = field.toggle;
+	if (typeof original_toggle === "function") {
+		field.toggle = function (...args) {
+			const result = original_toggle.apply(this, args);
+			const hidden = Boolean(
+				this.df?.hidden ||
+				this.$wrapper?.hasClass?.("hide-control") ||
+				this.wrapper?.classList?.contains("hide-control")
+			);
+			if (hidden) {
+				record_sales_invoice_due_date_hide(frm, field, "due_date field.toggle");
+			} else {
+				field._dgii_due_date_hide_trace_recorded = false;
+			}
+			return result;
+		};
+	}
+}
+
+function record_sales_invoice_due_date_hide(frm, field, source) {
+	if (field._dgii_due_date_hide_trace_recorded) return;
+
+	field._dgii_due_date_hide_trace_recorded = true;
+	const stack = new Error(`due_date hide captured at ${source}`).stack || "Call stack unavailable";
+	field.$wrapper?.attr?.("data-dgii-due-date-hide-stack", stack);
+	if (field.wrapper?.setAttribute) {
+		field.wrapper.setAttribute("data-dgii-due-date-hide-stack", stack);
+	}
+	if (typeof console !== "undefined" && typeof console.warn === "function") {
+		console.warn("[dgii_encf] Sales Invoice due_date hide call stack:\n" + stack);
+	}
+}
 
 function set_ecf_credit_note_action_label(frm) {
 	if (!frm.page?.wrapper) return;

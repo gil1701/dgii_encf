@@ -1,4 +1,7 @@
 frappe.ui.form.on("Purchase Invoice", {
+	onload(frm) {
+		ensure_purchase_invoice_due_date_visible(frm);
+	},
 	company(frm) {
 		refresh_purchase_invoice_ecf_controls(frm);
 	},
@@ -18,10 +21,21 @@ frappe.ui.form.on("Purchase Invoice", {
 		query_purchase_invoice_received_ecf_status(frm);
 	},
 	refresh(frm) {
+		ensure_purchase_invoice_due_date_visible(frm);
 		refresh_purchase_invoice_ecf_controls(frm);
 		update_purchase_invoice_supplier_ecf_options(frm);
 	},
+	onload_post_render(frm) {
+		ensure_purchase_invoice_due_date_visible(frm);
+	},
 });
+
+function ensure_purchase_invoice_due_date_visible(frm) {
+	if (!frm.fields_dict?.due_date) return;
+
+	frm.set_df_property("due_date", "hidden", 0);
+	frm.refresh_field("due_date");
+}
 
 const PURCHASE_INVOICE_SUPPLIER_ECF_TYPES = [
 	"",

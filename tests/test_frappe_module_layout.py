@@ -1148,6 +1148,26 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         self.assertIn('grid.df.cannot_delete_rows = 0;', sales_script)
         self.assertIn('grid.refresh();', sales_script)
 
+    def test_sales_invoice_due_date_is_restored_for_pos_and_standard_forms(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        sales_script = (app_package / "public/js/sales_invoice.js").read_text(encoding="utf-8")
+
+        self.assertIn("ensure_sales_invoice_due_date_visible(frm)", sales_script)
+        self.assertEqual(sales_script.count("ensure_sales_invoice_due_date_visible(frm);"), 3)
+        self.assertIn('frm.set_df_property("due_date", "hidden", 0)', sales_script)
+        self.assertIn('frm.refresh_field("due_date")', sales_script)
+        self.assertNotIn('frm.set_value("due_date"', sales_script)
+
+    def test_purchase_invoice_due_date_is_restored_without_changing_its_value(self):
+        app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
+        purchase_script = (app_package / "public/js/purchase_invoice.js").read_text(encoding="utf-8")
+
+        self.assertIn("ensure_purchase_invoice_due_date_visible(frm)", purchase_script)
+        self.assertEqual(purchase_script.count("ensure_purchase_invoice_due_date_visible(frm);"), 3)
+        self.assertIn('frm.set_df_property("due_date", "hidden", 0)', purchase_script)
+        self.assertIn('frm.refresh_field("due_date")', purchase_script)
+        self.assertNotIn('frm.set_value("due_date"', purchase_script)
+
     def test_sales_invoice_native_return_and_date_fields_precede_dgii_fields(self):
         app_package = Path(__file__).resolve().parents[1] / "dgii_encf"
         custom_fields = json.loads(

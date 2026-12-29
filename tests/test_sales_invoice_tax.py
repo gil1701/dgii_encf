@@ -204,19 +204,59 @@ class SalesInvoiceTaxTests(unittest.TestCase):
 
     @patch(
         "dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax._load_sales_tax_template",
+        return_value=[{"account_head": "ITBIS - IE", "charge_type": "On Net Total"}],
+    )
+    def test_type_44_clears_a_sales_template_that_contains_only_itbis(self, load_template):
+        invoice = {
+            "dgii_ecf_type": "44",
+            "taxes_and_charges": "ITBIS 18% (Ventas) - IE",
+            "taxes": [],
+            "items": [{"item_tax_template": "", "item_tax_rate": "{}"}],
+        }
+
+        changed = exempt_sales_invoice_for_ecf_44(invoice)
+
+        self.assertTrue(changed)
+        self.assertEqual(invoice["taxes_and_charges"], "")
+        self.assertEqual(invoice["taxes"], [])
+        self.assertEqual(invoice["items"][0]["item_tax_rate"], "{}")
+        load_template.assert_called_once_with("ITBIS 18% (Ventas) - IE")
+
+    @patch(
+        "dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax._load_sales_tax_template",
         return_value=[{"account_head": "ITBIS - IE"}],
     )
-    def test_empty_tax_table_cannot_reload_itbis_from_sales_tax_template(self, load_template):
+    def test_type_44_clears_sales_template_with_only_itbis(self, load_template):
         for taxes in ([], [{"account_head": "ITBIS - IE"}]):
             with self.subTest(taxes=taxes):
                 invoice = {
                     "dgii_ecf_type": "44", "taxes_and_charges": "Plantilla ventas",
                     "taxes": deepcopy(taxes), "items": [],
                 }
-                original = deepcopy(invoice)
-                with self.assertRaisesRegex(ValueError, "Plantilla ventas"):
-                    exempt_sales_invoice_for_ecf_44(invoice)
-                self.assertEqual(invoice, original)
+                self.assertTrue(exempt_sales_invoice_for_ecf_44(invoice))
+                self.assertEqual(invoice["taxes_and_charges"], "")
+                self.assertEqual(invoice["taxes"], [])
+
+    @patch(
+        "dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax._load_sales_tax_template",
+        return_value=[
+            {"account_head": "ITBIS - IE", "charge_type": "On Net Total"},
+            {"account_head": "ISC - IE", "charge_type": "On Net Total"},
+        ],
+    )
+    def test_type_44_rejects_mixed_sales_template_without_changing_invoice(self, load_template):
+        invoice = {
+            "dgii_ecf_type": "44",
+            "taxes_and_charges": "Plantilla mixta",
+            "taxes": [],
+            "items": [],
+        }
+        original = deepcopy(invoice)
+
+        with self.assertRaisesRegex(ValueError, "Plantilla mixta"):
+            exempt_sales_invoice_for_ecf_44(invoice)
+
+        self.assertEqual(invoice, original)
 
     @patch(
         "dgii_encf.dgii_encf.doctype.ecf_sequence.sales_invoice_tax._load_sales_tax_template",

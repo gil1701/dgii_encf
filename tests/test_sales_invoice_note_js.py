@@ -14,11 +14,13 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 (async () => {
 const handlers = {};
+const dueDateHideTraces = [];
 const context = {
 	frappe: {
 		ui: { form: { on(doctype, events) { handlers[doctype] = events; } } },
 		get_doc() { return undefined; },
 	},
+	console: { warn(message) { dueDateHideTraces.push(message); } },
 	cint(value) { return Number(value) || 0; },
 	__: (value) => value,
 };
@@ -97,6 +99,41 @@ async function verify_note_row_removal(noteFlags, activateNoteHandler) {
 	{ is_return: 1, is_debit_note: 0 },
 	(frm) => handlers["Sales Invoice"].is_return(frm)
 );
+
+for (const isPos of [0, 1]) {
+	const dueDateForm = {
+		doc: { docstatus: 0, is_pos: isPos, is_return: 0, is_debit_note: 0 },
+		fields_dict: {
+			due_date: {
+				df: { hidden: 1 },
+				$wrapper: {
+					attributes: {},
+					attr(name, value) {
+						this.attributes[name] = value;
+					},
+				},
+			},
+		},
+		set_df_property(fieldname, property, value) {
+			this.fields_dict[fieldname].df[property] = value;
+		},
+		refresh_field() {},
+	};
+	handlers["Sales Invoice"].onload_post_render(dueDateForm);
+	assert.equal(
+		dueDateForm.fields_dict.due_date.df.hidden,
+		0,
+			`due_date should be visible for ${isPos ? "POS" : "standard"} sales invoices`
+	);
+	const tracesBeforeHide = dueDateHideTraces.length;
+	dueDateForm.set_df_property("due_date", "hidden", 1);
+	assert.equal(dueDateHideTraces.length, tracesBeforeHide + 1);
+	assert.match(dueDateHideTraces.at(-1), /due_date hide captured at frm\.set_df_property/);
+	assert.match(
+		dueDateForm.fields_dict.due_date.$wrapper.attributes["data-dgii-due-date-hide-stack"],
+		/due_date hide captured at frm\.set_df_property/
+	);
+}
 
 const modificationForm = {
 	doc: { dgii_ecf_type: "33", dgii_modification_code: "3" },

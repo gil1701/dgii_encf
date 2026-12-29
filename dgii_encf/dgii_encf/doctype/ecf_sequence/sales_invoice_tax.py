@@ -39,17 +39,21 @@ def _exempt_sales_invoice_for_ecf_44(invoice):
 
     _validate_tax_references(taxes, removed_positions)
     sales_template = _get(invoice, "taxes_and_charges")
+    clear_sales_template = False
     if not remaining_taxes and sales_template:
-        if any(
-            not _is_withholding(tax) and (
+        template_taxes = list(_load_sales_tax_template(sales_template))
+        template_itbis_taxes = [
+            tax for tax in template_taxes
+            if not _is_withholding(tax) and (
                 _is_itbis_name(_get(tax, "account_head")) or _is_itbis_name(_get(tax, "description"))
             )
-            for tax in _load_sales_tax_template(sales_template)
-        ):
+        ]
+        if template_itbis_taxes and len(template_itbis_taxes) != len(template_taxes):
             raise _ECF44TaxError(
-                f"La plantilla de impuestos {sales_template} puede reponer ITBIS; "
+                f"La plantilla de impuestos {sales_template} mezcla ITBIS con otros cargos; "
                 "seleccione una plantilla compatible con el e-CF 44."
             )
+        clear_sales_template = bool(template_itbis_taxes)
 
     item_changes = []
     for item in _get(invoice, "items") or []:
@@ -87,6 +91,10 @@ def _exempt_sales_invoice_for_ecf_44(invoice):
         for index, tax in enumerate(remaining_taxes, 1):
             if _get(tax, "idx") is not None:
                 _set(tax, "idx", index)
+
+    if clear_sales_template:
+        _set(invoice, "taxes_and_charges", "")
+        changed = True
 
     for item, clear_template, tax_rates, exempt_tax_rates in item_changes:
         if clear_template:
