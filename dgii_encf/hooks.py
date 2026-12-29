@@ -172,6 +172,7 @@ override_whitelisted_methods = {
     "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry": (
         "dgii_encf.dgii_encf.dunning_integration.get_payment_entry"
     ),
+    "frappe.utils.print_format.download_pdf": "dgii_encf.dgii_encf.pdf_download.download_pdf",
 }
 
 scheduler_events = {

@@ -516,6 +516,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
             "dgii_encf.dgii_encf.dunning_integration.get_payment_entry",
         )
         self.assertEqual(
+            hook_values["override_whitelisted_methods"]["frappe.utils.print_format.download_pdf"],
+            "dgii_encf.dgii_encf.pdf_download.download_pdf",
+        )
+        self.assertEqual(
             hook_values["doc_events"]["Item"]["before_validate"],
             "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.ensure_default_item_tax_templates_for_item",
         )

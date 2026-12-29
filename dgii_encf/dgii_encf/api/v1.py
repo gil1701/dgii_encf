@@ -530,7 +530,7 @@ def get_sales_invoice_qr(invoice_name):
 
     from dgii_encf.dgii_encf.doctype.ecf_document.printing import (
         DGII_ENVIRONMENTS,
-        _make_qr_svg_data_uri,
+        _make_qr_png_data_uri,
         build_dgii_qr_url,
         extract_ecf_print_data,
     )
@@ -591,7 +591,7 @@ def get_sales_invoice_qr(invoice_name):
                 security_code=data["security_code"],
                 currency=ecf.currency or "DOP",
             )
-            qr_data_uri = _make_qr_svg_data_uri(qr_url)
+            qr_data_uri = _make_qr_png_data_uri(qr_url)
         except ValueError as error:
             frappe.throw(_(str(error)), frappe.ValidationError)
         return {

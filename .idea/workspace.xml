@@ -14,14 +14,10 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/api/v1.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/api/v1.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_pos_ecf_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_pos_ecf_api.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -50,23 +46,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000004773939644" />
-      <entry key="MS500" value="1.0742755828755512" />
-      <entry key="S2" value="2.4111757156119245" />
-      <entry key="S5" value="5.419901974957668" />
-      <entry key="S10" value="10.450552609825522" />
-      <entry key="S30" value="25.377387115095818" />
-      <entry key="S60" value="36.81202803518074" />
-      <entry key="M2" value="45.977827639762445" />
-      <entry key="M5" value="53.22082859495529" />
-      <entry key="M10" value="56.02073678051362" />
-      <entry key="M15" value="57.208110843056126" />
-      <entry key="M30" value="61.888489359807316" />
-      <entry key="H1" value="87.17527801064195" />
-      <entry key="H2" value="182.90789618789154" />
-      <entry key="H4" value="373.83355762661233" />
-      <entry key="D1" value="1501.2745335943143" />
-      <entry key="W1" value="7394.188501090702" />
+      <entry key="MS100" value="1.0000338613730488" />
+      <entry key="MS500" value="1.1276265157133991" />
+      <entry key="S2" value="1.597702934040142" />
+      <entry key="S5" value="1.8206812782837392" />
+      <entry key="S10" value="2.1649527635189516" />
+      <entry key="S30" value="6.508160604248039" />
+      <entry key="S60" value="12.220767342322928" />
+      <entry key="M2" value="18.055749579945065" />
+      <entry key="M5" value="26.042283436821183" />
+      <entry key="M10" value="32.06142149536045" />
+      <entry key="M15" value="34.972049617217905" />
+      <entry key="M30" value="38.55458314557043" />
+      <entry key="H1" value="40.71878732028847" />
+      <entry key="H2" value="46.90327115988011" />
+      <entry key="H4" value="106.46500236768233" />
+      <entry key="D1" value="1236.8218970617493" />
+      <entry key="W1" value="7287.599280390522" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -80,31 +76,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="4.063582745286033E-218" />
-      <entry key="H1" value="2.8508172492349653E-109" />
-      <entry key="H2" value="7.550916075608228E-55" />
-      <entry key="H4" value="1.2288950889348468E-27" />
-      <entry key="D1" value="5.8314621751128844E-5" />
-      <entry key="W1" value="0.449921530837367" />
+      <entry key="M30" value="1.0339460571827206E-226" />
+      <entry key="H1" value="1.4380161542814402E-113" />
+      <entry key="H2" value="5.362864657371647E-57" />
+      <entry key="H4" value="1.0356509440166702E-28" />
+      <entry key="D1" value="3.86124384574481E-5" />
+      <entry key="W1" value="0.4241877981932027" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9592645772684357" />
-      <entry key="MS500" value="1.0653372559759406" />
-      <entry key="S2" value="2.405705792371181" />
-      <entry key="S5" value="5.414861988998228" />
-      <entry key="S10" value="10.445887930064117" />
-      <entry key="S30" value="25.37391523241863" />
-      <entry key="S60" value="36.80958484123404" />
-      <entry key="M2" value="45.97632494172926" />
-      <entry key="M5" value="53.22013896819311" />
-      <entry key="M10" value="56.02037482412175" />
-      <entry key="M15" value="57.207864248850164" />
-      <entry key="M30" value="61.888353003036336" />
-      <entry key="H1" value="87.1751760845243" />
-      <entry key="H2" value="182.90778383589102" />
-      <entry key="H4" value="373.8334394320985" />
-      <entry key="D1" value="1501.2745077282816" />
-      <entry key="W1" value="7394.638358696423" />
+      <entry key="MS100" value="0.9592957131034578" />
+      <entry key="MS500" value="1.1175861744953832" />
+      <entry key="S2" value="1.5935577581894347" />
+      <entry key="S5" value="1.818715224228452" />
+      <entry key="S10" value="2.163766526831003" />
+      <entry key="S30" value="6.50689638872586" />
+      <entry key="S60" value="12.21953795019748" />
+      <entry key="M2" value="18.05478052933919" />
+      <entry key="M5" value="26.04157760399058" />
+      <entry key="M10" value="32.06091045434931" />
+      <entry key="M15" value="34.971654124134574" />
+      <entry key="M30" value="38.55435060946256" />
+      <entry key="H1" value="40.71866053266214" />
+      <entry key="H2" value="46.903201210531854" />
+      <entry key="H4" value="106.46494672047994" />
+      <entry key="D1" value="1236.821862650736" />
+      <entry key="W1" value="7288.023404859243" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -132,7 +128,7 @@
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
     "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.air.settings.ai.providers"
+    "settings.editor.selected.configurable": "preferences.pluginManager"
   }
 }]]></component>
   <component name="RecentsManager">
@@ -211,15 +207,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="72448000" />
-    </task>
-    <task id="LOCAL-00020" summary="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
-      <option name="closed" value="true" />
-      <created>1796839061276</created>
-      <option name="number" value="00020" />
-      <option name="presentableId" value="LOCAL-00020" />
-      <option name="project" value="LOCAL" />
-      <updated>1796839061276</updated>
+      <workItem from="1798368094244" duration="83341000" />
     </task>
     <task id="LOCAL-00021" summary="fix: use native withholding data for e-CF reporting&#10;&#10;Use ERPNext withholding classifications and allocations in e-CF generation and IR-17 reporting; add native withholding fields to tax rows and update tax integration, XML generation, payment withholding, simulator, and related tests. Allow purchase invoices to differ from received e-CF totals while retaining numeric validation. Update Spanish labels, translations, and user messages, and document the changes in README.md; refresh IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <option name="closed" value="true" />
@@ -605,14 +593,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798486227387</updated>
     </task>
-    <option name="localTasksCounter" value="69" />
+    <task id="LOCAL-00069" summary="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798504143570</created>
+      <option name="number" value="00069" />
+      <option name="presentableId" value="LOCAL-00069" />
+      <option name="project" value="LOCAL" />
+      <updated>1798504143570</updated>
+    </task>
+    <option name="localTasksCounter" value="70" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="docs: add DGII implementation skill and follow-up guidance&#10;&#10;Document open conformity checks and automation boundaries in the README, and add plans for reusable implementation guidance and clean-site installation verification. Refresh IDE workspace metadata." />
     <MESSAGE value="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
     <MESSAGE value="  &#10;test: validate long e-CF QR codes in printed PDFs&#10;&#10;Add an optional `qr-pdf-validation` extra and a two-page synthetic PDF test for QR decoding, size, placement, and repetition. Centralize QR print settings and update conformity guidance to leave Bench validation and DGII acceptance pending. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: preserve QR print size and placement in PDFs&#10;&#10;Reset the HTML body margin and render the synthetic PDF test with smart shrinking disabled and explicit A4 margins. Record the verified QR geometry and decoding while leaving DGII acceptance pending, and update the module-layout assertion to use the configured quiet-zone value." />
@@ -637,7 +632,8 @@
     <MESSAGE value="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
     <MESSAGE value="feat: add native e-CF note printing&#10;&#10;Open ERPNext’s native print view after successful Desk submissions and add type-validated RI formats for sales and purchase credit/debit notes. Update print-format fixtures, installation checks, translations, documentation, regression tests, and IDE workspace metadata." />
     <MESSAGE value="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions." />
+    <MESSAGE value="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: add versioned POS e-CF integration API&#10;&#10;Centralize POS fiscal capabilities, invoice preparation and reconciliation, note defaults, and receipt/QR status access in API v1; keep POSNext optional and document the integration contract. Prepare sales-note drafts without inherited lines while preserving fiscal references. Make uninstall audit row conversion tolerate non-callable `as_dict` attributes, with regression coverage and refreshed workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

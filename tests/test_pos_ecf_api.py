@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -324,6 +325,87 @@ class PublicPOSIntegrationAPITests(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "debe contener identificación fiscal"),
         ):
             v1.prepare_ecf_note_document(document)
+
+    def test_sales_invoice_qr_uses_png_builder_after_signed_xml_validation(self):
+        fake = fake_frappe()
+        ecf = Record(
+            name="ECF-TEST-1",
+            signed_xml="/private/files/signed-ecf.xml",
+            dgii_environment="TesteCF",
+            ecf_type="31",
+            encf="E310000000001",
+            buyer_foreign_id=None,
+            buyer_rnc="131234567",
+            company="Company",
+            issue_date="2026-01-01",
+            grand_total=118,
+            currency="DOP",
+        )
+        signed_file = SimpleNamespace(is_private=1, get_content=Mock(return_value=b"<ECF/>"))
+        fake.get_all.return_value = [Record(name=ecf.name, dgii_status="Aceptado", track_id=None)]
+        fake.get_doc = Mock(side_effect=[ecf, signed_file])
+        fake.db.get_value.side_effect = lambda doctype, *args, **kwargs: {
+            "File": "FILE-TEST-1",
+            "Company": "001234567",
+        }.get(doctype)
+
+        print_data = {
+            "ecf_type": "31",
+            "issuer": {"tax_id": "001234567"},
+            "buyer": {"tax_id": "131234567"},
+            "encf": "E310000000001",
+            "issue_date": "01-01-2026",
+            "totals": {"MontoTotal": "118.00"},
+            "signature_datetime": "01-01-2026 10:00:00",
+            "security_code": "AbC123",
+        }
+        qr_url = "https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF=E310000000001"
+        qr_data_uri = "data:image/png;base64,cG5n"
+
+        with (
+            patch.object(v1, "frappe", fake),
+            patch.object(v1, "_has_doctype", return_value=True),
+            patch.object(v1, "getdate", return_value=date(2026, 1, 1)),
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.schema_validation.validate_ecf_xml"
+            ) as validate_xml,
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.signing.verify_xml_signature"
+            ) as verify_signature,
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.printing.extract_ecf_print_data",
+                return_value=print_data,
+            ),
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.printing.build_dgii_qr_url",
+                return_value=qr_url,
+            ),
+            patch(
+                "dgii_encf.dgii_encf.doctype.ecf_document.printing._make_qr_png_data_uri",
+                return_value=qr_data_uri,
+            ) as make_qr,
+        ):
+            result = v1.get_sales_invoice_qr("SINV-TEST-1")
+
+        validate_xml.assert_called_once_with(
+            b"<ECF/>",
+            "31",
+            "E310000000001",
+            expected_rnc_emisor="001234567",
+            expected_rnc_comprador="131234567",
+            expected_issue_date="01-01-2026",
+            expected_total=118,
+        )
+        verify_signature.assert_called_once_with(b"<ECF/>")
+        make_qr.assert_called_once_with(qr_url)
+        self.assertEqual(
+            result,
+            {
+                "qr_data_uri": qr_data_uri,
+                "security_code": "AbC123",
+                "signature_datetime": "01-01-2026 10:00:00",
+            },
+        )
 
 
 if __name__ == "__main__":
