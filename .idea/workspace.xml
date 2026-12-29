@@ -14,28 +14,14 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add native e-CF note printing&#10;&#10;Open ERPNext’s native print view after successful Desk submissions and add type-validated RI formats for sales and purchase credit/debit notes. Update print-format fixtures, installation checks, translations, documentation, regression tests, and IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-ecf-lifecycle/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-ecf-lifecycle/SKILL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/skills/dgii-encf-implementations/SKILL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note_utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/credit_note_utils.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/debit_note_utils.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/printing.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_sequence/generation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/fixtures/print_format.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/public/js/sales_invoice.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_printing.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_sequence_printing.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_sequence_printing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_fiscal_report_source_overrides.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_installation_verification.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_installation_verification.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_sales_credit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_credit_note.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_sales_debit_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_debit_note.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_sales_invoice_note.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -64,23 +50,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1005191595874193" />
-      <entry key="MS500" value="2.0735471203986826" />
-      <entry key="S2" value="4.2189126005666235" />
-      <entry key="S5" value="8.022062935851434" />
-      <entry key="S10" value="12.207404228652946" />
-      <entry key="S30" value="17.71244142603464" />
-      <entry key="S60" value="19.688958439575213" />
-      <entry key="M2" value="20.798910785176343" />
-      <entry key="M5" value="21.569940593362862" />
-      <entry key="M10" value="25.258894578440877" />
-      <entry key="M15" value="35.64564964904322" />
-      <entry key="M30" value="79.88541766798814" />
-      <entry key="H1" value="155.08125849506348" />
-      <entry key="H2" value="251.2135996645295" />
-      <entry key="H4" value="367.46873264993627" />
-      <entry key="D1" value="1318.635535554036" />
-      <entry key="W1" value="7142.9073133772745" />
+      <entry key="MS100" value="1.0000004773939644" />
+      <entry key="MS500" value="1.0742755828755512" />
+      <entry key="S2" value="2.4111757156119245" />
+      <entry key="S5" value="5.419901974957668" />
+      <entry key="S10" value="10.450552609825522" />
+      <entry key="S30" value="25.377387115095818" />
+      <entry key="S60" value="36.81202803518074" />
+      <entry key="M2" value="45.977827639762445" />
+      <entry key="M5" value="53.22082859495529" />
+      <entry key="M10" value="56.02073678051362" />
+      <entry key="M15" value="57.208110843056126" />
+      <entry key="M30" value="61.888489359807316" />
+      <entry key="H1" value="87.17527801064195" />
+      <entry key="H2" value="182.90789618789154" />
+      <entry key="H4" value="373.83355762661233" />
+      <entry key="D1" value="1501.2745335943143" />
+      <entry key="W1" value="7394.188501090702" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -94,31 +80,31 @@
       <entry key="M5" value="0.0" />
       <entry key="M10" value="0.0" />
       <entry key="M15" value="0.0" />
-      <entry key="M30" value="7.611323984882514E-215" />
-      <entry key="H1" value="1.2338004616256662E-107" />
-      <entry key="H2" value="4.967494770714202E-54" />
-      <entry key="H4" value="3.1519817646443815E-27" />
-      <entry key="D1" value="6.822689561242684E-5" />
-      <entry key="W1" value="0.4601257221806008" />
+      <entry key="M30" value="4.063582745286033E-218" />
+      <entry key="H1" value="2.8508172492349653E-109" />
+      <entry key="H2" value="7.550916075608228E-55" />
+      <entry key="H4" value="1.2288950889348468E-27" />
+      <entry key="D1" value="5.8314621751128844E-5" />
+      <entry key="W1" value="0.449921530837367" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0489224477438606" />
-      <entry key="MS500" value="2.0533263118879646" />
-      <entry key="S2" value="4.2081077313701085" />
-      <entry key="S5" value="8.013109467785076" />
-      <entry key="S10" value="12.200085256050611" />
-      <entry key="S30" value="17.708687933129294" />
-      <entry key="S60" value="19.686840342199062" />
-      <entry key="M2" value="20.797783501460692" />
-      <entry key="M5" value="21.56947135455692" />
-      <entry key="M10" value="25.2586336647626" />
-      <entry key="M15" value="35.64542779314555" />
-      <entry key="M30" value="79.88520075428404" />
-      <entry key="H1" value="155.0810531644415" />
-      <entry key="H2" value="251.213430830179" />
-      <entry key="H4" value="367.4686074373223" />
-      <entry key="D1" value="1318.6355272101914" />
-      <entry key="W1" value="7143.367376719079" />
+      <entry key="MS100" value="0.9592645772684357" />
+      <entry key="MS500" value="1.0653372559759406" />
+      <entry key="S2" value="2.405705792371181" />
+      <entry key="S5" value="5.414861988998228" />
+      <entry key="S10" value="10.445887930064117" />
+      <entry key="S30" value="25.37391523241863" />
+      <entry key="S60" value="36.80958484123404" />
+      <entry key="M2" value="45.97632494172926" />
+      <entry key="M5" value="53.22013896819311" />
+      <entry key="M10" value="56.02037482412175" />
+      <entry key="M15" value="57.207864248850164" />
+      <entry key="M30" value="61.888353003036336" />
+      <entry key="H1" value="87.1751760845243" />
+      <entry key="H2" value="182.90778383589102" />
+      <entry key="H4" value="373.8334394320985" />
+      <entry key="D1" value="1501.2745077282816" />
+      <entry key="W1" value="7394.638358696423" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -225,15 +211,7 @@
       <workItem from="1797937325071" duration="38715000" />
       <workItem from="1798103222899" duration="18632000" />
       <workItem from="1798203239035" duration="15899000" />
-      <workItem from="1798368094244" duration="57609000" />
-    </task>
-    <task id="LOCAL-00019" summary="feat: integrate ERPNext tax templates with DGII e-CF&#10;&#10;Move DGII tax indicators to Item Tax Templates, create and map company templates, and apply item tax defaults.  &#10;Reconcile native purchase withholding with gross e-CF totals and payment values for types 41 and 47.  &#10;Document ERPNext tax setup and the Frappe Flow implementation guide; add tax integration coverage and update IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
-      <option name="closed" value="true" />
-      <created>1796817514594</created>
-      <option name="number" value="00019" />
-      <option name="presentableId" value="LOCAL-00019" />
-      <option name="project" value="LOCAL" />
-      <updated>1796817514594</updated>
+      <workItem from="1798368094244" duration="72448000" />
     </task>
     <task id="LOCAL-00020" summary="fix: exclude matching amended purchase invoice ancestors&#10;&#10;Exclude matching cancelled ancestors when checking purchase e-CF duplicates, and cover amendment chains and active-source rejection in `tests/test_purchase_invoice_amendment.py`. Update `.idea/workspace.xml` workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <option name="closed" value="true" />
@@ -619,15 +597,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798461280225</updated>
     </task>
-    <option name="localTasksCounter" value="68" />
+    <task id="LOCAL-00068" summary="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions.">
+      <option name="closed" value="true" />
+      <created>1798486227386</created>
+      <option name="number" value="00068" />
+      <option name="presentableId" value="LOCAL-00068" />
+      <option name="project" value="LOCAL" />
+      <updated>1798486227387</updated>
+    </task>
+    <option name="localTasksCounter" value="69" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="docs: add official DGII e-CF reference documents&#10;&#10;Add technical emitter, integration standards, e-CF technical report, and contingency guide PDFs. Refresh IDE workspace metadata." />
-    <MESSAGE value="feat: harden DGII certificate and delivery controls&#10;&#10;Validate certificate holder identity and contingency replacement context. Reuse pooled HTTP sessions with DGII rate limiting, and cap automatic submission retries and status checks with manual-review escalation.&#10;&#10;Enforce e-CF line limits when printing, backfill retry escalation fields, and update implementation and testing guides." />
     <MESSAGE value="docs: add DGII implementation skill and follow-up guidance&#10;&#10;Document open conformity checks and automation boundaries in the README, and add plans for reusable implementation guidance and clean-site installation verification. Refresh IDE workspace metadata." />
     <MESSAGE value="docs: document DGII conformity limits and coverage&#10;&#10;Expand the README with a traceable e-CF type and operation matrix, current test coverage, and open questions on certificate trust, type 32 line limits, and QR validation. Align the implementation skill with these safeguards and pending confirmations." />
     <MESSAGE value="  &#10;test: validate long e-CF QR codes in printed PDFs&#10;&#10;Add an optional `qr-pdf-validation` extra and a two-page synthetic PDF test for QR decoding, size, placement, and repetition. Centralize QR print settings and update conformity guidance to leave Bench validation and DGII acceptance pending. Refresh IDE workspace metadata." />
@@ -651,7 +635,9 @@
     <MESSAGE value="feat: add annual IR-1 workpaper reporting&#10;&#10;Build IRA/IRB workpapers from posted ledger entries, calculate catalog totals, and add printable output. Exclude calculated lines from account mapping, validate mapped account types, and add navigation, translations, documentation, and regression coverage." />
     <MESSAGE value="  &#10;feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
     <MESSAGE value="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: export IR workpapers and support purchase e-CF 34 returns&#10;&#10;Generate private IR-1/IR-2 Excel drafts with mapped balances and validated manual cell inputs. Enable e-CF 34 issuance from purchase returns referencing accepted e-CF 41 invoices, and prepare native purchase returns from received credit notes." />
+    <MESSAGE value="feat: add native e-CF note printing&#10;&#10;Open ERPNext’s native print view after successful Desk submissions and add type-validated RI formats for sales and purchase credit/debit notes. Update print-format fixtures, installation checks, translations, documentation, regression tests, and IDE workspace metadata." />
+    <MESSAGE value="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: print e-CF credit and debit notes natively&#10;&#10;Add type-specific RI formats for sales and purchase notes, validating the submitted note and linked e-CF type while reusing signed-XML checks. Prepare blank sales-note drafts with modification references intact, normalize modification codes, and open ERPNext's print view after successful Desk submissions." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

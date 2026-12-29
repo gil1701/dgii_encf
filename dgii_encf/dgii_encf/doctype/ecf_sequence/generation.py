@@ -252,8 +252,8 @@ def _validate_contingency_replacement(invoice):
 
 def apply_sales_invoice_ecf_44_exemption(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
-        return
-    exempt_sales_invoice_for_ecf_44(invoice)
+        return False
+    return exempt_sales_invoice_for_ecf_44(invoice)
 
 
 def _validate_sales_invoice_note(invoice, ecf_type):

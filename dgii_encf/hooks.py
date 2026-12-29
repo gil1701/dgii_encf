@@ -114,11 +114,18 @@ doc_events = {
             "dgii_encf.dgii_fiscal_reports.payment_entries.prepare_sales_invoice_payment_classifications",
         ],
         "validate": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.validate_sales_invoice_ecf",
+        "before_submit": "dgii_encf.dgii_encf.api.v1.prepare_sales_invoice_before_submit",
         "on_update_after_submit": "dgii_encf.dgii_encf.dunning_integration.update_linked_dunning_after_debit_note",
-        "on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
+        "on_submit": [
+            "dgii_encf.dgii_encf.api.v1.reconcile_pos_sales_invoice_after_submit",
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice",
+        ],
         "before_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.prevent_unsafe_ecf_cancellation",
         "on_cancel": "dgii_encf.dgii_encf.doctype.ecf_document.sales_invoice_cancellation.create_ecf_cancellation_followup",
         "on_trash": "dgii_encf.dgii_encf.doctype.ecf_document.source_deletion.prevent_deleting_ecf_source",
+    },
+    "ECF Document": {
+        "before_validate": "dgii_encf.dgii_encf.api.v1.prepare_ecf_note_document",
     },
     "Purchase Invoice": {
         "before_validate": "dgii_encf.dgii_fiscal_reports.purchase_invoice.apply_purchase_invoice_606_defaults",

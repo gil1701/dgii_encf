@@ -114,7 +114,7 @@ def _iter_doctype_records(doctype, is_single, is_table):
         if not rows:
             break
         for row in rows:
-            record = row.as_dict() if hasattr(row, "as_dict") else dict(row)
+            record = _row_as_dict(row)
             if not is_table:
                 record = frappe.get_doc(doctype, record["name"]).as_dict()
             yield _sanitize_record(doctype, record)
@@ -167,7 +167,7 @@ def _iter_custom_field_values(doctype, fieldnames):
         if not rows:
             break
         for row in rows:
-            record = row.as_dict() if hasattr(row, "as_dict") else dict(row)
+            record = _row_as_dict(row)
             yield {
                 "doctype": doctype,
                 "name": record.get("name"),
@@ -181,6 +181,11 @@ def _iter_custom_field_values(doctype, fieldnames):
         offset += len(rows)
         if len(rows) < BATCH_SIZE:
             break
+
+
+def _row_as_dict(row):
+    as_dict = getattr(row, "as_dict", None)
+    return as_dict() if callable(as_dict) else dict(row)
 
 
 def _iter_attached_files(doctype_names):

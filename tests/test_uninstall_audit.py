@@ -11,6 +11,14 @@ from dgii_encf import uninstall_audit
 
 
 class TestUninstallAudit(unittest.TestCase):
+	def test_row_as_dict_falls_back_when_attribute_is_not_callable(self):
+		class FrappeRow(dict):
+			as_dict = None
+
+		record = uninstall_audit._row_as_dict(FrappeRow({"name": "E310000000001"}))
+
+		self.assertEqual(record, {"name": "E310000000001"})
+
 	def test_creates_and_verifies_an_empty_archive(self):
 		with tempfile.TemporaryDirectory() as temporary_directory:
 			archive_path = Path(temporary_directory) / "audit.zip"

@@ -12,6 +12,7 @@ Usa esta Skill al continuar, revisar, probar o desplegar las funciones de `dgii_
 - Las dependencias Python están en `setup.py`; los DocTypes, campos, permisos, formatos, traducciones, assets, catálogo IR-2 y XSD están versionados bajo `dgii_encf/` y se sincronizan en cada sitio con `install-app`/`migrate`.
 - `ECF Settings`, certificados, claves, endpoints privados, huellas autorizadas, rangos e-NCF, datos de empresa y mapeos contables son datos propios de cada sitio. No se distribuyen en fixtures ni se copian desde un entorno de prueba.
 - No atribuyas a `dgii_encf` funciones del checkout de POSNext. POSNext prepara documentos nativos de ERPNext cuando está instalado; `dgii_encf` mantiene la propiedad fiscal del e-NCF, XML, firma, transmisión, estado y RI.
+- Las integraciones servidor-servidor del mismo sitio usan `dgii_encf.dgii_encf.api.v1` (`API_VERSION = 1`). `get_capabilities` comunica ambiente, tipos disponibles, vencimiento de secuencia y política de identidad sin revelar/reservar el siguiente e-NCF; los métodos de estado/RI verifican permisos y delegan firma, XSD y aceptación al ciclo existente. Preparación/validación fiscal de POS, referencias 33/34, clasificación de pagos, excepción 44 y conciliación viven en esta API y hooks de `dgii_encf`; POSNext conserva interfaz, perfil, clientes/padrón local y creación de `Sales Invoice`. No volver a implementar esas reglas en hooks POSNext ni hacer lecturas/escrituras directas de `ECF Sequence`/`ECF Document` desde esa app. Despliega primero `dgii_encf`, luego POSNext compatible; la app fiscal sigue instalable solo con ERPNext.
 
 ## Mapa de funciones implementadas
 
@@ -115,6 +116,7 @@ Con Frappe inicializado en un sitio de pruebas, `bench --site <sitio_temporal> r
 ## Pruebas y documentación de referencia
 
 - Emisión/estado: `tests/test_ecf_generation.py`, `test_ecf_workflow.py`, `test_ecf_submission_policy.py`, `test_dgii_client_tokens.py`, `test_dgii_service_status.py`, `test_encf_validation.py`, `test_purchase_invoice_amendment.py`.
+- API pública para integraciones POS: `tests/test_pos_ecf_api.py` y `pos_next/pos_next/test_pos_ecf_toggle.py` cubren capacidades sin exponer/reservar e-NCF, política central de identidad, permisos, delegación de pagos y modo sin POSNext obligatorio.
 - XML/firma/impuestos: `test_ecf_xml_validation.py`, `test_ecf_signature_security.py`, `test_ecf_line_limits.py`, `test_sales_invoice_tax.py`, `test_ecf_withholding_generation.py`, `test_payment_withholding.py`.
 - Recepción/entrega: `test_inbound_services.py`, `test_inbound_provider_mock.py`, `test_recipient_directory.py`, `test_recipient_delivery.py`, `test_supplier_approval_endpoint.py`, `test_commercial_approval_retry.py`.
 - Consulta local de contribuyentes: `test_taxpayer_directory.py` valida formato, normalización, ceros iniciales, UTF-8/Latin-1, deduplicación, búsqueda exacta y preservación del índice ante fallos.

@@ -352,6 +352,11 @@ class FiscalReportSourceOverrideTests(unittest.TestCase):
         with (
             patch.object(frappe, "get_all", side_effect=fake_get_all),
             patch.object(frappe, "get_doc", side_effect=fake_get_doc),
+            patch.object(
+                frappe,
+                "get_meta",
+                return_value=frappe._dict(has_field=lambda fieldname: True),
+            ),
             patch(
                 "dgii_encf.dgii_fiscal_reports.doctype.dgii_fiscal_report.dgii_fiscal_report.get_invoice_payment_entries",
                 return_value={},

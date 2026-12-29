@@ -485,6 +485,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "Purchase Invoice",
                 "Payment Entry",
                 "Mode of Payment",
+                "ECF Document",
                 "ECF Minor Expense",
             },
         )
@@ -535,6 +536,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         self.assertIn("on_submit", hook_values["doc_events"]["Purchase Invoice"])
         self.assertIn("on_submit", hook_values["doc_events"]["ECF Minor Expense"])
+        self.assertEqual(
+            hook_values["doc_events"]["ECF Document"]["before_validate"],
+            "dgii_encf.dgii_encf.api.v1.prepare_ecf_note_document",
+        )
         self.assertEqual(
             hook_values["doc_events"]["Payment Entry"]["validate"],
             [
@@ -1668,7 +1673,9 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         )
         ecf_print_format = next(item for item in print_formats if item["name"] == "DGII e-CF RI")
 
-        self.assertIn('"on_submit": "dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice"', hooks)
+        self.assertIn('"before_submit": "dgii_encf.dgii_encf.api.v1.prepare_sales_invoice_before_submit"', hooks)
+        self.assertIn('"dgii_encf.dgii_encf.api.v1.reconcile_pos_sales_invoice_after_submit"', hooks)
+        self.assertIn('"dgii_encf.dgii_encf.doctype.ecf_sequence.generation.generate_ecf_for_sales_invoice"', hooks)
         self.assertIn("apply_sales_invoice_ecf_44_exemption", hooks)
         self.assertIn("apply_sales_invoice_item_tax_defaults", hooks)
         self.assertIn("apply_sales_invoice_ecf_44_exemption", generation)
