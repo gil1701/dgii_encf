@@ -952,6 +952,7 @@ class ECFGenerationTests(unittest.TestCase):
             root.findtext("./InformacionReferencia/NCFModificado"),
             "E4100000000001",
         )
+        self.assertIsNone(root.find("./Encabezado/IdDoc/TipoIngresos"))
 
     def test_credit_note_can_modify_traditional_ncf_and_keeps_b02_threshold_rules(self):
         invoice = invoice_data("34")
@@ -1690,6 +1691,35 @@ class ECFGenerationTests(unittest.TestCase):
         self.assertEqual(root.findtext("./DetallesItems/Item/IndicadorFacturacion"), "4")
         self.assertEqual(root.findtext("./Encabezado/Totales/MontoExento"), "200.00")
         self.assertIsNone(root.find("./Encabezado/Totales/TotalITBIS"))
+
+    def test_type_46_places_direccion_comprador_before_pais_comprador_and_validates_xsd(self):
+        p12, password = make_test_certificate()
+        invoice = invoice_data("46")
+        invoice["items"][0]["dgii_tax_indicator"] = "3"
+        invoice["items"][0]["net_amount"] = "200.00"
+        invoice["items"][0]["rate"] = "100.00"
+        invoice["grand_total"] = "200.00"
+        invoice["total_taxes_and_charges"] = "0.00"
+        invoice["taxes"] = []
+        invoice["outstanding_amount"] = "200.00"
+        invoice["buyer"].update(
+            {
+                "foreign_id": "EXT-123",
+                "address": "100 Main Street, Miami, FL",
+                "country": "United States",
+            }
+        )
+        invoice["export"] = {"destination_country": "United States"}
+
+        xml = build_ecf_xml(invoice, settings_data())
+        signed = sign_xml(xml, p12, password)
+        result = validate_ecf_xml(signed, "46", invoice["encf"])
+        root = etree.fromstring(signed)
+        buyer_tags = [child.tag for child in root.find("./Encabezado/Comprador")]
+
+        self.assertEqual(result["ecf_type"], "46")
+        self.assertLess(buyer_tags.index("DireccionComprador"), buyer_tags.index("PaisComprador"))
+        self.assertEqual(root.findtext("./Encabezado/Transporte/PaisDestino"), "United States")
 
 
 if __name__ == "__main__":

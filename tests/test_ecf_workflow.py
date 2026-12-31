@@ -722,6 +722,102 @@ class ECFValidationWorkflowTests(unittest.TestCase):
 
         send.assert_not_called()
 
+    def test_purchase_invoice_submission_worker_allows_credit_note_34(self):
+        document = SimpleNamespace(
+            name="ECF-PINV-34",
+            company="Company A",
+            purchase_invoice="PINV-34",
+            ecf_type="34",
+            encf="E340000000001",
+            anecf_status="No solicitada",
+            dgii_status="No enviado",
+        )
+        source = SimpleNamespace(
+            docstatus=1,
+            dgii_generate_ecf_type="34",
+            dgii_generated_encf="E340000000001",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="worker"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[document, source]),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+        sent_result = {"status": "Enviado", "track_id": "TRACK-34"}
+        accepted_result = {"status": "Aceptado", "track_id": "TRACK-34"}
+
+        def poll_status(result, query_status, wait):
+            self.assertEqual(result, sent_result)
+            return query_status()
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "is_submission_allowed", return_value=True),
+            patch.object(ecf_document_controller, "validate_sign_and_send_ecf", return_value=sent_result) as send,
+            patch.object(
+                ecf_document_controller, "poll_dgii_status_until_terminal", side_effect=poll_status
+            ),
+            patch.object(ecf_document_controller, "query_dgii_status", return_value=accepted_result) as query,
+        ):
+            actual = ecf_document_controller.process_purchase_invoice_ecf_submission("ECF-PINV-34")
+
+        self.assertEqual(actual, accepted_result)
+        send.assert_called_once_with("ECF-PINV-34")
+        query.assert_called_once_with("ECF-PINV-34")
+
+    def test_minor_expense_submission_worker_sends_and_polls_ecf_43(self):
+        document = SimpleNamespace(
+            name="ECF-ME-1",
+            company="Company A",
+            minor_expense="ECFM-1",
+            ecf_type="43",
+            encf="E430000000001",
+            anecf_status="No solicitada",
+            dgii_status="No enviado",
+        )
+        source = SimpleNamespace(
+            docstatus=1,
+            dgii_ecf_type="43",
+            dgii_encf="E430000000001",
+        )
+        fake_frappe = SimpleNamespace(
+            session=SimpleNamespace(user="worker"),
+            set_user=Mock(),
+            get_doc=Mock(side_effect=[document, source]),
+            ValidationError=ValueError,
+            throw=lambda message, error_type=None: (_ for _ in ()).throw(
+                (error_type or ValueError)(message)
+            ),
+        )
+        sent_result = {"status": "Enviado", "track_id": "TRACK-43"}
+        accepted_result = {"status": "Aceptado", "track_id": "TRACK-43"}
+
+        def poll_status(result, query_status, wait):
+            self.assertEqual(result, sent_result)
+            return query_status()
+
+        with (
+            patch.object(ecf_document_controller, "frappe", fake_frappe),
+            patch.object(ecf_document_controller, "is_electronic_invoicing_enabled", return_value=True),
+            patch.object(ecf_document_controller, "is_submission_allowed", return_value=True),
+            patch.object(ecf_document_controller, "validate_sign_and_send_ecf", return_value=sent_result) as send,
+            patch.object(
+                ecf_document_controller, "poll_dgii_status_until_terminal", side_effect=poll_status
+            ),
+            patch.object(ecf_document_controller, "query_dgii_status", return_value=accepted_result) as query,
+        ):
+            actual = ecf_document_controller.process_minor_expense_ecf_submission("ECF-ME-1")
+
+        self.assertEqual(actual, accepted_result)
+        send.assert_called_once_with("ECF-ME-1")
+        query.assert_called_once_with("ECF-ME-1")
+        fake_frappe.set_user.assert_any_call("Administrator")
+        fake_frappe.set_user.assert_any_call("worker")
+
     def test_pending_status_batch_records_schedule_for_success_and_failure(self):
         actions = []
 

@@ -74,6 +74,8 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     MAX_AUTOMATIC_STATUS_CHECKS,
     MAX_AUTOMATIC_SUBMISSION_RETRIES,
     MAX_STATUS_CHECKS_PER_RUN,
+    MINOR_EXPENSE_ECF_TYPES,
+    PURCHASE_INVOICE_ECF_TYPES,
     build_submission_idempotency_key,
     deferred_submission_deadline_status,
     is_bulk_candidate,
@@ -896,9 +898,9 @@ def process_purchase_invoice_ecf_submission(name):
         document = frappe.get_doc("ECF Document", name)
         if not is_electronic_invoicing_enabled(document.company):
             return {"status": "Pausado", "message": "La facturación electrónica está pausada para esta empresa."}
-        if not document.purchase_invoice or str(document.ecf_type) not in {"41", "47"}:
+        if not document.purchase_invoice or str(document.ecf_type) not in PURCHASE_INVOICE_ECF_TYPES:
             frappe.throw(
-                _("El proceso automático solo admite e-CF 41/47 generados desde una factura de compra."),
+                _("El proceso automático solo admite e-CF 34/41/47 generados desde una factura de compra."),
                 frappe.ValidationError,
             )
         if document.anecf_status not in {None, "", "No solicitada"}:
@@ -918,6 +920,49 @@ def process_purchase_invoice_ecf_submission(name):
         ):
             frappe.throw(
                 _("El tipo y e-NCF de la factura fuente no coinciden con el e-CF que se va a transmitir."),
+                frappe.ValidationError,
+            )
+
+        result = validate_sign_and_send_ecf(name)
+        return poll_dgii_status_until_terminal(
+            result,
+            query_status=lambda: query_dgii_status(name),
+            wait=time.sleep,
+        )
+    finally:
+        frappe.set_user(original_user)
+
+
+def process_minor_expense_ecf_submission(name):
+    """Send and immediately check a submitted minor expense e-CF 43 in the background."""
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        document = frappe.get_doc("ECF Document", name)
+        if not is_electronic_invoicing_enabled(document.company):
+            return {"status": "Pausado", "message": "La facturación electrónica está pausada para esta empresa."}
+        if not document.minor_expense or str(document.ecf_type) not in MINOR_EXPENSE_ECF_TYPES:
+            frappe.throw(
+                _("El proceso automático solo admite e-CF 43 generados desde un gasto menor."),
+                frappe.ValidationError,
+            )
+        if document.anecf_status not in {None, "", "No solicitada"}:
+            return {"status": document.anecf_status, "message": "El proceso automático se detuvo por el estado ANECF."}
+        if not is_submission_allowed(document.dgii_status):
+            return {"status": document.dgii_status, "message": "El comprobante no está habilitado para envío."}
+
+        source = frappe.get_doc("ECF Minor Expense", document.minor_expense)
+        if source.docstatus != 1:
+            frappe.throw(
+                _("El gasto menor fuente debe estar enviado antes de transmitir su e-CF."),
+                frappe.ValidationError,
+            )
+        if (
+            str(source.dgii_ecf_type or "") != str(document.ecf_type)
+            or source.dgii_encf != document.encf
+        ):
+            frappe.throw(
+                _("El tipo y e-NCF del gasto menor fuente no coinciden con el e-CF que se va a transmitir."),
                 frappe.ValidationError,
             )
 

@@ -18,6 +18,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     deferred_submission_deadline_status,
     recovery_deadline_status,
     submission_retry_backoff_minutes,
+    is_minor_expense_auto_submission_ready,
     is_sales_invoice_auto_submission_ready,
     is_purchase_invoice_auto_submission_ready,
     is_submission_allowed,
@@ -208,6 +209,17 @@ class ECFSubmissionPolicyTests(unittest.TestCase):
         ):
             with self.subTest(values=values):
                 self.assertFalse(is_purchase_invoice_auto_submission_ready(*values))
+
+    def test_auto_submission_covers_only_signed_unsent_minor_expense_ecfs(self):
+        self.assertTrue(is_minor_expense_auto_submission_ready("43", "No enviado", True))
+        for values in (
+            ("43", "Aceptado", True),
+            ("43", "Envío incierto", True),
+            ("43", "No enviado", False),
+            ("41", "No enviado", True),
+        ):
+            with self.subTest(values=values):
+                self.assertFalse(is_minor_expense_auto_submission_ready(*values))
 
 
 if __name__ == "__main__":

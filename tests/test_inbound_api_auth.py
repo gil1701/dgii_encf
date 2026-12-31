@@ -95,6 +95,29 @@ class InboundAPIAuthenticationTests(unittest.TestCase):
 
 		fake_frappe.set_user.assert_not_called()
 
+	def test_inbound_renderer_preserves_http_status_code(self):
+		renderer = inbound_api.InboundServiceRenderer("/fe/aprobacioncomercial/api/ecf")
+		fake_frappe = SimpleNamespace(local=SimpleNamespace(response={}))
+		response = inbound_api._json_response({"mensaje": "Conflicto"}, 409)
+		captured = {}
+
+		def fake_build_response(data, http_status_code=None, headers=None):
+			captured["data"] = data
+			captured["http_status_code"] = http_status_code
+			captured["headers"] = headers
+			return captured
+
+		with (
+			patch.object(inbound_api, "frappe", fake_frappe),
+			patch.object(renderer, "build_response", side_effect=fake_build_response),
+		):
+			result = renderer._build_response(response)
+
+		self.assertEqual(result["http_status_code"], 409)
+		self.assertEqual(renderer.http_status_code, 409)
+		self.assertEqual(fake_frappe.local.response["http_status_code"], 409)
+		self.assertIn(b"Conflicto", result["data"])
+
 
 if __name__ == "__main__":
 	unittest.main()

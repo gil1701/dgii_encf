@@ -93,8 +93,13 @@ class InboundServiceRenderer(BaseRenderer):
 
     def _build_response(self, response):
         frappe.local.response["http_status_code"] = response.status_code
+        self.http_status_code = response.status_code
         self.headers = dict(response.headers.items())
-        return self.build_response(response.get_data())
+        return self.build_response(
+            response.get_data(),
+            http_status_code=response.status_code,
+            headers=self.headers,
+        )
 
 
 def validate_inbound_auth_for_frappe():

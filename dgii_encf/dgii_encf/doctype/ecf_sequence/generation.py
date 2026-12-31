@@ -20,6 +20,7 @@ from dgii_encf.dgii_encf.doctype.ecf_document.ecf_type_labels import (
 from dgii_encf.dgii_encf.doctype.ecf_document.submission_policy import (
     deferred_submission_deadline,
     deferred_submission_deadline_status,
+    is_minor_expense_auto_submission_ready,
     is_purchase_invoice_auto_submission_ready,
     is_sales_invoice_auto_submission_ready,
     validate_deferred_submission,
@@ -550,14 +551,54 @@ def generate_ecf_for_purchase_invoice(invoice, method=None):
 def generate_ecf_for_minor_expense(expense, method=None):
     if not is_electronic_invoicing_enabled(expense.company):
         return
-    return _generate_ecf_for_source(
-        expense,
-        source_doctype="ECF Minor Expense",
-        type_field="dgii_ecf_type",
-        encf_field="dgii_encf",
-        source_field="minor_expense",
-        allowed_types={"43"},
-    )
+    ecf_type = str(expense.get("dgii_ecf_type") or "")
+    if not ecf_type:
+        return
+
+    original_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        _generate_ecf_for_source(
+            expense,
+            source_doctype="ECF Minor Expense",
+            type_field="dgii_ecf_type",
+            encf_field="dgii_encf",
+            source_field="minor_expense",
+            allowed_types={"43"},
+        )
+        ecf_document_name = frappe.db.get_value(
+            "ECF Document", {"minor_expense": expense.name}, "name"
+        )
+        if not ecf_document_name:
+            return
+
+        from dgii_encf.dgii_encf.doctype.ecf_document.ecf_document import (
+            generate_ecf_xml_for_document,
+            sign_ecf_xml,
+        )
+
+        ecf_document = frappe.get_doc("ECF Document", ecf_document_name)
+        if not ecf_document.generated_xml:
+            generate_ecf_xml_for_document(ecf_document_name)
+        ecf_document.reload()
+        if not ecf_document.signed_xml:
+            sign_ecf_xml(ecf_document_name)
+        ecf_document.reload()
+
+        if is_minor_expense_auto_submission_ready(
+            ecf_document.ecf_type,
+            ecf_document.dgii_status,
+            ecf_document.signed_xml,
+        ):
+            frappe.enqueue(
+                "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document.process_minor_expense_ecf_submission",
+                queue="long",
+                timeout=300,
+                enqueue_after_commit=True,
+                name=ecf_document_name,
+            )
+    finally:
+        frappe.set_user(original_user)
 
 
 def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, source_field, allowed_types):
@@ -725,6 +766,11 @@ def _generate_ecf_for_source(source, source_doctype, type_field, encf_field, sou
                     ),
                 }
             )
+    if source_doctype == "Sales Invoice" and ecf_type == "46":
+        export_country = _sales_invoice_export_country(source)
+        if export_country:
+            document_values["buyer_country"] = export_country
+            document_values["export_destination_country"] = export_country
     if (
         source_doctype == "Sales Invoice"
         and ecf_type in {"33", "34"}
@@ -961,6 +1007,27 @@ def _source_buyer(source, source_doctype):
     return (digits if len(digits) in {9, 11} else ""), buyer_name or party.get("customer_name") or party.get("supplier_name") or party.name
 
 
+def _sales_invoice_export_country(invoice):
+    address_candidates = [
+        invoice.get("shipping_address_name"),
+        invoice.get("customer_address"),
+    ]
+    if invoice.get("customer"):
+        customer_address = frappe.get_cached_value(
+            "Customer", invoice.customer, "customer_primary_address"
+        )
+        address_candidates.append(customer_address)
+    for address_name in address_candidates:
+        if not address_name:
+            continue
+        country = str(
+            frappe.get_cached_value("Address", address_name, "country") or ""
+        ).strip()
+        if country:
+            return country
+    return ""
+
+
 def _source_total(source, source_doctype):
     total = source.get("grand_total") or 0
     ecf_type = str(
@@ -968,7 +1035,7 @@ def _source_total(source, source_doctype):
         if source_doctype == "Purchase Invoice"
         else source.get("dgii_ecf_type") or ""
     )
-    purchase_withholding = source_doctype == "Purchase Invoice" and ecf_type in {"41", "47"}
+    purchase_withholding = source_doctype == "Purchase Invoice" and ecf_type in {"34", "41", "47"}
     sales_invoice = source_doctype == "Sales Invoice"
     if purchase_withholding or sales_invoice:
         from dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration import (

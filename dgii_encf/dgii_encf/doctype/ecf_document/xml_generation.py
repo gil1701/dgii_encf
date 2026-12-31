@@ -262,7 +262,11 @@ def build_ecf_xml(invoice, settings):
         _append(id_doc, "IndicadorEnvioDiferido", "1")
     if ecf_type not in {"43", "44", "46", "47"}:
         _append(id_doc, "IndicadorMontoGravado", "0")
-    if income_type and ecf_type not in {"41", "43", "47"}:
+    omit_income_type = ecf_type in {"41", "43", "47"} or (
+        ecf_type == "34"
+        and (source_doctype == "Purchase Invoice" or reference_ecf_type in {"41", "43", "47"})
+    )
+    if income_type and not omit_income_type:
         _append(id_doc, "TipoIngresos", income_type)
 
     outstanding = _money(
@@ -316,11 +320,11 @@ def build_ecf_xml(invoice, settings):
             _append(buyer_element, "IdentificadorExtranjero", buyer_foreign_id[:20])
         if buyer_name:
             _append(buyer_element, "RazonSocialComprador", buyer_name[:150])
-        if ecf_type == "46" and _value(buyer, "country"):
-            _append(buyer_element, "PaisComprador", str(_value(buyer, "country")).strip()[:60])
         buyer_address = str(_value(buyer, "address", "") or "").strip()
         if buyer_address and ecf_type not in {"47"}:
             _append(buyer_element, "DireccionComprador", buyer_address[:100])
+        if ecf_type == "46" and _value(buyer, "country"):
+            _append(buyer_element, "PaisComprador", str(_value(buyer, "country")).strip()[:60])
 
     if ecf_type == "46":
         export_fields = (

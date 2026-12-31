@@ -108,6 +108,85 @@ class PurchaseInvoiceAmendmentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "solo permite generar el e-CF 41"):
                 purchase_invoice.validate_purchase_invoice_ecf(invoice)
 
+    def test_purchase_credit_note_source_total_restores_deducted_itbis_withholding(self):
+        source = Document(
+            {
+                "name": "PINV-34-RET",
+                "grand_total": -3250.0,
+                "base_grand_total": -3250.0,
+                "conversion_rate": 1,
+                "dgii_generate_ecf_type": "34",
+                "items": [
+                    {"name": "item-1", "item_code": "PROD-18", "net_amount": -1000.0},
+                ],
+                "taxes": [
+                    {
+                        "name": "tax-add",
+                        "charge_type": "On Net Total",
+                        "account_head": "ITBIS - OPSO",
+                        "add_deduct_tax": "Add",
+                        "tax_amount": -300.0,
+                        "tax_amount_after_discount_amount": -300.0,
+                        "base_tax_amount": -300.0,
+                        "base_tax_amount_after_discount_amount": -300.0,
+                    },
+                    {
+                        "name": "tax-deduct",
+                        "category": "Total",
+                        "charge_type": "On Previous Row Amount",
+                        "account_head": "230010 - ITBIS retenidos 100% - OPSO",
+                        "add_deduct_tax": "Deduct",
+                        "tax_amount": -300.0,
+                        "tax_amount_after_discount_amount": -300.0,
+                        "base_tax_amount": -300.0,
+                        "base_tax_amount_after_discount_amount": -300.0,
+                        "dgii_withholding_type": "ITBIS",
+                    },
+                ],
+                "item_wise_tax_details": [],
+            }
+        )
+        with patch(
+            "dgii_encf.dgii_encf.doctype.ecf_sequence.tax_integration.native_withholding_account_types_for_invoice",
+            return_value={},
+        ):
+            total = generation._source_total(source, "Purchase Invoice")
+
+        self.assertEqual(str(total), "3550.00")
+
+    def test_sales_invoice_export_country_prefers_shipping_then_billing_then_customer_address(self):
+        countries = {
+            "ADDR-SHIP": "United States",
+            "ADDR-BILL": "Spain",
+            "ADDR-CUST": "Canada",
+        }
+        fake_frappe = SimpleNamespace(
+            get_cached_value=lambda doctype, name, field: (
+                "ADDR-CUST"
+                if doctype == "Customer" and field == "customer_primary_address"
+                else countries.get(name, "")
+            )
+        )
+        with patch.object(generation, "frappe", fake_frappe):
+            self.assertEqual(
+                generation._sales_invoice_export_country(
+                    Document(shipping_address_name="ADDR-SHIP", customer_address="ADDR-BILL", customer="C1")
+                ),
+                "United States",
+            )
+            self.assertEqual(
+                generation._sales_invoice_export_country(
+                    Document(shipping_address_name="", customer_address="ADDR-BILL", customer="C1")
+                ),
+                "Spain",
+            )
+            self.assertEqual(
+                generation._sales_invoice_export_country(
+                    Document(shipping_address_name="", customer_address="", customer="C1")
+                ),
+                "Canada",
+            )
+
     def test_purchase_e_cf_types_generate_xml_when_company_settings_exist(self):
         fake_ecf_document_module = ModuleType(
             "dgii_encf.dgii_encf.doctype.ecf_document.ecf_document"
