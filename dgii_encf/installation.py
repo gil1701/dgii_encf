@@ -36,6 +36,7 @@ REQUIRED_DOCTYPES = {
     "ECF Minor Expense Item",
     "ECF Received Document",
     "ECF Sequence",
+    "ECF Physical Sequence",
     "ECF Settings",
     "DGII Electronic Issuer",
     "ECF Technical Contingency",

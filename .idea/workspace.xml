@@ -14,16 +14,11 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="fix: tighten e-CF XML, approval URL, and submission flows&#10;&#10;Allow HTTPS DGII directory path prefixes and full approval endpoints while rejecting traversal, invalid `/fe/` subpaths, and non-root HTTP paths. Preserve HTTP status codes and headers in `InboundServiceRenderer._build_response`. Auto-sign and enqueue background submission for minor expense e-CF 43, allow e-CF 34 in the purchase invoice submission worker, and restore deducted ITBIS withholdings in purchase credit note totals. Omit `TipoIngresos` on purchase-referenced e-CF 34, populate e-CF 46 export country from invoice/customer addresses, and place `DireccionComprador` before `PaisComprador`. Add regression coverage and refresh IDE workspace metadata.">
+    <list default="true" id="867d17c8-3dd9-4148-bbd7-641524f5afc7" name="Changes" comment="feat: add DGII maintenance checks and Serie B contingency flow&#10;&#10;Add `ObtenerVentanasMantenimiento` and `VerificarEstado` queries with `ECF Settings` whitelisted endpoints, and use maintenance windows to prefill draft `ECF Technical Contingency` records via the new client script. Add the `ECF Physical Sequence` doctype and `source_sales_invoice` field on `ECF Contingency Receipt` so `Sales Invoice` submissions during an active contingency reserve Serie B NCFs instead of issuing e-CFs. Implement `replace_contingency_receipts_bulk` with per-row savepoints to generate replacement e-CFs idempotently, update `README.md` and `dgii-ecf-lifecycle` skill docs, add unit tests, and update the dunning plan and IDE workspace metadata.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.junie/plans/gestionar-mora-con-dunning-nativo.md" beforeDir="false" afterPath="$PROJECT_DIR$/.junie/plans/gestionar-mora-con-dunning-nativo.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_contingency_receipt/ecf_contingency_receipt.json" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_contingency_receipt/ecf_contingency_receipt.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_document/dgii_service_status.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_settings/ecf_settings.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_technical_contingency/ecf_technical_contingency.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/dgii_encf/doctype/ecf_technical_contingency/ecf_technical_contingency.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dgii_encf/hooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/hooks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_dgii_service_status.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_dgii_service_status.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_ecf_technical_contingency.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_ecf_technical_contingency.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/installation.py" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/installation.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/dgii_encf/translations/es.csv" beforeDir="false" afterPath="$PROJECT_DIR$/dgii_encf/translations/es.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frappe_module_layout.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -204,15 +199,7 @@
       <workItem from="1798639046354" duration="53000" />
       <workItem from="1798651621227" duration="17098000" />
       <workItem from="1798676270542" duration="7992000" />
-      <workItem from="1798814530801" duration="2824000" />
-    </task>
-    <task id="LOCAL-00025" summary="feat: create e-CF credit notes from sales invoices&#10;&#10;Generate editable e-CF 34 return drafts from eligible submitted invoices, normalize return quantities, and report credit-note amounts as positive values. Lock committed e-CF payload fields against edits, update DGII payment-method mappings, and remove redundant legacy fiscal fields while preserving retained data.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
-      <option name="closed" value="true" />
-      <created>1797085396519</created>
-      <option name="number" value="00025" />
-      <option name="presentableId" value="LOCAL-00025" />
-      <option name="project" value="LOCAL" />
-      <updated>1797085396519</updated>
+      <workItem from="1798814530801" duration="4503000" />
     </task>
     <task id="LOCAL-00026" summary="fix: improve withholding and invoice currency handling&#10;&#10;Apply source-aware native withholding in e-CF generation and support multiple IR-17 case 18 rates with explicit rate details. Convert payment allocations using validated exchange rates and account currencies, and calculate purchase retentions in party currency. Exclude withholding deductions from received e-CF ITBIS comparisons and warn on total differences; block unsafe sales invoice cancellations. Update documentation, tests, and IDE workspace metadata.&#10;&#10;Co-authored-by: Junie &lt;junie@jetbrains.com&gt;">
       <option name="closed" value="true" />
@@ -598,14 +585,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798683647718</updated>
     </task>
-    <option name="localTasksCounter" value="74" />
+    <task id="LOCAL-00074" summary="feat: add DGII maintenance checks and Serie B contingency flow&#10;&#10;Add `ObtenerVentanasMantenimiento` and `VerificarEstado` queries with `ECF Settings` whitelisted endpoints, and use maintenance windows to prefill draft `ECF Technical Contingency` records via the new client script. Add the `ECF Physical Sequence` doctype and `source_sales_invoice` field on `ECF Contingency Receipt` so `Sales Invoice` submissions during an active contingency reserve Serie B NCFs instead of issuing e-CFs. Implement `replace_contingency_receipts_bulk` with per-row savepoints to generate replacement e-CFs idempotently, update `README.md` and `dgii-ecf-lifecycle` skill docs, add unit tests, and update the dunning plan and IDE workspace metadata.">
+      <option name="closed" value="true" />
+      <created>1798818270562</created>
+      <option name="number" value="00074" />
+      <option name="presentableId" value="LOCAL-00074" />
+      <option name="project" value="LOCAL" />
+      <updated>1798818270562</updated>
+    </task>
+    <option name="localTasksCounter" value="75" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feat: add IR-1 account mapping for individuals&#10;&#10;Add company- and form-version-specific manual IRA/IRB account mappings with cédula eligibility, account validation, and duplicate protection. Require RNC eligibility for IR-2 mappings and workpapers.&#10;&#10;Register the new DocTypes, sidebar entry, translations, and account filter; document the workflow and add installation and layout regression coverage. Refresh IDE workspace metadata." />
     <MESSAGE value="fix: remove persisted inbound API service user&#10;&#10;Authenticate cached inbound Bearer tokens with a non-persisted Frappe identity. Remove the unchanged legacy service user during install and migration, preserving customized accounts; document the behavior and add authentication and cleanup regression tests. Refresh IDE workspace metadata." />
     <MESSAGE value="feat: add official IR-1 catalog-backed account mappings&#10;&#10;Load and verify the 2017 and 2018 DGII catalogs, and validate account classifications by company, taxpayer ID, version, annex, and account type. Add IR-1 mapping fields to Account with automatic mapping synchronization, expose both IR-1 and IR-2 mappings in Fiscal Reports, and update the guidance and regression coverage." />
     <MESSAGE value="feat: automate Dunning late-fee debit notes&#10;&#10;Add an opt-in Dunning workflow that creates an e-CF 33 debit note for a single overdue invoice, validates its configuration and amount, and links it to the originating Dunning. Extend Payment Entry handling to include the note while preserving partial-payment balances and recalculating resolution after payment or cancellation.&#10;&#10;Document setup and safety constraints, add unit, site-integration, and hook-layout regression coverage, and refresh IDE workspace metadata." />
@@ -630,7 +624,8 @@
     <MESSAGE value="fix: restore invoice due dates and apply e-CF 44 exemption&#10;&#10;Keep Sales and Purchase Invoice due dates visible without changing their values, and trace Sales Invoice hide calls. Clear sales tax templates containing only ITBIS for e-CF 44 while rejecting mixed templates. Add regression coverage, update fiscal guidance, and refresh IDE workspace metadata." />
     <MESSAGE value="feat: auto-submit e-CF 43 and fix e-CF 34/46 generation&#10;&#10;Generate XML, sign, and enqueue background submission and polling for minor expense e-CF 43 documents. Allow e-CF 34 in purchase invoice auto-submission, restore deducted withholdings in purchase credit note totals, and omit `TipoIngresos` for purchase-side or 41/43/47-referenced e-CF 34 XML. Populate e-CF 46 export country from shipping, billing, or customer primary addresses and emit `DireccionComprador` before `PaisComprador` to satisfy XSD order. Add regression tests and refresh IDE workspace metadata." />
     <MESSAGE value="fix: tighten e-CF XML, approval URL, and submission flows&#10;&#10;Allow HTTPS DGII directory path prefixes and full approval endpoints while rejecting traversal, invalid `/fe/` subpaths, and non-root HTTP paths. Preserve HTTP status codes and headers in `InboundServiceRenderer._build_response`. Auto-sign and enqueue background submission for minor expense e-CF 43, allow e-CF 34 in the purchase invoice submission worker, and restore deducted ITBIS withholdings in purchase credit note totals. Omit `TipoIngresos` on purchase-referenced e-CF 34, populate e-CF 46 export country from invoice/customer addresses, and place `DireccionComprador` before `PaisComprador`. Add regression coverage and refresh IDE workspace metadata." />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: tighten e-CF XML, approval URL, and submission flows&#10;&#10;Allow HTTPS DGII directory path prefixes and full approval endpoints while rejecting traversal, invalid `/fe/` subpaths, and non-root HTTP paths. Preserve HTTP status codes and headers in `InboundServiceRenderer._build_response`. Auto-sign and enqueue background submission for minor expense e-CF 43, allow e-CF 34 in the purchase invoice submission worker, and restore deducted ITBIS withholdings in purchase credit note totals. Omit `TipoIngresos` on purchase-referenced e-CF 34, populate e-CF 46 export country from invoice/customer addresses, and place `DireccionComprador` before `PaisComprador`. Add regression coverage and refresh IDE workspace metadata." />
+    <MESSAGE value="feat: add DGII maintenance checks and Serie B contingency flow&#10;&#10;Add `ObtenerVentanasMantenimiento` and `VerificarEstado` queries with `ECF Settings` whitelisted endpoints, and use maintenance windows to prefill draft `ECF Technical Contingency` records via the new client script. Add the `ECF Physical Sequence` doctype and `source_sales_invoice` field on `ECF Contingency Receipt` so `Sales Invoice` submissions during an active contingency reserve Serie B NCFs instead of issuing e-CFs. Implement `replace_contingency_receipts_bulk` with per-row savepoints to generate replacement e-CFs idempotently, update `README.md` and `dgii-ecf-lifecycle` skill docs, add unit tests, and update the dunning plan and IDE workspace metadata." />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: add DGII maintenance checks and Serie B contingency flow&#10;&#10;Add `ObtenerVentanasMantenimiento` and `VerificarEstado` queries with `ECF Settings` whitelisted endpoints, and use maintenance windows to prefill draft `ECF Technical Contingency` records via the new client script. Add the `ECF Physical Sequence` doctype and `source_sales_invoice` field on `ECF Contingency Receipt` so `Sales Invoice` submissions during an active contingency reserve Serie B NCFs instead of issuing e-CFs. Implement `replace_contingency_receipts_bulk` with per-row savepoints to generate replacement e-CFs idempotently, update `README.md` and `dgii-ecf-lifecycle` skill docs, add unit tests, and update the dunning plan and IDE workspace metadata." />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

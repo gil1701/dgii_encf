@@ -444,6 +444,7 @@ class FrappeModuleLayoutTests(unittest.TestCase):
                 "ECF Technical Contingency",
                 "ECF Deferred Submission",
                 "ECF Sequence",
+                "ECF Physical Sequence",
                 "ECF Settings",
                 "DGII Electronic Issuer",
                 "DGII Taxpayer Directory",
@@ -1560,7 +1561,10 @@ class FrappeModuleLayoutTests(unittest.TestCase):
         inbound_api = app_package / "dgii_encf" / "inbound_api.py"
         self.assertTrue(inbound_api.is_file())
         inbound_api_source = inbound_api.read_text(encoding="utf-8")
-        self.assertIn("self.build_response(response.get_data())", inbound_api_source)
+        self.assertIn("self.build_response(", inbound_api_source)
+        self.assertIn("response.get_data()", inbound_api_source)
+        self.assertIn("http_status_code=response.status_code", inbound_api_source)
+        self.assertIn("headers=self.headers", inbound_api_source)
         self.assertNotIn("ensure_inbound_service_user", inbound_api_source)
         self.assertTrue((app_package / "dgii_encf" / "inbound_services.py").is_file())
 
