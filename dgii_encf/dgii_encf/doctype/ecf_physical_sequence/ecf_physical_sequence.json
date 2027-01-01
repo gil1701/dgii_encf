@@ -1,0 +1,108 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ECF-PHYS-.{company}.-.{receipt_type}.-.#####",
+ "creation": "2027-01-01 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "receipt_type",
+  "prefix",
+  "first_number",
+  "last_number",
+  "next_number",
+  "expiration_date",
+  "disabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "receipt_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Tipo de comprobante Serie B",
+   "options": "B01\nB02\nB03\nB04\nB05\nB06\nB07\nB08\nB09\nB10\nB11\nB12\nB13\nB14\nB15\nB16\nB17",
+   "reqd": 1
+  },
+  {
+   "fieldname": "prefix",
+   "fieldtype": "Data",
+   "label": "Prefijo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "first_number",
+   "fieldtype": "Data",
+   "label": "Número inicial",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_number",
+   "fieldtype": "Data",
+   "label": "Número final",
+   "reqd": 1
+  },
+  {
+   "fieldname": "next_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Próximo número",
+   "reqd": 1
+  },
+  {
+   "fieldname": "expiration_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Fecha de vencimiento",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Deshabilitada"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2027-01-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "dgii_encf",
+ "name": "ECF Physical Sequence",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Accounts User",
+   "write": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

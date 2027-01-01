@@ -10,6 +10,7 @@
   "receipt_number",
   "issue_date",
   "amount",
+  "source_sales_invoice",
   "dgii_notification_date",
   "dgii_notification_reference",
   "replacement_sales_invoice",
@@ -45,6 +46,13 @@
    "label": "Monto",
    "options": "parent.currency",
    "non_negative": 1
+  },
+  {
+   "fieldname": "source_sales_invoice",
+   "fieldtype": "Link",
+   "label": "Factura de venta origen (Serie B)",
+   "options": "Sales Invoice",
+   "read_only": 1
   },
   {
    "fieldname": "dgii_notification_date",

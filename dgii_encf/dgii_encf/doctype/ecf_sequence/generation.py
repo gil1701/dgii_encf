@@ -390,12 +390,79 @@ def _get_sales_invoice_note_source(source_name):
     return source, linked_ecf
 
 
+def _physical_receipt_type_for_ecf(ecf_type):
+    from dgii_encf.dgii_encf.doctype.ecf_document.technical_contingency_policy import PHYSICAL_RECEIPT_ECF_TYPES
+
+    ecf_type_str = str(ecf_type or "").strip()
+    for receipt_type, mapped_ecf_type in PHYSICAL_RECEIPT_ECF_TYPES.items():
+        if mapped_ecf_type == ecf_type_str:
+            return receipt_type
+    return None
+
+
+def _issue_physical_receipt_during_contingency(invoice, contingency_name):
+    from dgii_encf.dgii_encf.doctype.ecf_physical_sequence.ecf_physical_sequence import (
+        reserve_next_physical_receipt_number,
+    )
+
+    ecf_type = str(invoice.get("dgii_ecf_type") or "").strip()
+    receipt_type = _physical_receipt_type_for_ecf(ecf_type)
+    if not receipt_type:
+        frappe.throw(
+            _("El tipo de e-CF {0} no tiene equivalencia Serie B para emitir durante contingencia.").format(
+                ecf_type or ""
+            ),
+            frappe.ValidationError,
+        )
+
+    try:
+        ncf = reserve_next_physical_receipt_number(
+            invoice.company,
+            receipt_type,
+            issue_date=invoice.get("posting_date"),
+        )
+    except ValueError as error:
+        frappe.throw(_(str(error)), frappe.ValidationError)
+
+    invoice.dgii_encf = ncf
+    invoice.dgii_607_ncf = ncf
+    frappe.db.set_value(
+        "Sales Invoice",
+        invoice.name,
+        {"dgii_encf": ncf, "dgii_607_ncf": ncf},
+        update_modified=False,
+    )
+
+    contingency = frappe.get_doc("ECF Technical Contingency", contingency_name)
+    contingency.append(
+        "receipts",
+        {
+            "receipt_type": receipt_type,
+            "receipt_number": ncf,
+            "issue_date": invoice.get("posting_date"),
+            "amount": abs(float(invoice.get("grand_total") or 0)),
+            "source_sales_invoice": invoice.name,
+        },
+    )
+    contingency.save(ignore_permissions=True)
+    return ncf
+
+
 def generate_ecf_for_sales_invoice(invoice, method=None):
     if not is_electronic_invoicing_enabled(invoice.company):
         return
     deferred_submission = _deferred_submission_requested(invoice)
     if not invoice.get("dgii_ecf_type") and not deferred_submission:
         return
+    if not is_contingency_replacement(invoice.get("dgii_contingency_replacement")) and invoice.get("dgii_ecf_type"):
+        active_contingency = frappe.db.get_value(
+            "ECF Technical Contingency",
+            {"company": invoice.company, "status": "En contingencia"},
+            "name",
+        )
+        if active_contingency:
+            _issue_physical_receipt_during_contingency(invoice, active_contingency)
+            return
     if deferred_submission:
         _validate_deferred_submission_request(invoice)
         from dgii_encf.dgii_encf.doctype.ecf_document.deferred_submission import (

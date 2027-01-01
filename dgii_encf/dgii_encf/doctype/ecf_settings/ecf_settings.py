@@ -578,6 +578,30 @@ def _authentication_error_message(error):
 
 
 @frappe.whitelist()
+def get_dgii_maintenance_windows(settings_name, environment=None):
+    settings = frappe.get_doc("ECF Settings", settings_name)
+    settings.check_permission("read")
+    api_key = settings.get_password("dgii_status_api_key", raise_exception=False)
+    from dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status import query_maintenance_windows
+
+    return query_maintenance_windows(api_key, environment=environment or None)
+
+
+@frappe.whitelist()
+def verify_dgii_service_state(settings_name, environment=None):
+    settings = frappe.get_doc("ECF Settings", settings_name)
+    settings.check_permission("read")
+    api_key = settings.get_password("dgii_status_api_key", raise_exception=False)
+    from dgii_encf.dgii_encf.doctype.ecf_document.dgii_service_status import query_service_state
+
+    selected_environment = environment or settings.environment
+    return {
+        "environment": selected_environment,
+        "available": query_service_state(api_key, environment=selected_environment),
+    }
+
+
+@frappe.whitelist()
 def simulate_test_ecf31(settings_name, buyer_company, invoice_profile="goods_and_services"):
     settings = frappe.get_doc("ECF Settings", settings_name)
     settings.check_permission("write")

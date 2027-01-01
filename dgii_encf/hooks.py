@@ -66,6 +66,7 @@ doctype_js = {
     "ECF Sequence": "public/js/ecf_sequence.js",
     "ECF Received Document": "public/js/ecf_received_document.js",
     "ECF Settings": "public/js/ecf_settings.js",
+    "ECF Technical Contingency": "public/js/ecf_technical_contingency.js",
     "Item Tax Template": "public/js/item_tax_template.js",
     "Sales Invoice": "public/js/sales_invoice.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
